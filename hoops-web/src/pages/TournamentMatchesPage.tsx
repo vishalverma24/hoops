@@ -13,7 +13,7 @@ export default function TournamentMatchesPage() {
   const [group, setGroup] = useAgeGroupFilter(tournament, false);
   const data = all?.filter((m) => !group || m.ageGroupId === group);
 
-  const canScore = (scorerId?: string) => role === 'ADMIN' || (role === 'SCORER' && scorerId === user?.id);
+  const canScore = (scorerId?: string) => role === 'ADMIN' || (!!user && scorerId === user.id);
   const groups = [
     { title: 'Live', items: data?.filter((m) => m.status === 'LIVE') ?? [] },
     { title: 'Upcoming', items: data?.filter((m) => m.status === 'SCHEDULED') ?? [] },

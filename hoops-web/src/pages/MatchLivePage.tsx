@@ -31,7 +31,7 @@ export default function MatchLivePage() {
               title={`${m.tournamentName}`}
               subtitle={`${m.round} · ${m.court}`}
               right={
-                (role === 'ADMIN' || (role === 'SCORER' && m.scorerId === user?.id)) && m.status !== 'FINAL' ? (
+                (role === 'ADMIN' || (!!user && m.scorerId === user.id)) && m.status !== 'FINAL' ? (
                   <Link to={`/t/${tournamentId}/m/${m.id}/score`} className="btn-primary">Score</Link>
                 ) : undefined
               }

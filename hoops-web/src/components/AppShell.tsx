@@ -1,3 +1,4 @@
+import { useScorerMatches } from '../api/hooks';
 import clsx from 'clsx';
 import type { ComponentType, SVGProps } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
@@ -14,14 +15,21 @@ interface NavItem {
 /** Global tabs: lists that lead into a tournament. Tournament tabs live in TournamentLayout. */
 function useNavItems(): NavItem[] {
   const { role } = useAuth();
+  // Players can also be scorers in a tournament: show Score once they have a match to score.
+  const scoring = useScorerMatches(role === 'PLAYER');
+  const playerScores = role === 'PLAYER' && (scoring.data?.length ?? 0) > 0;
   const home: NavItem = { to: '/', label: 'Tournaments', icon: TrophyIcon, end: true };
   switch (role) {
     case 'ADMIN':
       return [home, { to: '/scorer', label: 'Score', icon: WhistleIcon }, { to: '/admin', label: 'Admin', icon: ShieldIcon }];
     case 'SCORER':
-      return [home, { to: '/scorer', label: 'My matches', icon: WhistleIcon }];
+      return [home, { to: '/scorer', label: 'Score', icon: WhistleIcon }, { to: '/me', label: 'My tournaments', icon: TeamIcon }];
     case 'PLAYER':
-      return [home, { to: '/me', label: 'My tournaments', icon: TeamIcon }];
+      return [
+        home,
+        ...(playerScores ? [{ to: '/scorer', label: 'Score', icon: WhistleIcon }] : []),
+        { to: '/me', label: 'My tournaments', icon: TeamIcon },
+      ];
     default:
       return [home];
   }

@@ -44,7 +44,7 @@ export default function HomePage() {
         {open.length > 0 && (
           <>
             <SectionTitle>Registration open</SectionTitle>
-            <TournamentList items={open} showRegister={role === 'PLAYER' || role === 'VIEWER'} />
+            <TournamentList items={open} showRegister={role === 'PLAYER' || role === 'SCORER' || role === 'VIEWER'} />
           </>
         )}
         <SectionTitle>All tournaments</SectionTitle>

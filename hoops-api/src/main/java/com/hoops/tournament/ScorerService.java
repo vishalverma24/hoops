@@ -17,7 +17,11 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Scorers belong to tournaments: the Admin adds them per tournament; one account can be in several. */
+/**
+ * Scorers belong to tournaments: the Admin adds them per tournament; one account can be in several.
+ * A player account can be added too: they keep playing and also score the matches assigned to them
+ * (never a match their own team plays in).
+ */
 @Service
 @Transactional(readOnly = true)
 public class ScorerService {
@@ -59,8 +63,8 @@ public class ScorerService {
     }
 
     public boolean canScore(Tournament t, AppUser u) {
-        return u.getRole() == Role.ADMIN
-                || (u.getRole() == Role.SCORER && t.getScorers().stream().anyMatch(x -> x.getId().equals(u.getId())));
+        // Any account added to the tournament's scorers (scorer or player account), or an Admin.
+        return u.getRole() == Role.ADMIN || t.getScorers().stream().anyMatch(x -> x.getId().equals(u.getId()));
     }
 
     /**
@@ -79,9 +83,8 @@ public class ScorerService {
             u = users.save(new AppUser(in.name().trim(), email, encoder.encode(in.password()), Role.SCORER));
         } else if (u.getRole() == Role.ADMIN) {
             throw ApiException.conflict("Admins can already score every tournament");
-        } else if (u.getRole() != Role.SCORER) {
-            throw ApiException.conflict("That email belongs to a player account; use a different email for the scorer");
         }
+        // An existing player account is fine: they keep playing and can also score here.
         UUID uid = u.getId();
         if (t.getScorers().stream().anyMatch(x -> x.getId().equals(uid))) {
             throw ApiException.conflict(u.getName() + " is already a scorer here");

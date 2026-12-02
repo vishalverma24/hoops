@@ -81,7 +81,10 @@ export function TournamentScorers({ tournamentId, scorers }: { tournamentId: str
         <input className="input" minLength={8} type="text" placeholder="Password (new scorer only)" aria-label="Temporary password for a new scorer" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} />
         <button className="btn-primary" disabled={add.isPending}>{add.isPending ? 'Adding…' : 'Add scorer'}</button>
       </form>
-      <p className="-mt-2 text-xs text-muted">Already a scorer in another tournament? Just enter their name and email; they keep the same login.</p>
+      <p className="-mt-2 text-xs text-muted">
+        Already has a Hoops account (a player, or a scorer elsewhere)? Just enter their name and email; they keep the same
+        login. Nobody can score a match their own team plays in.
+      </p>
       {done && <p className="text-sm font-semibold text-success">{done}</p>}
       {(add.error || remove.error) && (
         <p role="alert" className="text-sm font-semibold text-live">{((add.error ?? remove.error) as Error).message}</p>

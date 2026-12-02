@@ -215,7 +215,7 @@ public class MatchService {
 
     private void requireCanScore(AuthUser me, Match m) {
         if (me.isAdmin()) return;
-        boolean assigned = me.role() == Role.SCORER && m.getScorer() != null && m.getScorer().getId().equals(me.id());
+        boolean assigned = m.getScorer() != null && m.getScorer().getId().equals(me.id());
         if (!assigned) throw ApiException.forbidden("You are not the scorer for this match");
     }
 
@@ -228,6 +228,11 @@ public class MatchService {
         AppUser scorer = users.findById(scorerId).orElseThrow(() -> ApiException.badRequest("Not a scorer"));
         if (!scorerService.canScore(m.getTournament(), scorer)) {
             throw ApiException.badRequest(scorer.getName() + " is not a scorer in this tournament: add them first");
+        }
+        for (Team side : List.of(m.getHomeTeam(), m.getAwayTeam())) {
+            boolean plays = members.findByTeamIdOrderByJerseyNo(side.getId()).stream()
+                    .anyMatch(x -> x.getStatus() != RegistrationStatus.REJECTED && x.isUser(scorer.getId()));
+            if (plays) throw ApiException.badRequest(scorer.getName() + " plays for " + side.getName() + ", so can't score this match");
         }
         m.setScorer(scorer);
         return toDto(m);

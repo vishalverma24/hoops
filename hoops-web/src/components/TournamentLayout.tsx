@@ -30,7 +30,7 @@ export default function TournamentLayout() {
     { to: 'matches', label: 'Matches' },
     { to: 'standings', label: 'Standings' },
     { to: 'teams', label: 'Teams' },
-    ...(role === 'PLAYER' && myRegistration ? [{ to: 'team', label: 'My team' }] : []),
+    ...((role === 'PLAYER' || role === 'SCORER') && myRegistration ? [{ to: 'team', label: 'My team' }] : []),
   ];
 
   return (

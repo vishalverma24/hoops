@@ -258,11 +258,11 @@ export function useResolveTeamRequest(tid: string) {
 // ---------- Scorer ----------
 
 /** Matches assigned to the signed-in scorer, across every tournament. */
-export function useScorerMatches() {
+export function useScorerMatches(enabled = true) {
   const { user } = useAuth();
   return useQuery({
     queryKey: [...qk.scorerMatches, user?.id],
-    enabled: !!user,
+    enabled: !!user && enabled,
     queryFn: () =>
       USE_MOCKS
         ? mock.delay(

@@ -39,9 +39,9 @@ export default function TournamentOverviewPage() {
             <span className="text-base font-extrabold">Registration is open</span>
             <span className="text-[13px] text-muted">{t.ageGroups.length ? `${t.ageGroups.length} age groups` : `${t.maxTeams - t.teamCount} team spots left`}{t.registrationDeadline ? ` · closes ${formatDate(t.registrationDeadline)}` : ''}</span>
           </div>
-          {role === 'PLAYER' && myRegistration ? (
+          {(role === 'PLAYER' || role === 'SCORER') && myRegistration ? (
             <StatusPill status={myRegistration.status} label={`${myRegistration.teamName} · ${myRegistration.status.toLowerCase()}`} />
-          ) : role === 'PLAYER' ? (
+          ) : role === 'PLAYER' || role === 'SCORER' ? (
             <Link to={`/t/${t.id}/register`} className="btn-primary">Register</Link>
           ) : role === 'VIEWER' ? (
             <Link to="/login" state={{ from: `/t/${t.id}/register` }} className="btn-primary">Sign in to register</Link>

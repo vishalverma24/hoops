@@ -38,9 +38,12 @@ public class SecurityConfig {
                         .requestMatchers("/api/v1/public/**", "/api/v1/auth/**").permitAll()
                         .requestMatchers("/actuator/health/**", "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html", "/").permitAll()
                         .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
-                        .requestMatchers("/api/v1/scorer/**").hasAnyRole("SCORER", "ADMIN")
-                        .requestMatchers("/api/v1/matches/**").hasAnyRole("SCORER", "ADMIN")
-                        .requestMatchers("/api/v1/me/**", "/api/v1/tournaments/**").hasAnyRole("PLAYER", "ADMIN")
+                        // Scoring is granted per tournament (tournament_scorer), so players can be scorers too;
+                        // "is this person assigned to this match?" is checked in MatchService.
+                        .requestMatchers("/api/v1/scorer/**").hasAnyRole("SCORER", "PLAYER", "ADMIN")
+                        .requestMatchers("/api/v1/matches/**").hasAnyRole("SCORER", "PLAYER", "ADMIN")
+                        // Scorer accounts can register and play like any player.
+                        .requestMatchers("/api/v1/me/**", "/api/v1/tournaments/**").hasAnyRole("PLAYER", "SCORER", "ADMIN")
                         .anyRequest().authenticated())
                 .exceptionHandling(e -> e.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
                 .addFilterBefore(new JwtAuthFilter(jwtService), UsernamePasswordAuthenticationFilter.class);

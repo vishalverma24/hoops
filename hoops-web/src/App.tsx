@@ -38,7 +38,7 @@ export default function App() {
           <Route path="matches" element={<TournamentMatchesPage />} />
           <Route path="standings" element={<StandingsPage />} />
           <Route path="teams" element={<TournamentTeamsPage />} />
-          <Route element={<RequireRole roles={['PLAYER']} />}>
+          <Route element={<RequireRole roles={['PLAYER', 'SCORER']} />}>
             <Route path="team" element={<MyTeamPage />} />
             <Route path="team/roster" element={<RosterManagerPage />} />
           </Route>
@@ -46,13 +46,13 @@ export default function App() {
         <Route path="t/:tournamentId/m/:matchId" element={<MatchLivePage />} />
 
         {/* Player */}
-        <Route element={<RequireRole roles={['PLAYER']} />}>
+        <Route element={<RequireRole roles={['PLAYER', 'SCORER']} />}>
           <Route path="t/:tournamentId/register" element={<RegisterPage />} />
           <Route path="me" element={<MyTournamentsPage />} />
         </Route>
 
         {/* Scorer: assigned matches across all tournaments */}
-        <Route element={<RequireRole roles={['SCORER']} />}>
+        <Route element={<RequireRole roles={['SCORER', 'PLAYER']} />}>
           <Route path="scorer" element={<ScorerHomePage />} />
         </Route>
 
@@ -68,7 +68,7 @@ export default function App() {
       </Route>
 
       {/* Scorer console is full-screen, no app chrome */}
-      <Route element={<RequireRole roles={['SCORER']} />}>
+      <Route element={<RequireRole roles={['SCORER', 'PLAYER']} />}>
         <Route path="t/:tournamentId/m/:matchId/score" element={<ScorerConsolePage />} />
       </Route>
     </Routes>
