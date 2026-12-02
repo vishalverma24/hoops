@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { useTournamentMatches } from '../api/hooks';
+import { useTournamentMatches, useTournamentScorers } from '../api/hooks';
 import { FORMAT_LABEL, GAME_TYPE_LABEL } from '../api/types';
 import { useAuth } from '../auth/AuthContext';
 import MatchRow from '../components/MatchRow';
@@ -11,6 +11,7 @@ export default function TournamentOverviewPage() {
   const { tournament: t, myRegistration } = useTournamentContext();
   const { role } = useAuth();
   const matches = useTournamentMatches(t.id);
+  const scorers = useTournamentScorers(t.id);
   const live = matches.data?.filter((m) => m.status === 'LIVE') ?? [];
   const next = matches.data?.filter((m) => m.status === 'SCHEDULED').slice(0, 3) ?? [];
 
@@ -67,6 +68,33 @@ export default function TournamentOverviewPage() {
           </div>
         ))}
       </dl>
+
+      <SectionTitle>Scorers</SectionTitle>
+      <div className="card mx-5 mb-6 p-4">
+        {scorers.data && scorers.data.length === 0 ? (
+          <p className="text-sm text-muted">No scorers added yet.</p>
+        ) : (
+          <ul className="grid gap-x-4 gap-y-3 sm:grid-cols-2">
+            {(scorers.data ?? []).map((s) => {
+              const total = matches.data?.filter((m) => m.scorerId === s.id).length ?? 0;
+              const left = matches.data?.filter((m) => m.scorerId === s.id && m.status !== 'FINAL').length ?? 0;
+              return (
+                <li key={s.id} className="flex items-center gap-3">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent-soft text-sm font-extrabold text-accent">
+                    {s.name.trim().charAt(0).toUpperCase()}
+                  </span>
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-bold">{s.name}</p>
+                    <p className="text-xs text-muted">
+                      {total === 0 ? 'No matches yet' : `${total} match${total === 1 ? '' : 'es'}${left ? ` · ${left} to go` : ''}`}
+                    </p>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
     </div>
   );
 }

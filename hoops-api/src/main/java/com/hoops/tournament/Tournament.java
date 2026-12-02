@@ -7,13 +7,19 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.JoinTable;
+import jakarta.persistence.ManyToMany;
 import jakarta.persistence.Table;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.UUID;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import com.hoops.user.AppUser;
 
 @Entity
 @Table(name = "tournament")
@@ -48,4 +54,11 @@ public class Tournament {
     private TournamentRules rules = new TournamentRules();
 
     private Instant createdAt = Instant.now();
+
+    /** Scorers added to this tournament by the Admin; only they (or an Admin) can be assigned its matches. */
+    @ManyToMany
+    @JoinTable(name = "tournament_scorer",
+            joinColumns = @JoinColumn(name = "tournament_id"),
+            inverseJoinColumns = @JoinColumn(name = "user_id"))
+    private Set<AppUser> scorers = new HashSet<>();
 }

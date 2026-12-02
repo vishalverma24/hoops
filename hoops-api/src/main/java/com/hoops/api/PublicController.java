@@ -3,6 +3,7 @@ package com.hoops.api;
 import com.hoops.api.Dto.MatchDto;
 import com.hoops.api.Dto.MatchEventDto;
 import com.hoops.api.Dto.RostersDto;
+import com.hoops.api.Dto.ScorerDto;
 import com.hoops.api.Dto.StandingDto;
 import com.hoops.api.Dto.TournamentDto;
 import com.hoops.api.Dto.TournamentTeamDto;
@@ -10,6 +11,7 @@ import com.hoops.match.LiveService;
 import com.hoops.match.MatchService;
 import com.hoops.match.MatchStatus;
 import com.hoops.standings.StandingsService;
+import com.hoops.tournament.ScorerService;
 import com.hoops.tournament.TournamentService;
 import java.util.List;
 import java.util.UUID;
@@ -29,12 +31,15 @@ public class PublicController {
     private final MatchService matches;
     private final StandingsService standings;
     private final LiveService live;
+    private final ScorerService scorers;
 
-    public PublicController(TournamentService tournaments, MatchService matches, StandingsService standings, LiveService live) {
+    public PublicController(TournamentService tournaments, MatchService matches, StandingsService standings, LiveService live,
+                            ScorerService scorers) {
         this.tournaments = tournaments;
         this.matches = matches;
         this.standings = standings;
         this.live = live;
+        this.scorers = scorers;
     }
 
     @GetMapping("/tournaments")
@@ -55,6 +60,12 @@ public class PublicController {
     @GetMapping("/tournaments/{tid}/teams")
     public List<TournamentTeamDto> teams(@PathVariable UUID tid) {
         return tournaments.teams(tid);
+    }
+
+    /** The tournament's scorers, names only. */
+    @GetMapping("/tournaments/{tid}/scorers")
+    public List<ScorerDto> scorers(@PathVariable UUID tid) {
+        return scorers.publicList(tid);
     }
 
     @GetMapping("/tournaments/{tid}/standings")

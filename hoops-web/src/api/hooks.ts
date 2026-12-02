@@ -17,6 +17,7 @@ import type {
   Tournament,
   TournamentTeam,
   Side,
+  Scorer,
 } from './types';
 
 /** Query keys in one place so invalidation stays consistent. */
@@ -65,6 +66,15 @@ export function useTournamentMatches(tid: string) {
       USE_MOCKS
         ? mock.delay(mock.db.matches.filter((m) => m.tournamentId === tid).sort((a, b) => a.scheduledAt.localeCompare(b.scheduledAt)))
         : api<Match[]>(`/public/tournaments/${tid}/matches`),
+  });
+}
+
+/** The tournament's scorers (names only). */
+export function useTournamentScorers(tid: string) {
+  return useQuery({
+    queryKey: [...qk.tournament(tid), 'scorers'],
+    queryFn: () => (USE_MOCKS ? mock.delay(mock.publicScorers(tid)) : api<Scorer[]>(`/public/tournaments/${tid}/scorers`)),
+    enabled: !!tid,
   });
 }
 
@@ -344,11 +354,29 @@ export function useWalkover(tid: string) {
   });
 }
 
-export function useCreateScorer() {
+/** Adds a scorer to this tournament: an existing scorer email is reused, a new one needs a password. */
+export function useAddScorer(tid: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (input: NewScorer) =>
-      USE_MOCKS ? mock.delay(mock.createScorer(input)) : api<{ id: string; name: string }>('/admin/scorers', { method: 'POST', body: input }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin'] }),
+      USE_MOCKS ? mock.delay(mock.addScorer(tid, input)) : api<Scorer>(`/admin/tournaments/${tid}/scorers`, { method: 'POST', body: input }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: qk.adminTournament(tid) });
+      qc.invalidateQueries({ queryKey: [...qk.tournament(tid), 'scorers'] });
+    },
+  });
+}
+
+/** Removes a scorer from this tournament and its unfinished matches. Their account stays. */
+export function useRemoveScorer(tid: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (userId: string) =>
+      USE_MOCKS ? mock.delay(mock.removeScorer(tid, userId)) : api<void>(`/admin/tournaments/${tid}/scorers/${userId}`, { method: 'DELETE' }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: [...qk.tournament(tid), 'scorers'] });
+      qc.invalidateQueries({ queryKey: qk.adminTournament(tid) });
+      qc.invalidateQueries({ queryKey: qk.tMatches(tid) });
+    },
   });
 }

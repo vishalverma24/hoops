@@ -91,6 +91,9 @@ public class DemoDataSeeder implements ApplicationRunner {
         LocalDate today = LocalDate.now(zone);
         Tournament league = tournament("Summer League 2026", "SL", TournamentFormat.LEAGUE, TournamentStatus.IN_PROGRESS,
                 today.minusWeeks(3), today.plusWeeks(3), "Andheri Sports Complex", 8, false, null);
+        league.getScorers().add(scorer);   // both demo scorers work the league; only Arjun the cup
+        league.getScorers().add(scorer2);
+        tournaments.save(league);
         String[][] leagueTeams = {
                 {"Riverside Rockets", "RR"}, {"Northside Hawks", "NH"}, {"Harbor Kings", "HK"}, {"Valley Vipers", "VV"},
                 {"Eastgate Eagles", "EE"}, {"Metro Mavericks", "MM"}, {"Lakeside Lions", "LL"}, {"Hilltop Titans", "HT"}};
@@ -132,6 +135,8 @@ public class DemoDataSeeder implements ApplicationRunner {
         // ---- College Cup: knockout, registration open, 2 teams so far ----
         Tournament cup = tournament("College Cup", "CC", TournamentFormat.KNOCKOUT, TournamentStatus.PUBLISHED,
                 today.plusWeeks(2), today.plusWeeks(3), "University Gym", 16, true, today.plusWeeks(1));
+        cup.getScorers().add(scorer);
+        tournaments.save(cup);
         String[][] cupTeams = {{"City United", "CU"}, {"St. Andrews", "SA"}};
         for (int i = 0; i < cupTeams.length; i++) {
             Team t = teams.save(new Team(cup, cupTeams[i][0], cupTeams[i][1], RegistrationStatus.APPROVED));

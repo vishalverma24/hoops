@@ -10,19 +10,15 @@ import com.hoops.api.Dto.OpenRegistration;
 import com.hoops.api.Dto.ScorerDto;
 import com.hoops.api.Dto.TournamentDto;
 import com.hoops.api.Dto.Walkover;
-import com.hoops.common.ApiException;
 import com.hoops.match.MatchService;
 import com.hoops.team.RegistrationService;
+import com.hoops.tournament.ScorerService;
 import com.hoops.tournament.TournamentService;
-import com.hoops.user.AppUser;
-import com.hoops.user.Role;
-import com.hoops.user.UserRepository;
 import jakarta.validation.Valid;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
-import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -39,16 +35,14 @@ public class AdminController {
     private final TournamentService tournaments;
     private final RegistrationService registrations;
     private final MatchService matches;
-    private final UserRepository users;
-    private final PasswordEncoder encoder;
+    private final ScorerService scorers;
 
     public AdminController(TournamentService tournaments, RegistrationService registrations, MatchService matches,
-                           UserRepository users, PasswordEncoder encoder) {
+                           ScorerService scorers) {
         this.tournaments = tournaments;
         this.registrations = registrations;
         this.matches = matches;
-        this.users = users;
-        this.encoder = encoder;
+        this.scorers = scorers;
     }
 
     @PostMapping("/tournaments")
@@ -97,17 +91,23 @@ public class AdminController {
         return matches.assignScorer(mid, UUID.fromString(body.scorerId()));
     }
 
-    @GetMapping("/scorers")
-    public List<ScorerDto> scorers() {
-        return matches.scorers();
+    /** Scorers of one tournament. One account can be added to several tournaments. */
+    @GetMapping("/tournaments/{tid}/scorers")
+    public List<ScorerDto> scorers(@PathVariable UUID tid) {
+        return scorers.list(tid);
     }
 
-    @PostMapping("/scorers")
+    /** Adds a scorer to this tournament: reuses an existing scorer account by email, or creates one (password needed). */
+    @PostMapping("/tournaments/{tid}/scorers")
     @ResponseStatus(HttpStatus.CREATED)
-    @Transactional
-    public ScorerDto createScorer(@Valid @RequestBody NewScorer in) {
-        if (users.existsByEmailIgnoreCase(in.email().trim())) throw ApiException.conflict("That email already has an account");
-        AppUser u = users.save(new AppUser(in.name().trim(), in.email(), encoder.encode(in.password()), Role.SCORER));
-        return new ScorerDto(u.getId().toString(), u.getName());
+    public ScorerDto addScorer(@PathVariable UUID tid, @Valid @RequestBody NewScorer in) {
+        return scorers.add(tid, in);
+    }
+
+    /** Removes the scorer from this tournament (and its unfinished matches). Their account stays. */
+    @DeleteMapping("/tournaments/{tid}/scorers/{uid}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void removeScorer(@PathVariable UUID tid, @PathVariable UUID uid) {
+        scorers.remove(tid, uid);
     }
 }

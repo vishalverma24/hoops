@@ -11,7 +11,6 @@ import com.hoops.api.Dto.RegistrationDto;
 import com.hoops.api.Dto.RostersDto;
 import com.hoops.api.Dto.SchedulePlanDto;
 import com.hoops.api.Dto.ScheduleStateDto;
-import com.hoops.api.Dto.ScorerDto;
 import com.hoops.common.ApiException;
 import com.hoops.standings.StandingsService;
 import com.hoops.security.AuthUser;
@@ -24,6 +23,7 @@ import com.hoops.team.TeamRepository;
 import com.hoops.tournament.Tournament;
 import com.hoops.tournament.TournamentFormat;
 import com.hoops.tournament.TournamentService;
+import com.hoops.tournament.ScorerService;
 import com.hoops.tournament.TournamentStatus;
 import com.hoops.user.AppUser;
 import com.hoops.user.Role;
@@ -59,11 +59,13 @@ public class MatchService {
     private final RegistrationService registrations;
     private final LiveService live;
     private final StandingsService standings;
+    private final ScorerService scorerService;
     private final ZoneId zone;
 
     public MatchService(MatchRepository matches, MatchEventRepository events, TeamRepository teams,
                         TeamMemberRepository members, UserRepository users, TournamentService tournaments,
                         RegistrationService registrations, LiveService live, StandingsService standings,
+                        ScorerService scorerService,
                         @Value("${app.zone}") String zone) {
         this.matches = matches;
         this.events = events;
@@ -74,6 +76,7 @@ public class MatchService {
         this.registrations = registrations;
         this.live = live;
         this.standings = standings;
+        this.scorerService = scorerService;
         this.zone = ZoneId.of(zone);
     }
 
@@ -220,17 +223,12 @@ public class MatchService {
     public MatchDto assignScorer(UUID matchId, UUID scorerId) {
         Match m = require(matchId);
         if (m.getStatus() == MatchStatus.FINAL) throw ApiException.conflict("Match is already final");
-        AppUser scorer = users.findById(scorerId)
-                .filter(u -> u.getRole() == Role.SCORER || u.getRole() == Role.ADMIN)
-                .orElseThrow(() -> ApiException.badRequest("Not a scorer"));
+        AppUser scorer = users.findById(scorerId).orElseThrow(() -> ApiException.badRequest("Not a scorer"));
+        if (!scorerService.canScore(m.getTournament(), scorer)) {
+            throw ApiException.badRequest(scorer.getName() + " is not a scorer in this tournament: add them first");
+        }
         m.setScorer(scorer);
         return toDto(m);
-    }
-
-    public List<ScorerDto> scorers() {
-        return Stream.concat(users.findByRoleOrderByName(Role.SCORER).stream(), users.findByRoleOrderByName(Role.ADMIN).stream())
-                .map(u -> new ScorerDto(u.getId().toString(), u.getName() + (u.getRole() == Role.ADMIN ? " (Admin)" : "")))
-                .toList();
     }
 
     // ---------- Schedule: drawn from the final number of approved teams ----------
@@ -484,8 +482,8 @@ public class MatchService {
                 list.stream().filter(m -> m.getStatus() == MatchStatus.SCHEDULED && m.getScheduledAt().isBefore(threeHoursAgo)).count(),
                 list.stream().filter(m -> m.getStatus() != MatchStatus.FINAL && m.getScorer() == null).count(),
                 regs.stream().filter(r -> r.status() == RegistrationStatus.PENDING).count());
-        return new AdminDashboardDto(tournaments.toDto(t), kpis, list.stream().map(this::toDto).toList(), regs, scorers(),
-                plan(t), nextAction(t, list));
+        return new AdminDashboardDto(tournaments.toDto(t), kpis, list.stream().map(this::toDto).toList(), regs, scorerService.assignable(t),
+                plan(t), nextAction(t, list), scorerService.list(t));
     }
 
     // ---------- Mapping ----------

@@ -44,9 +44,9 @@ const CU = T('cu', 'City United', 'CU');
 const SA = T('sa', 'St. Andrews', 'SA');
 
 const scorers: Scorer[] = [
-  { id: 'u2', name: 'Arjun M.' },
-  { id: 's2', name: 'Priya N.' },
-  { id: 's3', name: 'Sana K.' },
+  { id: 'u2', name: 'Arjun M.', email: 'scorer@hoops.test' },
+  { id: 's2', name: 'Priya N.', email: 'scorer2@hoops.test' },
+  { id: 's3', name: 'Sana K.', email: 'sana@hoops.test' },
 ];
 
 function makeMatch(p: Partial<Match> & Pick<Match, 'id' | 'tournamentId' | 'tournamentName' | 'home' | 'away' | 'scheduledAt'>): Match {
@@ -256,7 +256,8 @@ export function adminDashboard(tournamentId: string): AdminTournamentDashboard |
     },
     matches,
     registrations,
-    scorers,
+    scorers: [...scorersOf(tournamentId), { id: 'u1', name: 'Vishal (Admin)' }],
+    tournamentScorers: scorersOf(tournamentId),
     plan: mockPlan(tournament.format, (db.teams[tournamentId] ?? []).filter((x) => x.status === 'APPROVED').length),
     next: matches.length === 0
       ? { action: 'DRAW', label: 'Draw fixtures', hint: 'Closes registration and draws the fixtures from the approved teams.' }
@@ -327,10 +328,34 @@ export function generateSchedule(tid: string): Match[] {
   return created;
 }
 
-export function createScorer(input: NewScorer): Scorer {
-  const s = { id: `s-${Date.now()}`, name: input.name };
-  scorers.push(s);
+/** Scorers added to each tournament (demo). */
+const tournamentScorers: Record<string, string[]> = { sl26: ['u2', 's2'], cc: ['u2'] };
+
+export function addScorer(tid: string, input: NewScorer): Scorer {
+  let s = scorers.find((x) => x.email === input.email);
+  if (!s) {
+    s = { id: `s-${Date.now()}`, name: input.name, email: input.email };
+    scorers.push(s);
+  }
+  const list = (tournamentScorers[tid] ??= []);
+  if (!list.includes(s.id)) list.push(s.id);
   return s;
+}
+
+export function removeScorer(tid: string, userId: string): void {
+  tournamentScorers[tid] = (tournamentScorers[tid] ?? []).filter((id) => id !== userId);
+  db.matches.filter((m) => m.tournamentId === tid && m.status !== 'FINAL' && m.scorerId === userId).forEach((m) => {
+    m.scorerId = undefined;
+    m.scorerName = undefined;
+  });
+}
+
+export function publicScorers(tid: string): Scorer[] {
+  return scorersOf(tid).map(({ id, name }) => ({ id, name }));
+}
+
+function scorersOf(tid: string): Scorer[] {
+  return scorers.filter((s) => (tournamentScorers[tid] ?? []).includes(s.id));
 }
 
 /** Simulate network latency so loading states are visible in dev. */

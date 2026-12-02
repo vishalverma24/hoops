@@ -1,6 +1,7 @@
 import { Link, useParams } from 'react-router-dom';
 import { useAdminTournament, useAssignScorer, useDecideRegistration, useGenerateSchedule, useNextRound, useSetRegistrationOpen, useWalkover } from '../api/hooks';
 import { FORMAT_LABEL, GAME_TYPE_LABEL } from '../api/types';
+import { TournamentScorers } from '../components/TournamentScorers';
 import { BackHeader, Kpi, QueryState, StatusPill } from '../components/ui';
 import { formatDay, formatTime, periodLabel } from '../lib/scoring';
 
@@ -121,6 +122,8 @@ export default function AdminTournamentPage() {
             ))}
           </section>
 
+          <TournamentScorers tournamentId={tournamentId} scorers={data.tournamentScorers} />
+
           <section className="card mx-5 px-2 pb-1 pt-2 md:mx-8">
             <h2 className="p-3 text-base font-extrabold">Matches and scorers</h2>
             {data.matches.length === 0 ? (
@@ -152,7 +155,7 @@ export default function AdminTournamentPage() {
                               value={m.scorerId ?? ''}
                               onChange={(e) => assign.mutate({ matchId: m.id, scorerId: e.target.value })}
                             >
-                              <option value="" disabled>Assign scorer</option>
+                              <option value="" disabled>{data.scorers.length ? 'Assign scorer' : 'Add a scorer first'}</option>
                               {data.scorers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
                             </select>
                           )}

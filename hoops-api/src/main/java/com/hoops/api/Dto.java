@@ -113,10 +113,11 @@ public final class Dto {
 
     // ---------- Admin ----------
 
-    public record ScorerDto(String id, String name) {}
+    public record ScorerDto(String id, String name, String email) {}
 
+    /** Adds a scorer to one tournament. Password is needed only when the email has no account yet. */
     public record NewScorer(@NotBlank @Size(max = 80) String name, @NotBlank @Email String email,
-                            @NotBlank @Size(min = 8, max = 72) String password) {}
+                            @Size(min = 8, max = 72) String password) {}
 
     public record AssignScorer(@NotBlank String scorerId) {}
 
@@ -130,7 +131,8 @@ public final class Dto {
     /** What the Admin can do next with the schedule: DRAW (first draw), NEXT_ROUND (knockout), or NONE. */
     public record ScheduleStateDto(String action, String label, String hint) {}
 
+    /** scorers: who can be assigned (this tournament's scorers + Admins). tournamentScorers: added to this tournament. */
     public record AdminDashboardDto(TournamentDto tournament, KpisDto kpis, List<MatchDto> matches,
                                     List<RegistrationDto> registrations, List<ScorerDto> scorers, SchedulePlanDto plan,
-                                    ScheduleStateDto next) {}
+                                    ScheduleStateDto next, List<ScorerDto> tournamentScorers) {}
 }

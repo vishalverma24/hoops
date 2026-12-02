@@ -119,3 +119,6 @@ GET|POST /admin/scorers
   has QF → SF → Final, so at least 8 teams. Pools, byes and brackets are decided when the Admin draws the fixtures.
 - Table: win 3, loss 0; ties by PPG, then +/- per game. Walkover (`Match.walkoverWinner`): +3 to the team that
   showed up, not counted as played; admins set it from the admin tournament page.
+- Scorers are per tournament: managed in `components/TournamentScorers.tsx` on the admin tournament page
+  (`useAddScorer`, `useRemoveScorer`). `dashboard.scorers` = assignable (tournament scorers + Admins),
+  `dashboard.tournamentScorers` = the removable list.

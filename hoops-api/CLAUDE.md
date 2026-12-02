@@ -42,3 +42,7 @@ mvn -q package        # build the jar
 - Table: win 3, loss 0 (fixed). Ties: points scored per game (PPG), then +/- per game, then name.
 - Walkover: `POST /admin/matches/{mid}/walkover {winner: home|away}` → FINAL 0-0, `Match.walkoverWinner` set.
   The team that showed up gets +3 and advances; the game is not counted as played, PPG and +/- don't change.
+- Scorers belong to tournaments (`tournament_scorer`, `Tournament.scorers`, `ScorerService`). Admin adds them with
+  `POST /admin/tournaments/{tid}/scorers` (existing scorer email is reused, a new one needs a password) and removes
+  with `DELETE .../scorers/{uid}` (unassigns their unfinished matches there). Only the tournament's scorers or an
+  Admin can be assigned its matches.

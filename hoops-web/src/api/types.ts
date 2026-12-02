@@ -247,12 +247,14 @@ export interface MyTeam {
 export interface Scorer {
   id: string;
   name: string;
+  email?: string;
 }
 
+/** Adds a scorer to one tournament. Password only when the email has no account yet. */
 export interface NewScorer {
   name: string;
   email: string;
-  password: string;
+  password?: string;
 }
 
 export interface AdminTournamentDashboard {
@@ -260,7 +262,10 @@ export interface AdminTournamentDashboard {
   kpis: { matchesToday: number; live: number; missingResults: number; unassignedScorers: number; pendingRegistrations: number };
   matches: Match[];
   registrations: Registration[];
+  /** Who can be assigned a match: this tournament's scorers, then Admins. */
   scorers: Scorer[];
+  /** Scorers added to this tournament (removable). */
+  tournamentScorers: Scorer[];
   /** How the draw works out for the current number of approved teams. */
   plan: SchedulePlan;
   /** What the schedule button does next. */
