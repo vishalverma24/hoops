@@ -7,7 +7,7 @@ Browser ──► Vercel  (hoops-web, React)        https://<your-app>.vercel.ap
            Render  (hoops-api, Spring Boot)   https://hoops-api.onrender.com
               │  JDBC
               ▼
-           Neon    PostgreSQL  ── branch main  → PROD database (Render uses this)
+           Neon    PostgreSQL  ── branch production → PROD database (Render uses this)
                                └─ branch test  → TEST database (your laptop uses this)
 ```
 
@@ -44,7 +44,7 @@ git push -u origin main
 ## 2. Create the two databases on Neon (5 min)
 
 1. console.neon.tech → **New project** → name `hoops`, region **AWS Asia Pacific (Singapore)** (closest to India),
-   Postgres 16 or newer → Create. The project starts with a branch called **`main`**: this is **PROD**.
+   Postgres 16 or newer → Create. The project starts with a branch called **`production`**: this is **PROD**.
 2. **Branches → New branch** → name **`test`**, parent `main` → Create. This is **TEST**.
 3. For each branch: **Connect** → choose the branch → turn **Connection pooling OFF** (Flyway needs a direct connection)
    → pick **Java** in the snippet list. You get something like
@@ -81,7 +81,7 @@ Demo accounts in TEST (password `password123`): `admin@hoops.test`, `scorer@hoop
 1. dashboard.render.com → **New → Blueprint** → connect GitHub → pick the `hoops` repo.
    Render reads `render.yaml` and proposes a web service **hoops-api** (free, Docker).
 2. Fill in the values it asks for:
-   - `PROD_DB_URL`, `PROD_DB_USERNAME`, `PROD_DB_PASSWORD` → the **main** branch values from step 2
+   - `PROD_DB_URL`, `PROD_DB_USERNAME`, `PROD_DB_PASSWORD` → the **production** branch values from step 2
    - `CORS_ORIGINS` → `https://*.vercel.app` for now (tighten it to your exact Vercel URL after step 5)
    - `ADMIN_EMAIL`, `ADMIN_PASSWORD` → the real Admin login you want (8+ characters)
    - `JWT_SECRET` is generated for you.

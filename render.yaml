@@ -5,6 +5,7 @@ services:
     name: hoops-api
     runtime: docker
     plan: free
+    region: singapore          # same region as the Neon database
     rootDir: hoops-api
     dockerfilePath: ./Dockerfile
     dockerContext: .
@@ -13,7 +14,7 @@ services:
     envVars:
       - key: SPRING_PROFILES_ACTIVE
         value: prod
-      # PROD database = Neon branch "main" (direct, not pooled, JDBC URL)
+      # PROD database = Neon branch "production" (direct, not pooled, JDBC URL)
       - key: PROD_DB_URL
         sync: false
       - key: PROD_DB_USERNAME
