@@ -359,6 +359,14 @@ export function generateSchedule(tid: string, _group?: string | null): Match[] {
   return created;
 }
 
+export function deleteTournament(tid: string): void {
+  db.tournaments = db.tournaments.filter((t) => t.id !== tid);
+  db.matches = db.matches.filter((m) => m.tournamentId !== tid);
+  db.registrations = db.registrations.filter((r) => r.tournamentId !== tid);
+  delete db.teams[tid];
+  delete db.standings[tid];
+}
+
 /** Scorers added to each tournament (demo). */
 const tournamentScorers: Record<string, string[]> = { sl26: ['u2', 's2'], cc: ['u2'] };
 

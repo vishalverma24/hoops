@@ -381,6 +381,22 @@ export function useWalkover(tid: string) {
   });
 }
 
+/** Permanently deletes a tournament with its teams, matches and scores. Admin only. */
+export function useDeleteTournament() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (tid: string) =>
+      USE_MOCKS ? mock.delay(mock.deleteTournament(tid)) : api<void>(`/admin/tournaments/${tid}`, { method: 'DELETE' }),
+    onSuccess: (_d, tid) => {
+      qc.removeQueries({ queryKey: qk.adminTournament(tid) });
+      qc.removeQueries({ queryKey: qk.tournament(tid) });
+      qc.invalidateQueries({ queryKey: qk.tournaments });
+      qc.invalidateQueries({ queryKey: ['admin'] });
+      qc.invalidateQueries({ queryKey: ['me'] });
+    },
+  });
+}
+
 /** Adds a scorer to this tournament: an existing scorer email is reused, a new one needs a password. */
 export function useAddScorer(tid: string) {
   const qc = useQueryClient();

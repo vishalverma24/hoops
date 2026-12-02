@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useAdminTournament, useAssignScorer, useDecideRegistration, useSetRegistrationOpen, useWalkover } from '../api/hooks';
 import { FORMAT_LABEL, GAME_TYPE_LABEL } from '../api/types';
+import { DeleteTournament } from '../components/DeleteTournament';
 import { DivisionFixtures } from '../components/DivisionFixtures';
 import { TournamentScorers } from '../components/TournamentScorers';
 import { BackHeader, Kpi, QueryState, StatusPill } from '../components/ui';
@@ -175,6 +176,13 @@ export default function AdminTournamentPage() {
               </div>
             )}
           </section>
+
+          <DeleteTournament
+            id={data.tournament.id}
+            name={data.tournament.name}
+            teams={new Set(data.registrations.filter((r) => r.mode === 'CREATE_TEAM').map((r) => r.teamId)).size}
+            matches={data.matches.length}
+          />
         </div>
       )}
     </QueryState>

@@ -10,6 +10,14 @@ import org.springframework.data.repository.query.Param;
 public interface TournamentRepository extends JpaRepository<Tournament, UUID> {
     List<Tournament> findByStatusNotOrderByStartDateDesc(TournamentStatus status);
 
+    /**
+     * Deletes the tournament. The database cascades to its teams, rosters, games, score events, age groups and
+     * scorer links. User accounts are kept.
+     */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query(value = "delete from tournament where id = :tid", nativeQuery = true)
+    int deleteWithEverything(@Param("tid") UUID tournamentId);
+
     /** Removes the scorer from the tournament (the join row only). Returns rows deleted: 0 or 1. */
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query(value = "delete from tournament_scorer where tournament_id = :tid and user_id = :uid", nativeQuery = true)

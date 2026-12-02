@@ -68,6 +68,13 @@ public class AdminController {
         return tournaments.setRegistrationOpen(tid, body.open());
     }
 
+    /** Permanently deletes a tournament with its teams, matches and scores. The frontend asks twice first. */
+    @DeleteMapping("/tournaments/{tid}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(@PathVariable UUID tid) {
+        tournaments.delete(tid);
+    }
+
     @PostMapping("/tournaments/{tid}/schedule")
     @ResponseStatus(HttpStatus.CREATED)
     public List<MatchDto> schedule(@PathVariable UUID tid, @RequestParam(name = "group", required = false) String group) {

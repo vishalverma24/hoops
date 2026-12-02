@@ -136,6 +136,13 @@ public class TournamentService {
         return toDto(tournaments.save(t));
     }
 
+    /** Permanently deletes the tournament and everything in it (teams, rosters, matches, scores). Accounts stay. */
+    @Transactional
+    public void delete(UUID id) {
+        require(id);
+        tournaments.deleteWithEverything(id);
+    }
+
     @Transactional
     public TournamentDto setRegistrationOpen(UUID id, boolean open) {
         Tournament t = require(id);
