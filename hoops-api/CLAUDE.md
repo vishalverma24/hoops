@@ -58,4 +58,8 @@ mvn -q package        # build the jar
   The admin dashboard returns `divisions` (one per group, or one for the whole tournament). The tournament completes
   when every group that has fixtures has played its final. Groups share the courts: new games are slotted after the
   games already on that day.
+- Admin edits: `PUT /admin/tournaments/{tid}` (`UpdateTournament`: name, court, format, dates, venue, max teams, rules;
+  court/format locked once fixtures exist; max teams ≥ approved teams per group; points stay 3/0).
+  Age groups: `POST/PUT/DELETE /admin/tournaments/{tid}/age-groups[/{gid}]` (remove only when no teams are in it;
+  can't add groups once teams joined a tournament without groups). `DELETE /admin/tournaments/{tid}` deletes everything.
 

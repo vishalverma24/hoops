@@ -51,6 +51,13 @@ public final class Dto {
                                 LocalDate registrationDeadline, @Valid @NotNull TournamentRules rules,
                                 @Valid @Size(max = 8) List<AgeGroupInput> ageGroups) {}
 
+    /** Admin edits a tournament's details. Age groups are edited separately. */
+    public record UpdateTournament(@NotBlank @Size(min = 3, max = 80) String name, GameType gameType,
+                                   @NotNull TournamentFormat format,
+                                   @NotNull LocalDate startDate, @NotNull LocalDate endDate,
+                                   @NotBlank @Size(max = 120) String venue, @Min(8) @Max(64) int maxTeams,
+                                   LocalDate registrationDeadline, @Valid @NotNull TournamentRules rules) {}
+
     public record OpenRegistration(boolean open) {}
 
     // ---------- Teams and registration ----------

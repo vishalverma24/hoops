@@ -22,6 +22,7 @@ import type {
   Player,
   AgeGroup,
   AgeGroupInput,
+  UpdateTournament,
 } from './types';
 
 /** Query keys in one place so invalidation stays consistent. */
@@ -281,6 +282,44 @@ export function useCreateTournament() {
     mutationFn: (input: NewTournament) =>
       USE_MOCKS ? mock.delay(mock.createTournament(input)) : api<Tournament>('/admin/tournaments', { method: 'POST', body: input }),
     onSuccess: () => qc.invalidateQueries({ queryKey: qk.tournaments }),
+  });
+}
+
+/** Admin edits name, court, format, dates, venue, max teams and rules. */
+export function useUpdateTournament(tid: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: UpdateTournament) =>
+      USE_MOCKS ? mock.delay(mock.updateTournament(tid, input)) : api<Tournament>(`/admin/tournaments/${tid}`, { method: 'PUT', body: input }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: qk.tournaments });
+      qc.invalidateQueries({ queryKey: qk.tournament(tid) });
+      qc.invalidateQueries({ queryKey: qk.adminTournament(tid) });
+    },
+  });
+}
+
+export function useAddAgeGroup(tid: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: AgeGroupInput) =>
+      USE_MOCKS ? mock.delay(mock.addAgeGroup(tid, input)) : api<AgeGroup>(`/admin/tournaments/${tid}/age-groups`, { method: 'POST', body: input }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: qk.tournament(tid) });
+      qc.invalidateQueries({ queryKey: qk.adminTournament(tid) });
+    },
+  });
+}
+
+export function useRemoveAgeGroup(tid: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (gid: string) =>
+      USE_MOCKS ? mock.delay(mock.removeAgeGroup(tid, gid)) : api<void>(`/admin/tournaments/${tid}/age-groups/${gid}`, { method: 'DELETE' }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: qk.tournament(tid) });
+      qc.invalidateQueries({ queryKey: qk.adminTournament(tid) });
+    },
   });
 }
 

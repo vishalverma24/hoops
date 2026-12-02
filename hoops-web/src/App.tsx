@@ -15,7 +15,7 @@ import MyTeamPage from './pages/MyTeamPage';
 import RosterManagerPage from './pages/RosterManagerPage';
 import ScorerHomePage from './pages/ScorerHomePage';
 import AdminHomePage from './pages/AdminHomePage';
-import CreateTournamentPage from './pages/CreateTournamentPage';
+import CreateTournamentPage, { EditTournamentPage } from './pages/CreateTournamentPage';
 import AdminTournamentPage from './pages/AdminTournamentPage';
 import LoginPage from './pages/LoginPage';
 import NotFoundPage from './pages/NotFoundPage';
@@ -61,6 +61,7 @@ export default function App() {
           <Route path="admin" element={<AdminHomePage />} />
           <Route path="admin/t/new" element={<CreateTournamentPage />} />
           <Route path="admin/t/:tournamentId" element={<AdminTournamentPage />} />
+          <Route path="admin/t/:tournamentId/edit" element={<EditTournamentPage />} />
         </Route>
 
         <Route path="*" element={<NotFoundPage />} />

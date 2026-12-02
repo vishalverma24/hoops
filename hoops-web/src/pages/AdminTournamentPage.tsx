@@ -30,7 +30,12 @@ export default function AdminTournamentPage() {
             to="/admin"
             title={data.tournament.name}
             subtitle={`${data.tournament.teamCount}/${data.tournament.maxTeams} teams · ${data.tournament.registrationOpen ? 'registration open' : 'registration closed'}`}
-            right={<Link to={`/t/${data.tournament.id}`} className="btn-ghost">Public page</Link>}
+            right={
+              <div className="flex gap-2">
+                <Link to={`/admin/t/${data.tournament.id}/edit`} className="btn-primary">Edit details</Link>
+                <Link to={`/t/${data.tournament.id}`} className="btn-ghost">Public page</Link>
+              </div>
+            }
           />
 
           <div className="grid grid-cols-2 gap-4 px-5 md:px-8 lg:grid-cols-5">
@@ -41,7 +46,7 @@ export default function AdminTournamentPage() {
             <Kpi label="No scorer yet" value={data.kpis.unassignedScorers} />
           </div>
 
-          <AgeGroupsEditor tournamentId={tournamentId} groups={data.tournament.ageGroups} />
+          <AgeGroupsEditor tournamentId={tournamentId} groups={data.tournament.ageGroups} manage />
 
           <section className="card mx-5 flex flex-col gap-3 p-5 md:mx-8">
             <div className="flex flex-col gap-0.5">

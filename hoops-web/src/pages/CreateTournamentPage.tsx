@@ -1,10 +1,11 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { useCreateTournament } from '../api/hooks';
+import { useNavigate, useParams } from 'react-router-dom';
+import { useAdminTournament, useCreateTournament, useUpdateTournament } from '../api/hooks';
+import { AgeGroupsEditor } from '../components/AgeGroupsEditor';
 import clsx from 'clsx';
-import { defaultAgeGroups, FORMAT_LABEL, GAME_TYPE_LABEL, type GameType, type NewTournament, type TournamentFormat } from '../api/types';
+import { defaultAgeGroups, FORMAT_LABEL, GAME_TYPE_LABEL, type GameType, type NewTournament, type Tournament, type TournamentFormat } from '../api/types';
 import { DEFAULT_RULES } from '../lib/scoring';
-import { BackHeader } from '../components/ui';
+import { BackHeader, QueryState } from '../components/ui';
 
 const addDays = (d: number) => new Date(Date.now() + d * 864e5).toISOString().slice(0, 10);
 
@@ -43,9 +44,35 @@ function Field({ label, children, hint }: { label: string; children: ReactNode; 
 }
 
 export default function CreateTournamentPage() {
-  const [f, setF] = useState<NewTournament>(initial);
+  return <TournamentForm />;
+}
+
+/** Manage → Edit details: the same form, filled in from the tournament. */
+export function EditTournamentPage() {
+  const { tournamentId = '' } = useParams();
+  const { data, isLoading, error } = useAdminTournament(tournamentId);
+  return (
+    <QueryState isLoading={isLoading} error={error}>
+      {data && <TournamentForm key={data.tournament.id} edit={{ tournament: data.tournament, drawn: data.matches.length > 0 }} />}
+    </QueryState>
+  );
+}
+
+function fromTournament(t: Tournament): NewTournament {
+  return {
+    name: t.name, gameType: t.gameType, format: t.format, startDate: t.startDate, endDate: t.endDate, venue: t.venue,
+    maxTeams: t.maxTeams, registrationDeadline: t.registrationDeadline ?? '', rules: { ...t.rules }, ageGroups: [],
+  };
+}
+
+function TournamentForm({ edit }: { edit?: { tournament: Tournament; drawn: boolean } }) {
+  const [f, setF] = useState<NewTournament>(() => (edit ? fromTournament(edit.tournament) : initial));
   const create = useCreateTournament();
+  const update = useUpdateTournament(edit?.tournament.id ?? '');
   const navigate = useNavigate();
+  const locked = !!edit?.drawn; // court and format are fixed once fixtures are drawn
+  const saving = create.isPending || update.isPending;
+  const saveError = (create.error ?? update.error) as Error | null;
 
   const set = <K extends keyof NewTournament>(k: K, v: NewTournament[K]) => setF((x) => ({ ...x, [k]: v }));
   const setRule = (k: keyof NewTournament['rules'], v: number) => setF((x) => ({ ...x, rules: { ...x.rules, [k]: v } }));
@@ -63,6 +90,14 @@ export default function CreateTournamentPage() {
   function onSubmit(e: FormEvent) {
     e.preventDefault();
     if (dateError || groupError) return;
+    if (edit) {
+      const { ageGroups: _skip, ...details } = f;
+      update.mutate(
+        { ...details, name: f.name.trim(), venue: f.venue.trim(), registrationDeadline: f.registrationDeadline || undefined },
+        { onSuccess: () => navigate(`/admin/t/${edit.tournament.id}`) },
+      );
+      return;
+    }
     const ageGroups = f.ageGroups.map((g) => ({ name: g.name.trim(), bornOnOrAfter: g.bornOnOrAfter || null })).filter((g) => g.name);
     create.mutate({ ...f, name: f.name.trim(), venue: f.venue.trim(), ageGroups }, { onSuccess: (t) => navigate(`/admin/t/${t.id}`) });
   }
@@ -71,7 +106,12 @@ export default function CreateTournamentPage() {
 
   return (
     <div className="mx-auto max-w-2xl">
-      <BackHeader to="/admin" title="New tournament" subtitle="Players can register as soon as it's created." />
+      {edit ? (
+        <BackHeader to={`/admin/t/${edit.tournament.id}`} title={`Edit · ${edit.tournament.name}`}
+          subtitle={locked ? 'Fixtures are drawn: court and format are fixed. Rule changes apply to games from now on.' : 'Changes show up for everyone straight away.'} />
+      ) : (
+        <BackHeader to="/admin" title="New tournament" subtitle="Players can register as soon as it's created." />
+      )}
       <form onSubmit={onSubmit} className="flex flex-col gap-6 p-5">
         <section className="card flex flex-col gap-4 p-5">
           <h2 className="text-base font-extrabold">Details</h2>
@@ -85,7 +125,8 @@ export default function CreateTournamentPage() {
                 <label
                   key={g}
                   className={clsx(
-                    'flex cursor-pointer flex-col gap-1 rounded-control border-2 p-3.5',
+                    'flex flex-col gap-1 rounded-control border-2 p-3.5',
+                    locked ? 'cursor-not-allowed opacity-60' : 'cursor-pointer',
                     f.gameType === g ? 'border-accent bg-accent-soft' : 'border-line bg-surface',
                   )}
                 >
@@ -94,6 +135,7 @@ export default function CreateTournamentPage() {
                     name="gameType"
                     value={g}
                     checked={f.gameType === g}
+                    disabled={locked}
                     onChange={() => setF((x) => ({ ...x, gameType: g, rules: { ...DEFAULT_RULES[g] } }))}
                     className="sr-only"
                   />
@@ -105,7 +147,7 @@ export default function CreateTournamentPage() {
           </fieldset>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Format" hint={FORMAT_HELP[f.format]}>
-              <select className="input" value={f.format} onChange={(e) => set('format', e.target.value as TournamentFormat)}>
+              <select className="input" disabled={locked} value={f.format} onChange={(e) => set('format', e.target.value as TournamentFormat)}>
                 {(Object.keys(FORMAT_LABEL) as TournamentFormat[]).map((k) => <option key={k} value={k}>{FORMAT_LABEL[k]}</option>)}
               </select>
             </Field>
@@ -115,46 +157,50 @@ export default function CreateTournamentPage() {
             <Field label="Start date"><input className="input" type="date" required value={f.startDate} onChange={(e) => set('startDate', e.target.value)} /></Field>
             <Field label="End date"><input className="input" type="date" required value={f.endDate} onChange={(e) => set('endDate', e.target.value)} /></Field>
             <Field label={f.ageGroups.length ? 'Max teams per age group' : 'Max teams'} hint="At least 8: every competition has a quarter-final"><input className="input" type="number" min={8} max={64} required value={f.maxTeams} onChange={(e) => set('maxTeams', num(e.target.value))} /></Field>
-            <Field label="Registration closes"><input className="input" type="date" required value={f.registrationDeadline} onChange={(e) => set('registrationDeadline', e.target.value)} /></Field>
+            <Field label="Registration closes"><input className="input" type="date" required={!edit} value={f.registrationDeadline} onChange={(e) => set('registrationDeadline', e.target.value)} /></Field>
           </div>
         </section>
 
-        <section className="card flex flex-col gap-4 p-5">
-          <div>
-            <h2 className="text-base font-extrabold">Age groups</h2>
-            <p className="text-sm text-muted">
-              Each age group is its own competition with its own teams, fixtures, table and final. Players must be born on
-              or after the group's date. Remove them all for one open competition.
-            </p>
-          </div>
-          {f.ageGroups.length > 0 && (
-            <ul className="flex flex-col gap-2">
-              {f.ageGroups.map((g, i) => (
-                <li key={i} className="grid grid-cols-[1fr_160px_auto] items-center gap-2">
-                  <input className="input" required maxLength={40} placeholder="Name, e.g. Under 16" aria-label={`Age group ${i + 1} name`}
-                    value={g.name} onChange={(e) => setGroup(i, { name: e.target.value })} />
-                  <input className="input" type="date" aria-label={`Age group ${i + 1}: born on or after`} title="Born on or after (empty = any age)"
-                    value={g.bornOnOrAfter ?? ''} onChange={(e) => setGroup(i, { bornOnOrAfter: e.target.value || null })} />
-                  <button type="button" className="min-h-tap px-2 text-[13px] font-bold text-live" onClick={() => removeGroup(i)}
-                    aria-label={`Remove ${g.name || 'age group'}`}>
-                    Remove
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-          <div className="flex flex-wrap items-center gap-3">
-            <button type="button" className="btn-ghost" onClick={addGroup} disabled={f.ageGroups.length >= 8}>Add age group</button>
-            <span className="text-xs text-muted">The date is "born on or after": a player born on that day can play. Leave it empty for any age. You can change dates later from the admin page.</span>
-          </div>
-          {groupError && <p role="alert" className="text-sm font-semibold text-live">{groupError}</p>}
-        </section>
+        {!edit && (
+          <section className="card flex flex-col gap-4 p-5">
+            <div>
+              <h2 className="text-base font-extrabold">Age groups</h2>
+              <p className="text-sm text-muted">
+                Each age group is its own competition with its own teams, fixtures, table and final. Players must be born on
+                or after the group's date. Remove them all for one open competition.
+              </p>
+            </div>
+            {f.ageGroups.length > 0 && (
+              <ul className="flex flex-col gap-2">
+                {f.ageGroups.map((g, i) => (
+                  <li key={i} className="grid grid-cols-[1fr_160px_auto] items-center gap-2">
+                    <input className="input" required maxLength={40} placeholder="Name, e.g. Under 16" aria-label={`Age group ${i + 1} name`}
+                      value={g.name} onChange={(e) => setGroup(i, { name: e.target.value })} />
+                    <input className="input" type="date" aria-label={`Age group ${i + 1}: born on or after`} title="Born on or after (empty = any age)"
+                      value={g.bornOnOrAfter ?? ''} onChange={(e) => setGroup(i, { bornOnOrAfter: e.target.value || null })} />
+                    <button type="button" className="min-h-tap px-2 text-[13px] font-bold text-live" onClick={() => removeGroup(i)}
+                      aria-label={`Remove ${g.name || 'age group'}`}>
+                      Remove
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <div className="flex flex-wrap items-center gap-3">
+              <button type="button" className="btn-ghost" onClick={addGroup} disabled={f.ageGroups.length >= 8}>Add age group</button>
+              <span className="text-xs text-muted">The date is "born on or after": a player born on that day can play. Leave it empty for any age. You can change dates later from the admin page.</span>
+            </div>
+            {groupError && <p role="alert" className="text-sm font-semibold text-live">{groupError}</p>}
+          </section>
+        )}
 
+        {!edit && (
         <p className="rounded-control bg-raised px-4 py-3 text-sm text-muted">
           <b className="text-ink">Fixtures and pools are drawn later.</b> Once registration closes, the draw uses the final number of
           approved teams (at least 8) to decide pools, byes and the bracket. You'll see a preview before drawing.
           Table: win 3, loss 0; ties go to points per game, then +/- per game.
         </p>
+        )}
 
         <section className="card flex flex-col gap-4 p-5">
           <h2 className="text-base font-extrabold">Rules</h2>
@@ -167,14 +213,21 @@ export default function CreateTournamentPage() {
           </div>
         </section>
 
-        {(dateError || create.error) && (
-          <p role="alert" className="text-sm font-semibold text-live">{dateError ?? `Couldn't create it. ${(create.error as Error).message}`}</p>
+        {(dateError || saveError) && (
+          <p role="alert" className="text-sm font-semibold text-live">{dateError ?? `Couldn't save. ${saveError?.message}`}</p>
         )}
         <div className="flex justify-end gap-2">
-          <button type="button" className="btn-ghost" onClick={() => navigate('/admin')}>Cancel</button>
-          <button className="btn-primary" disabled={create.isPending || !!dateError || !!groupError}>{create.isPending ? 'Creating…' : 'Create and open registration'}</button>
+          <button type="button" className="btn-ghost" onClick={() => navigate(edit ? `/admin/t/${edit.tournament.id}` : '/admin')}>Cancel</button>
+          <button className="btn-primary" disabled={saving || !!dateError || !!groupError}>
+            {saving ? 'Saving…' : edit ? 'Save changes' : 'Create and open registration'}
+          </button>
         </div>
       </form>
+      {edit && (
+        <div className="-mx-5 pb-8 md:mx-0">
+          <AgeGroupsEditor tournamentId={edit.tournament.id} groups={edit.tournament.ageGroups} manage />
+        </div>
+      )}
     </div>
   );
 }

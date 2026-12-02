@@ -3,6 +3,7 @@ package com.hoops.tournament;
 import com.hoops.api.Dto.AgeGroupDto;
 import com.hoops.api.Dto.AgeGroupInput;
 import com.hoops.api.Dto.NewTournament;
+import com.hoops.api.Dto.UpdateTournament;
 import com.hoops.api.Dto.TournamentDto;
 import com.hoops.api.Dto.TournamentTeamDto;
 import com.hoops.common.ApiException;
@@ -15,6 +16,7 @@ import com.hoops.team.TeamMemberRepository;
 import com.hoops.team.TeamRepository;
 import java.time.format.DateTimeFormatter;
 import java.util.Arrays;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
@@ -102,14 +104,7 @@ public class TournamentService {
 
     @Transactional
     public TournamentDto create(NewTournament in) {
-        if (in.endDate().isBefore(in.startDate())) throw ApiException.badRequest("End date is before the start date");
-        if (in.registrationDeadline() != null && in.registrationDeadline().isAfter(in.startDate())) {
-            throw ApiException.badRequest("Registration must close before the tournament starts");
-        }
-        if (in.rules().getMaxPlayers() < in.rules().getMinPlayers()) throw ApiException.badRequest("Max players is below min players");
-        if (in.gameType() == GameType.HALF_COURT && in.rules().getMinPlayers() < 3) {
-            throw ApiException.badRequest("A 3x3 team needs at least 3 players");
-        }
+        validate(in.startDate(), in.endDate(), in.registrationDeadline(), in.gameType(), in.rules());
         Tournament t = new Tournament();
         t.setName(in.name().trim());
         t.setShortCode(shortCode(in.name()));
@@ -134,6 +129,88 @@ public class TournamentService {
             t.getAgeGroups().add(new AgeGroup(t, name, groups.get(i).bornOnOrAfter(), i));
         }
         return toDto(tournaments.save(t));
+    }
+
+    private static void validate(LocalDate start, LocalDate end, LocalDate deadline, GameType gameType, TournamentRules rules) {
+        if (end.isBefore(start)) throw ApiException.badRequest("End date is before the start date");
+        if (deadline != null && deadline.isAfter(start)) {
+            throw ApiException.badRequest("Registration must close before the tournament starts");
+        }
+        if (rules.getMaxPlayers() < rules.getMinPlayers()) throw ApiException.badRequest("Max players is below min players");
+        if (gameType == GameType.HALF_COURT && rules.getMinPlayers() < 3) {
+            throw ApiException.badRequest("A 3x3 team needs at least 3 players");
+        }
+    }
+
+    /**
+     * Admin edits the tournament's details. Court and format are fixed once fixtures are drawn; max teams can't drop
+     * below the teams already approved (per age group). Rule changes apply to games from now on.
+     */
+    @Transactional
+    public TournamentDto update(UUID id, UpdateTournament in) {
+        Tournament t = require(id);
+        GameType gameType = in.gameType() == null ? t.getGameType() : in.gameType();
+        validate(in.startDate(), in.endDate(), in.registrationDeadline(), gameType, in.rules());
+        boolean drawn = matches.countByTournamentId(id) > 0;
+        if (drawn && (gameType != t.getGameType() || in.format() != t.getFormat())) {
+            throw ApiException.conflict("Court and format can't change once the fixtures are drawn");
+        }
+        List<Team> approved = teams.findByTournamentIdOrderByName(id).stream()
+                .filter(x -> x.getStatus() == RegistrationStatus.APPROVED).toList();
+        long most = approved.stream()
+                .collect(Collectors.groupingBy(x -> x.getAgeGroup() == null ? "" : x.getAgeGroup().getId().toString(), Collectors.counting()))
+                .values().stream().mapToLong(Long::longValue).max().orElse(0);
+        if (in.maxTeams() < most) {
+            throw ApiException.conflict("Max teams can't be below the " + most + " teams already approved"
+                    + (t.getAgeGroups().isEmpty() ? "" : " in one age group"));
+        }
+        String name = in.name().trim();
+        if (!name.equals(t.getName())) {
+            t.setName(name);
+            t.setShortCode(shortCode(name));
+        }
+        t.setGameType(gameType);
+        t.setFormat(in.format());
+        t.setStartDate(in.startDate());
+        t.setEndDate(in.endDate());
+        t.setVenue(in.venue().trim());
+        t.setMaxTeams(in.maxTeams());
+        t.setRegistrationDeadline(in.registrationDeadline());
+        TournamentRules rules = in.rules();
+        rules.setPointsWin(3);  // table points stay fixed
+        rules.setPointsLoss(0);
+        t.setRules(rules);
+        return toDto(t);
+    }
+
+    /** Admin adds an age group after creation. Not possible once teams have joined a tournament without groups. */
+    @Transactional
+    public AgeGroupDto addAgeGroup(UUID tournamentId, AgeGroupInput in) {
+        Tournament t = require(tournamentId);
+        if (t.getAgeGroups().isEmpty() && !teams.findByTournamentIdOrderByName(tournamentId).isEmpty()) {
+            throw ApiException.conflict("Teams have already registered without an age group, so groups can't be added now");
+        }
+        String name = in.name().trim();
+        if (t.getAgeGroups().stream().anyMatch(x -> x.getName().equalsIgnoreCase(name))) {
+            throw ApiException.conflict("Another age group is already called \"" + name + "\"");
+        }
+        int sort = t.getAgeGroups().stream().mapToInt(AgeGroup::getSort).max().orElse(-1) + 1;
+        AgeGroup g = new AgeGroup(t, name, in.bornOnOrAfter(), sort);
+        t.getAgeGroups().add(g);
+        tournaments.flush();
+        return ageGroupDto(g);
+    }
+
+    /** Admin removes an age group nobody has registered in yet. */
+    @Transactional
+    public void removeAgeGroup(UUID tournamentId, UUID groupId) {
+        Tournament t = require(tournamentId);
+        AgeGroup g = t.ageGroup(groupId);
+        if (g == null) throw ApiException.notFound("Age group");
+        boolean used = teams.findByTournamentIdOrderByName(tournamentId).stream()
+                .anyMatch(x -> x.getAgeGroup() != null && x.getAgeGroup().getId().equals(groupId));
+        if (used) throw ApiException.conflict(g.getName() + " already has teams, so it can't be removed");
+        t.getAgeGroups().remove(g);
     }
 
     /** Admin renames an age group or changes its birth-date cutoff. Existing teams are not re-checked. */

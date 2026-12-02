@@ -122,6 +122,9 @@ export interface NewTournament {
   ageGroups: AgeGroupInput[];
 }
 
+/** Admin edits a tournament's details; age groups are edited separately. */
+export type UpdateTournament = Omit<NewTournament, 'ageGroups' | 'registrationDeadline'> & { registrationDeadline?: string };
+
 export const FORMAT_LABEL: Record<TournamentFormat, string> = {
   LEAGUE: 'League',
   KNOCKOUT: 'Knockout',

@@ -22,6 +22,7 @@ import type {
   Division,
   AgeGroup,
   AgeGroupInput,
+  UpdateTournament,
 } from './types';
 
 export const mockUsers: Record<string, User> = {
@@ -359,6 +360,25 @@ export function generateSchedule(tid: string, _group?: string | null): Match[] {
   db.matches.push(...created);
   t.registrationOpen = false;
   return created;
+}
+
+export function updateTournament(tid: string, input: UpdateTournament): Tournament | undefined {
+  const t = db.tournaments.find((x) => x.id === tid);
+  if (t) Object.assign(t, input);
+  return t;
+}
+
+export function addAgeGroup(tid: string, input: AgeGroupInput): AgeGroup | undefined {
+  const t = db.tournaments.find((x) => x.id === tid);
+  if (!t) return undefined;
+  const g = { id: `${tid}-g${Date.now()}`, name: input.name, bornOnOrAfter: input.bornOnOrAfter ?? null };
+  t.ageGroups.push(g);
+  return g;
+}
+
+export function removeAgeGroup(tid: string, gid: string): void {
+  const t = db.tournaments.find((x) => x.id === tid);
+  if (t) t.ageGroups = t.ageGroups.filter((g) => g.id !== gid);
 }
 
 export function updateAgeGroup(tid: string, gid: string, input: AgeGroupInput): AgeGroup | undefined {

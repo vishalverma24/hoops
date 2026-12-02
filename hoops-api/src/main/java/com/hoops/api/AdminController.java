@@ -11,6 +11,7 @@ import com.hoops.api.Dto.NewTournament;
 import com.hoops.api.Dto.OpenRegistration;
 import com.hoops.api.Dto.ScorerDto;
 import com.hoops.api.Dto.TournamentDto;
+import com.hoops.api.Dto.UpdateTournament;
 import com.hoops.api.Dto.Walkover;
 import com.hoops.match.MatchService;
 import com.hoops.team.RegistrationService;
@@ -68,6 +69,24 @@ public class AdminController {
     @PostMapping("/tournaments/{tid}/registration")
     public TournamentDto setRegistration(@PathVariable UUID tid, @RequestBody OpenRegistration body) {
         return tournaments.setRegistrationOpen(tid, body.open());
+    }
+
+    /** Edit the tournament's details (name, court, format, dates, venue, max teams, rules). */
+    @PutMapping("/tournaments/{tid}")
+    public TournamentDto update(@PathVariable UUID tid, @Valid @RequestBody UpdateTournament in) {
+        return tournaments.update(tid, in);
+    }
+
+    @PostMapping("/tournaments/{tid}/age-groups")
+    @ResponseStatus(HttpStatus.CREATED)
+    public AgeGroupDto addAgeGroup(@PathVariable UUID tid, @Valid @RequestBody AgeGroupInput in) {
+        return tournaments.addAgeGroup(tid, in);
+    }
+
+    @DeleteMapping("/tournaments/{tid}/age-groups/{gid}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void removeAgeGroup(@PathVariable UUID tid, @PathVariable UUID gid) {
+        tournaments.removeAgeGroup(tid, gid);
     }
 
     /** Rename an age group or change its "born on or after" date. */

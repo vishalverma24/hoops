@@ -127,4 +127,6 @@ GET|POST /admin/scorers
 - Age groups: set at creation (`defaultAgeGroups(startDate)`: Under 14/16/19 with "born on or after" 1 Jan cutoffs, Senior),
   editable later on the admin page (`AgeGroupsEditor`). Players give a date of birth (`fitsAgeGroup`). Public Matches/Teams/Standings use
   `AgeGroupTabs` + `useAgeGroupFilter` (`?group=` in the URL). Admin draw controls are per group (`DivisionFixtures`).
+- Manage → Edit details: `/admin/t/:id/edit` (`EditTournamentPage`, same form as create). Age groups are edited with
+  `AgeGroupsEditor` (rendered outside the details form: no nested forms). Confirmations are on-page, never window.confirm.
 
