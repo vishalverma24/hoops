@@ -105,6 +105,19 @@ export interface RegistrationRequest {
   teamId?: string; // JOIN_TEAM
   jerseyNo?: number;
   position?: string;
+  /** Required. Only the team's captain and Admins see it. */
+  phone: string;
+  /** Required, in years. */
+  age: number;
+}
+
+/** Captain adds a player to the roster by name: no account needed, position optional. */
+export interface NewPlayer {
+  name: string;
+  phone: string;
+  age: number;
+  jerseyNo?: number;
+  position?: string;
 }
 
 export interface Registration {
@@ -117,6 +130,9 @@ export interface Registration {
   mode: RegistrationMode;
   status: RegistrationStatus;
   createdAt: string;
+  /** Captain's contact number and age (Admins and the player themselves). */
+  phone?: string;
+  age?: number;
 }
 
 // ---------- Matches ----------
@@ -178,8 +194,11 @@ export interface Standing {
 export interface Player {
   id: string;
   name: string;
-  jerseyNo: number;
-  position: string;
+  jerseyNo?: number | null;
+  position?: string | null;
+  /** Only present for the team's captain. */
+  phone?: string | null;
+  age?: number | null;
   isCaptain: boolean;
   fouls?: number;
   isYou?: boolean;

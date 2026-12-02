@@ -18,7 +18,7 @@ import lombok.Setter;
 /**
  * A player's place on a team in one tournament. Doubles as their registration:
  * captain = true means they created the team (Admin approves the team);
- * captain = false means they asked to join (the captain approves them).
+ * captain = false means the captain added them to the roster by name.
  */
 @Entity
 @Table(name = "team_member")
@@ -33,8 +33,18 @@ public class TeamMember {
     @ManyToOne(optional = false)
     private Team team;
 
-    @ManyToOne(optional = false)
+    /** The player's account. Null for players the captain added by name. */
+    @ManyToOne
     private AppUser user;
+
+    /** Name shown on the roster and score sheet. */
+    private String name;
+
+    /** Contact number. Only the team's captain and Admins see it. */
+    private String phone;
+
+    /** Age in years. Only the team's captain and Admins see it. */
+    private Integer age;
 
     private Integer jerseyNo;
     private String position;
@@ -48,10 +58,29 @@ public class TeamMember {
     public TeamMember(Team team, AppUser user, Integer jerseyNo, String position, boolean captain, RegistrationStatus status) {
         this.team = team;
         this.user = user;
+        this.name = user.getName();
         this.jerseyNo = jerseyNo;
         this.position = position;
         this.captain = captain;
         this.status = status;
+    }
+
+    /** A player the captain adds by name: on the roster straight away, no account needed. */
+    public static TeamMember named(Team team, String name, String phone, Integer age, Integer jerseyNo, String position) {
+        TeamMember m = new TeamMember();
+        m.age = age;
+        m.team = team;
+        m.name = name;
+        m.phone = phone;
+        m.jerseyNo = jerseyNo;
+        m.position = position;
+        m.captain = false;
+        m.status = RegistrationStatus.APPROVED;
+        return m;
+    }
+
+    public boolean isUser(java.util.UUID userId) {
+        return user != null && user.getId().equals(userId);
     }
 
     /** What the player sees as their registration status. */

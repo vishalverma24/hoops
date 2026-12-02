@@ -46,3 +46,8 @@ mvn -q package        # build the jar
   `POST /admin/tournaments/{tid}/scorers` (existing scorer email is reused, a new one needs a password) and removes
   with `DELETE .../scorers/{uid}` (unassigns their unfinished matches there). Only the tournament's scorers or an
   Admin can be assigned its matches.
+- Registration: only CREATE_TEAM (JOIN_TEAM is rejected). The captain adds players by name with
+  `POST /me/tournaments/{tid}/team/players` (no account needed; `TeamMember.user` is null, `TeamMember.name` is shown)
+  and removes them with `DELETE .../players/{mid}` (kept as REJECTED). Phone and age are required, position optional;
+  phone/age are returned only to the team's captain and Admins (`RegistrationService.player(..., withPhone)`).
+

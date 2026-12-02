@@ -18,6 +18,7 @@ import type {
   TournamentTeam,
   User,
   SchedulePlan,
+  NewPlayer,
 } from './types';
 
 export const mockUsers: Record<string, User> = {
@@ -156,6 +157,23 @@ export const mockEvents: MatchEvent[] = [
   ev('e1', 'away', 'TIMEOUT', '6:10'),
 ];
 
+/** Demo: the signed-in captain's team in a tournament. */
+function captainTeamId(tid: string): string | undefined {
+  return db.registrations.find((r) => r.tournamentId === tid && r.mode === 'CREATE_TEAM' && r.teamId)?.teamId;
+}
+
+export function addPlayer(tid: string, input: NewPlayer): Player {
+  const teamId = captainTeamId(tid) ?? 'rr';
+  const p: Player = { id: `p-${Date.now()}`, name: input.name, jerseyNo: input.jerseyNo ?? null, position: input.position || null, phone: input.phone, age: input.age, isCaptain: false };
+  (mockRoster[teamId] ??= []).push(p);
+  return p;
+}
+
+export function removePlayer(tid: string, memberId: string): void {
+  const teamId = captainTeamId(tid) ?? 'rr';
+  mockRoster[teamId] = (mockRoster[teamId] ?? []).filter((p) => p.id !== memberId);
+}
+
 export function myTeamFor(user: User | null, tournamentId: string): MyTeam | null {
   const reg = registrationsFor(user).find((r) => r.tournamentId === tournamentId);
   if (!reg || !user) return null;
@@ -175,11 +193,8 @@ export function myTeamFor(user: User | null, tournamentId: string): MyTeam | nul
     standingLabel: '1st · 3-0',
     nextMatch: { id: 'm9', opponent: 'Harbor Kings', round: 'Round 5', court: 'Court 2', scheduledAt: '2026-12-05T16:00:00+05:30' },
     players,
-    pendingRequests: [
-      { id: 'q1', kind: 'JERSEY_CHANGE', title: 'Neel Joshi wants #33', detail: 'Jersey number change from #31' },
-      { id: 'q2', kind: 'JOIN_REQUEST', title: 'Kabir Sen wants to join', detail: 'Guard · registered through the tournament page' },
-    ],
-    rosterLocked: true,
+    pendingRequests: [],
+    rosterLocked: false,
     maxPlayers: 12,
   };
 }

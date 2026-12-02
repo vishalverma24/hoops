@@ -1,41 +1,40 @@
-import clsx from 'clsx';
 import { useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { useMyRegistrations, useRegister, useTournament, useTournamentTeams } from '../api/hooks';
-import type { RegistrationMode } from '../api/types';
+import { useMyRegistrations, useRegister, useTournament } from '../api/hooks';
 import { BackHeader, QueryState, StatusPill } from '../components/ui';
 import { formatDate } from '../lib/scoring';
 
-const POSITIONS = ['PG', 'SG', 'SF', 'PF', 'C'];
+export const POSITIONS = ['PG', 'SG', 'SF', 'PF', 'C'];
+/** Same rule as the API: optional +, then 7–20 digits, spaces, dashes or brackets. */
+export const PHONE_PATTERN = '\\+?[0-9 ()\\-]{7,20}';
 
 export default function RegisterPage() {
   const { tournamentId = '' } = useParams();
   const tournament = useTournament(tournamentId);
-  const teams = useTournamentTeams(tournamentId);
   const regs = useMyRegistrations();
   const register = useRegister(tournamentId);
 
-  const [mode, setMode] = useState<RegistrationMode>('CREATE_TEAM');
   const [teamName, setTeamName] = useState('');
   const [shortCode, setShortCode] = useState('');
-  const [teamId, setTeamId] = useState('');
+  const [phone, setPhone] = useState('');
+  const [age, setAge] = useState('');
   const [jerseyNo, setJerseyNo] = useState('');
-  const [position, setPosition] = useState('PG');
+  const [position, setPosition] = useState('');
 
   const t = tournament.data;
   const existing = regs.data?.find((r) => r.tournamentId === tournamentId && r.status !== 'REJECTED');
-  const joinable = (teams.data ?? []).filter((x) => x.status === 'APPROVED');
   const full = !!t && t.teamCount >= t.maxTeams;
 
   function onSubmit(e: FormEvent) {
     e.preventDefault();
     register.mutate({
-      mode,
-      teamName: mode === 'CREATE_TEAM' ? teamName.trim() : undefined,
-      shortCode: mode === 'CREATE_TEAM' ? shortCode.trim() : undefined,
-      teamId: mode === 'JOIN_TEAM' ? teamId : undefined,
+      mode: 'CREATE_TEAM',
+      teamName: teamName.trim(),
+      shortCode: shortCode.trim(),
+      phone: phone.trim(),
+      age: Number(age),
       jerseyNo: jerseyNo ? Number(jerseyNo) : undefined,
-      position,
+      position: position || undefined,
     });
   }
 
@@ -57,8 +56,8 @@ export default function RegisterPage() {
                 {done.status === 'APPROVED'
                   ? 'You are in. Check your team page for the schedule.'
                   : done.mode === 'CREATE_TEAM'
-                    ? "The Admin reviews new teams. You'll be the captain once it's approved, and can then invite players."
-                    : 'The team captain approves join requests. You will see the status under My tournaments.'}
+                    ? "The Admin reviews new teams. You're the captain: add your players from your team page."
+                    : 'You will see the status under My tournaments.'}
               </p>
               <div className="flex gap-2">
                 <Link to="/me" className="btn-primary">My tournaments</Link>
@@ -69,48 +68,35 @@ export default function RegisterPage() {
             <p className="card m-5 p-5 text-sm font-semibold">Registration for this tournament is closed.</p>
           ) : (
             <form onSubmit={onSubmit} className="flex flex-col gap-5 p-5">
-              <fieldset className="grid grid-cols-2 gap-2">
-                <legend className="section-title mb-2">How are you joining?</legend>
-                {(['CREATE_TEAM', 'JOIN_TEAM'] as const).map((m) => (
-                  <label
-                    key={m}
-                    className={clsx(
-                      'card flex cursor-pointer flex-col gap-1 p-4',
-                      mode === m ? 'border-2 border-accent bg-accent-soft' : '',
-                      m === 'CREATE_TEAM' && full && 'opacity-50',
-                    )}
-                  >
-                    <input type="radio" name="mode" value={m} checked={mode === m} disabled={m === 'CREATE_TEAM' && full} onChange={() => setMode(m)} className="sr-only" />
-                    <span className="text-[15px] font-extrabold">{m === 'CREATE_TEAM' ? 'Create a team' : 'Join a team'}</span>
-                    <span className="text-xs text-muted">
-                      {m === 'CREATE_TEAM' ? (full ? 'No team spots left' : "You'll be the captain") : `${joinable.length} teams registered`}
-                    </span>
-                  </label>
-                ))}
-              </fieldset>
+              <div>
+                <h2 className="text-lg font-extrabold">Create a team</h2>
+                <p className="text-sm text-muted">
+                  {full ? 'No team spots left in this tournament.' : "You'll be the captain. Once the Admin approves the team, you add your players."}
+                </p>
+              </div>
 
-              {mode === 'CREATE_TEAM' ? (
-                <div className="grid grid-cols-[1fr_96px] gap-3">
-                  <label className="flex flex-col gap-1.5 text-[13px] font-bold text-muted">
-                    Team name
-                    <input className="input" required minLength={3} maxLength={40} value={teamName} onChange={(e) => setTeamName(e.target.value)} placeholder="Riverside Rockets" />
-                  </label>
-                  <label className="flex flex-col gap-1.5 text-[13px] font-bold text-muted">
-                    Short code
-                    <input className="input uppercase" required maxLength={3} value={shortCode} onChange={(e) => setShortCode(e.target.value)} placeholder="RR" />
-                  </label>
-                </div>
-              ) : (
+              <div className="grid grid-cols-[1fr_96px] gap-3">
                 <label className="flex flex-col gap-1.5 text-[13px] font-bold text-muted">
-                  Team
-                  <select className="input" required value={teamId} onChange={(e) => setTeamId(e.target.value)}>
-                    <option value="" disabled>Pick a team</option>
-                    {joinable.map((x) => (
-                      <option key={x.id} value={x.id}>{x.name} · captain {x.captainName} · {x.playerCount}/{t.rules.maxPlayers}</option>
-                    ))}
-                  </select>
+                  Team name
+                  <input className="input" required minLength={3} maxLength={40} value={teamName} onChange={(e) => setTeamName(e.target.value)} placeholder="Riverside Rockets" />
                 </label>
-              )}
+                <label className="flex flex-col gap-1.5 text-[13px] font-bold text-muted">
+                  Short code
+                  <input className="input uppercase" required maxLength={3} value={shortCode} onChange={(e) => setShortCode(e.target.value)} placeholder="RR" />
+                </label>
+              </div>
+
+              <div className="grid grid-cols-[1fr_96px] gap-3">
+                <label className="flex flex-col gap-1.5 text-[13px] font-bold text-muted">
+                  Your phone number
+                  <input className="input" type="tel" inputMode="tel" autoComplete="tel" required pattern={PHONE_PATTERN} value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+91 98765 43210" />
+                </label>
+                <label className="flex flex-col gap-1.5 text-[13px] font-bold text-muted">
+                  Your age
+                  <input className="input" type="number" inputMode="numeric" required min={5} max={99} value={age} onChange={(e) => setAge(e.target.value)} placeholder="21" />
+                </label>
+              </div>
+              <span className="-mt-3 text-xs text-muted">Phone and age are only shown to the Admin.</span>
 
               <div className="grid grid-cols-2 gap-3">
                 <label className="flex flex-col gap-1.5 text-[13px] font-bold text-muted">
@@ -118,16 +104,17 @@ export default function RegisterPage() {
                   <input className="input" type="number" min={0} max={99} value={jerseyNo} onChange={(e) => setJerseyNo(e.target.value)} placeholder="23" />
                 </label>
                 <label className="flex flex-col gap-1.5 text-[13px] font-bold text-muted">
-                  Position
+                  Position (optional)
                   <select className="input" value={position} onChange={(e) => setPosition(e.target.value)}>
+                    <option value="">—</option>
                     {POSITIONS.map((p) => <option key={p}>{p}</option>)}
                   </select>
                 </label>
               </div>
 
               {register.error && <p role="alert" className="text-sm font-semibold text-live">Couldn't register. {(register.error as Error).message}</p>}
-              <button className="btn-primary" disabled={register.isPending}>
-                {register.isPending ? 'Sending…' : mode === 'CREATE_TEAM' ? 'Register team' : 'Send join request'}
+              <button className="btn-primary" disabled={register.isPending || full}>
+                {register.isPending ? 'Sending…' : 'Register team'}
               </button>
             </form>
           )}

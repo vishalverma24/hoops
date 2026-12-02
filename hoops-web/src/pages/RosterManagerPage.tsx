@@ -1,89 +1,94 @@
 import { useState, type FormEvent } from 'react';
 import { Navigate } from 'react-router-dom';
-import { useInvitePlayer, useMyTeam, useResolveTeamRequest } from '../api/hooks';
+import { useAddPlayer, useMyTeam, useRemovePlayer } from '../api/hooks';
 import { useTournamentContext } from '../components/TournamentLayout';
 import { QueryState, SectionTitle } from '../components/ui';
+import { PHONE_PATTERN, POSITIONS } from './RegisterPage';
 
+const EMPTY = { name: '', phone: '', age: '', jerseyNo: '', position: '' };
+
+/** Captain's roster: add players by name and phone (no account needed), remove before the tournament starts. */
 export default function RosterManagerPage() {
   const { tournament } = useTournamentContext();
   const { data, isLoading, error } = useMyTeam(tournament.id);
-  const invite = useInvitePlayer(tournament.id);
-  const resolve = useResolveTeamRequest(tournament.id);
-  const [email, setEmail] = useState('');
-  const [copied, setCopied] = useState(false);
+  const add = useAddPlayer(tournament.id);
+  const remove = useRemovePlayer(tournament.id);
+  const [f, setF] = useState(EMPTY);
+  const [confirming, setConfirming] = useState<string | null>(null);
 
-  function onInvite(e: FormEvent) {
+  const full = !!data && data.players.length >= data.maxPlayers;
+  const min = tournament.rules.minPlayers;
+
+  function onAdd(e: FormEvent) {
     e.preventDefault();
-    if (!email.includes('@')) return;
-    invite.mutate(email, { onSuccess: () => setEmail('') });
-  }
-
-  async function copyLink() {
-    // Backend should return a signed, expiring join link: POST /me/team/invite-link
-    await navigator.clipboard?.writeText(`${location.origin}/t/${tournament.id}/register?team=${data?.team.id ?? ''}`);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    add.mutate(
+      { name: f.name.trim(), phone: f.phone.trim(), age: Number(f.age), jerseyNo: f.jerseyNo ? Number(f.jerseyNo) : undefined, position: f.position || undefined },
+      { onSuccess: () => setF(EMPTY) },
+    );
   }
 
   return (
     <QueryState isLoading={isLoading} error={error}>
       {data && !data.youAreCaptain && <Navigate to=".." relative="path" replace />}
       {data?.youAreCaptain && (
-        <div>
+        <div className="pb-8">
           <h2 className="px-5 pt-5 text-lg font-extrabold">Manage roster · {data.team.name}</h2>
+          <p className="px-5 text-sm text-muted">
+            {tournament.gameType === 'HALF_COURT' ? '3x3' : 'Full court'}: {min}–{data.maxPlayers} players including you.
+            {data.players.length < min && ` Add ${min - data.players.length} more to play.`}
+          </p>
 
-          {data.rosterLocked && (
-            <div className="mx-5 mt-1 rounded-[10px] bg-accent-soft px-3.5 py-2.5 text-xs font-semibold text-accent">
-              Tournament has started: removing a player now needs Admin approval.
+          {data.rosterLocked ? (
+            <div className="mx-5 mt-3 rounded-[10px] bg-accent-soft px-3.5 py-2.5 text-xs font-semibold text-accent">
+              The tournament has started, so the roster is locked. Ask the Admin for changes.
             </div>
+          ) : (
+            <form onSubmit={onAdd} className="card mx-5 mt-4 flex flex-col gap-3 p-4">
+              <span className="text-[13px] font-bold text-muted">Add a player</span>
+              <input className="input" required maxLength={80} placeholder="Full name" aria-label="Player name" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
+              <div className="grid grid-cols-[1fr_96px] gap-3">
+                <input className="input" required type="tel" inputMode="tel" pattern={PHONE_PATTERN} placeholder="Phone number" aria-label="Player phone number" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} />
+                <input className="input" required type="number" inputMode="numeric" min={5} max={99} placeholder="Age" aria-label="Player age" value={f.age} onChange={(e) => setF({ ...f, age: e.target.value })} />
+              </div>
+              <div className="grid grid-cols-[1fr_1fr_auto] gap-3">
+                <input className="input" type="number" min={0} max={99} placeholder="Jersey #" aria-label="Jersey number (optional)" value={f.jerseyNo} onChange={(e) => setF({ ...f, jerseyNo: e.target.value })} />
+                <select className="input" aria-label="Position (optional)" value={f.position} onChange={(e) => setF({ ...f, position: e.target.value })}>
+                  <option value="">Position —</option>
+                  {POSITIONS.map((p) => <option key={p}>{p}</option>)}
+                </select>
+                <button type="submit" className="btn-primary" disabled={add.isPending || full}>{add.isPending ? 'Adding…' : 'Add'}</button>
+              </div>
+              {full && <p className="text-xs font-semibold text-muted">Roster is full.</p>}
+              {(add.error || remove.error) && (
+                <p role="alert" className="text-sm font-semibold text-live">{((add.error ?? remove.error) as Error).message}</p>
+              )}
+            </form>
           )}
-
-          <form onSubmit={onInvite} className="flex flex-col gap-2 px-5 pt-4">
-            <label htmlFor="invite" className="text-[13px] font-bold text-muted">Invite a player</label>
-            <div className="flex gap-2">
-              <input id="invite" type="email" required className="input min-w-0 flex-1" placeholder="player@email.com" value={email} onChange={(e) => setEmail(e.target.value)} />
-              <button type="submit" className="btn-primary" disabled={invite.isPending}>{invite.isPending ? 'Sending…' : 'Invite'}</button>
-            </div>
-            <button type="button" onClick={copyLink} className="min-h-[40px] rounded-[10px] border border-dashed border-line text-[13px] font-semibold text-muted hover:text-ink">
-              {copied ? 'Link copied' : 'Copy invite link'}
-            </button>
-          </form>
-
-          <SectionTitle>Requests · {data.pendingRequests.length}</SectionTitle>
-          <ul className="flex flex-col gap-2 px-5">
-            {data.pendingRequests.map((r) => (
-              <li key={r.id} className="card flex items-center gap-2.5 px-3.5 py-3">
-                <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <span className="truncate text-sm font-bold">{r.title}</span>
-                  <span className="text-xs text-muted">{r.detail}</span>
-                </div>
-                {r.kind !== 'INVITE_PENDING' ? (
-                  <>
-                    <button aria-label="Reject" onClick={() => resolve.mutate({ id: r.id, approve: false })} className="h-11 w-11 rounded-[10px] border border-line text-base font-bold">✕</button>
-                    <button aria-label="Approve" onClick={() => resolve.mutate({ id: r.id, approve: true })} className="h-11 w-11 rounded-[10px] bg-success text-base font-bold text-bg">✓</button>
-                  </>
-                ) : (
-                  <button className="btn-ghost text-[13px]">Resend</button>
-                )}
-              </li>
-            ))}
-          </ul>
 
           <SectionTitle>Players · {data.players.length} of {data.maxPlayers}</SectionTitle>
           <ul className="px-5">
             {data.players.map((p) => (
               <li key={p.id} className="flex items-center gap-3 border-b border-line py-1.5">
-                <span className="num w-8 text-lg font-extrabold text-home">{p.jerseyNo}</span>
-                <span className="flex-1 text-[15px] font-bold">
-                  {p.name}
-                  {p.isCaptain && <span className="ml-1.5 rounded-full bg-accent px-1.5 py-0.5 text-[11px] font-extrabold text-accent-on">C</span>}
-                </span>
+                <span className="num w-8 text-lg font-extrabold text-home">{p.jerseyNo ?? '–'}</span>
+                <div className="flex min-w-0 flex-1 flex-col">
+                  <span className="truncate text-[15px] font-bold">
+                    {p.name}
+                    {p.isCaptain && <span className="ml-1.5 rounded-full bg-accent px-1.5 py-0.5 text-[11px] font-extrabold text-accent-on">C</span>}
+                  </span>
+                  <span className="text-xs text-muted">{[p.age != null ? `${p.age} yrs` : null, p.position, p.phone].filter(Boolean).join(' · ') || ' '}</span>
+                </div>
                 {p.isCaptain ? (
                   <span className="py-3 text-xs text-muted">You</span>
+                ) : data.rosterLocked ? null : confirming === p.id ? (
+                  <span className="flex items-center gap-3 text-[13px] font-bold">
+                    <button type="button" className="min-h-tap text-live" disabled={remove.isPending}
+                      onClick={() => remove.mutate(p.id, { onSuccess: () => setConfirming(null) })}>
+                      {remove.isPending ? 'Removing…' : 'Yes, remove'}
+                    </button>
+                    <button type="button" className="min-h-tap text-muted" onClick={() => setConfirming(null)}>Cancel</button>
+                  </span>
                 ) : (
-                  <button className="min-h-tap px-2 text-[13px] font-semibold text-live">
-                    {data.rosterLocked ? 'Request removal' : 'Remove'}
-                  </button>
+                  <button type="button" className="min-h-tap px-2 text-[13px] font-semibold text-live" onClick={() => setConfirming(p.id)}>Remove</button>
                 )}
               </li>
             ))}

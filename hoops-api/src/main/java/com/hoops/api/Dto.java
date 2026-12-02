@@ -16,6 +16,7 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -56,19 +57,28 @@ public final class Dto {
 
     public record RegistrationRequest(@NotNull RegistrationMode mode, @Size(max = 60) String teamName,
                                       @Size(max = 3) String shortCode, String teamId,
-                                      @Min(0) @Max(99) Integer jerseyNo, @Size(max = 4) String position) {}
+                                      @Min(0) @Max(99) Integer jerseyNo, @Size(max = 4) String position,
+                                      @NotBlank @Pattern(regexp = "^\\+?[0-9 ()-]{7,20}$", message = "Enter a valid phone number") String phone,
+                                      @NotNull @Min(5) @Max(99) Integer age) {}
 
     public record RegistrationDto(String id, String tournamentId, String tournamentName, String teamId, String teamName,
-                                  String playerName, RegistrationMode mode, RegistrationStatus status, Instant createdAt) {}
+                                  String playerName, RegistrationMode mode, RegistrationStatus status, Instant createdAt,
+                                  String phone, Integer age) {}
 
     public record Decision(boolean approve) {}
 
     public record InviteRequest(@NotBlank @Email String email) {}
 
+    /** Captain adds a player by name; jersey and position are optional. */
+    public record NewPlayer(@NotBlank @Size(max = 80) String name, @Min(0) @Max(99) Integer jerseyNo,
+                            @Size(max = 4) String position, @NotBlank @Pattern(regexp = "^\\+?[0-9 ()-]{7,20}$", message = "Enter a valid phone number") String phone,
+                            @NotNull @Min(5) @Max(99) Integer age) {}
+
     // ---------- Players ----------
 
     public record PlayerDto(String id, String name, Integer jerseyNo, String position,
-                            @JsonProperty("isCaptain") boolean isCaptain, Integer fouls, @JsonProperty("isYou") Boolean isYou) {}
+                            @JsonProperty("isCaptain") boolean isCaptain, Integer fouls, @JsonProperty("isYou") Boolean isYou,
+                            String phone, Integer age) {}
 
     public record RostersDto(List<PlayerDto> home, List<PlayerDto> away) {}
 

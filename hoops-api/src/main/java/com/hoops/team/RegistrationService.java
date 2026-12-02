@@ -1,6 +1,7 @@
 package com.hoops.team;
 
 import com.hoops.api.Dto.MyTeamDto;
+import com.hoops.api.Dto.NewPlayer;
 import com.hoops.api.Dto.NextMatchDto;
 import com.hoops.api.Dto.PlayerDto;
 import com.hoops.api.Dto.RegistrationDto;
@@ -29,7 +30,8 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Player registration through a listed tournament:
  *  CREATE_TEAM → new PENDING team, player is its captain, Admin approves the team.
- *  JOIN_TEAM   → PENDING member of an approved team, that team's captain approves.
+ *  Other players are added to the roster by the captain, by name (no account needed).
+ *  JOIN_TEAM is no longer accepted.
  */
 @Service
 @Transactional(readOnly = true)
@@ -62,6 +64,9 @@ public class RegistrationService {
         }
         AppUser user = users.findById(me.id()).orElseThrow(() -> ApiException.notFound("User"));
 
+        if (req.mode() != RegistrationMode.CREATE_TEAM) {
+            throw ApiException.badRequest("Players are added to a team by its captain. Register to create a team instead.");
+        }
         TeamMember member;
         if (req.mode() == RegistrationMode.CREATE_TEAM) {
             String name = req.teamName() == null ? "" : req.teamName().trim();
@@ -73,7 +78,9 @@ public class RegistrationService {
             String code = (req.shortCode() == null || req.shortCode().isBlank() ? name.substring(0, 2) : req.shortCode().trim())
                     .toUpperCase(Locale.ROOT);
             Team team = teams.save(new Team(t, name, code, RegistrationStatus.PENDING));
-            member = new TeamMember(team, user, req.jerseyNo(), req.position(), true, RegistrationStatus.APPROVED);
+            member = new TeamMember(team, user, req.jerseyNo(), blankToNull(req.position()), true, RegistrationStatus.APPROVED);
+            member.setPhone(phone(req.phone()));
+            member.setAge(req.age());
         } else {
             if (req.teamId() == null) throw ApiException.badRequest("Pick a team to join");
             Team team = teams.findById(UUID.fromString(req.teamId()))
@@ -102,12 +109,12 @@ public class RegistrationService {
 
         List<PlayerDto> players = roster.stream()
                 .filter(x -> x.getStatus() == RegistrationStatus.APPROVED)
-                .map(x -> player(x, null, x.getUser().getId().equals(me.id())))
+                .map(x -> player(x, null, x.isUser(me.id()), m.isCaptain()))
                 .toList();
 
         List<RosterRequestDto> requests = !m.isCaptain() ? List.of() : roster.stream()
                 .filter(x -> x.getStatus() == RegistrationStatus.PENDING)
-                .map(x -> new RosterRequestDto(x.getId().toString(), "JOIN_REQUEST", x.getUser().getName() + " wants to join",
+                .map(x -> new RosterRequestDto(x.getId().toString(), "JOIN_REQUEST", x.getName() + " wants to join",
                         (x.getPosition() == null ? "Player" : x.getPosition()) + (x.getJerseyNo() == null ? "" : " · wants #" + x.getJerseyNo())))
                 .toList();
 
@@ -122,6 +129,59 @@ public class RegistrationService {
                 t.getStatus() == TournamentStatus.IN_PROGRESS, t.getRules().getMaxPlayers()));
     }
 
+    /** Captain adds a player to their roster by name. No account needed; position is optional. */
+    @Transactional
+    public PlayerDto addPlayer(AuthUser me, UUID tournamentId, NewPlayer in) {
+        Team team = captainTeam(me, tournamentId);
+        Tournament t = team.getTournament();
+        requireRosterOpen(t);
+        List<TeamMember> roster = members.findByTeamIdOrderByJerseyNo(team.getId()).stream()
+                .filter(x -> x.getStatus() == RegistrationStatus.APPROVED).toList();
+        if (roster.size() >= t.getRules().getMaxPlayers()) {
+            throw ApiException.conflict("Roster is full (max " + t.getRules().getMaxPlayers() + " players)");
+        }
+        if (in.jerseyNo() != null && roster.stream().anyMatch(x -> in.jerseyNo().equals(x.getJerseyNo()))) {
+            throw ApiException.conflict("Jersey #" + in.jerseyNo() + " is already taken on this team");
+        }
+        TeamMember m = members.save(TeamMember.named(team, in.name().trim(), phone(in.phone()), in.age(), in.jerseyNo(), blankToNull(in.position())));
+        return player(m, null, false, true);
+    }
+
+    /** Captain removes a player from their roster. Kept as REJECTED so past score sheets still show the name. */
+    @Transactional
+    public void removePlayer(AuthUser me, UUID tournamentId, UUID memberId) {
+        Team team = captainTeam(me, tournamentId);
+        requireRosterOpen(team.getTournament());
+        TeamMember m = members.findById(memberId)
+                .filter(x -> x.getTeam().getId().equals(team.getId()))
+                .orElseThrow(() -> ApiException.notFound("Player"));
+        if (m.isCaptain()) throw ApiException.conflict("The captain can't be removed from the team");
+        m.setStatus(RegistrationStatus.REJECTED);
+    }
+
+    private Team captainTeam(AuthUser me, UUID tournamentId) {
+        return members.findFirstByUserIdAndTeamTournamentIdAndStatusNot(me.id(), tournamentId, RegistrationStatus.REJECTED)
+                .filter(TeamMember::isCaptain)
+                .map(TeamMember::getTeam)
+                .orElseThrow(() -> ApiException.forbidden("Only the team captain can change the roster"));
+    }
+
+    private static void requireRosterOpen(Tournament t) {
+        if (t.getStatus() == TournamentStatus.IN_PROGRESS || t.getStatus() == TournamentStatus.COMPLETED) {
+            throw ApiException.conflict("Rosters are locked once the tournament has started");
+        }
+    }
+
+    /** Keeps a leading + and digits only: "+91 98765-43210" → "+919876543210". */
+    private static String phone(String s) {
+        String digits = s.replaceAll("[^0-9]", "");
+        return (s.trim().startsWith("+") ? "+" : "") + digits;
+    }
+
+    private static String blankToNull(String s) {
+        return s == null || s.isBlank() ? null : s.trim().toUpperCase(java.util.Locale.ROOT);
+    }
+
     /** Captain approves or rejects a join request on their own team. */
     @Transactional
     public void decideAsCaptain(AuthUser me, UUID tournamentId, UUID memberId, boolean approve) {
@@ -129,7 +189,7 @@ public class RegistrationService {
         Team team = request.getTeam();
         if (!team.getTournament().getId().equals(tournamentId)) throw ApiException.notFound("Request");
         boolean isCaptain = members.findFirstByTeamIdAndCaptainTrue(team.getId())
-                .map(c -> c.getUser().getId().equals(me.id())).orElse(false);
+                .map(c -> c.isUser(me.id())).orElse(false);
         if (!isCaptain && !me.isAdmin()) throw ApiException.forbidden("Only the team captain can do that");
         if (request.getStatus() != RegistrationStatus.PENDING) throw ApiException.conflict("Already decided");
         if (approve && members.countByTeamIdAndStatus(team.getId(), RegistrationStatus.APPROVED) >= team.getTournament().getRules().getMaxPlayers()) {
@@ -171,12 +231,19 @@ public class RegistrationService {
     public RegistrationDto toDto(TeamMember m) {
         Team team = m.getTeam();
         return new RegistrationDto(m.getId().toString(), team.getTournament().getId().toString(), team.getTournament().getName(),
-                team.getId().toString(), team.getName(), m.getUser().getName(),
-                m.isCaptain() ? RegistrationMode.CREATE_TEAM : RegistrationMode.JOIN_TEAM, m.registrationStatus(), m.getCreatedAt());
+                team.getId().toString(), team.getName(), m.getName(),
+                m.isCaptain() ? RegistrationMode.CREATE_TEAM : RegistrationMode.JOIN_TEAM, m.registrationStatus(), m.getCreatedAt(),
+                m.getPhone(), m.getAge());
     }
 
+    /** Public view: no phone number. */
     public static PlayerDto player(TeamMember m, Integer fouls, Boolean isYou) {
-        return new PlayerDto(m.getId().toString(), m.getUser().getName(), m.getJerseyNo(), m.getPosition(), m.isCaptain(), fouls, isYou);
+        return player(m, fouls, isYou, false);
+    }
+
+    public static PlayerDto player(TeamMember m, Integer fouls, Boolean isYou, boolean withPhone) {
+        return new PlayerDto(m.getId().toString(), m.getName(), m.getJerseyNo(), m.getPosition(), m.isCaptain(), fouls, isYou,
+                withPhone ? m.getPhone() : null, withPhone ? m.getAge() : null);
     }
 
     public static TeamRef ref(Team t) {

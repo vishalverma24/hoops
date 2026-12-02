@@ -70,7 +70,7 @@ public class TournamentService {
     public List<TournamentTeamDto> teams(UUID tournamentId) {
         require(tournamentId);
         return teams.findByTournamentIdOrderByName(tournamentId).stream().map(team -> {
-            String captain = members.findFirstByTeamIdAndCaptainTrue(team.getId()).map(m -> m.getUser().getName()).orElse("—");
+            String captain = members.findFirstByTeamIdAndCaptainTrue(team.getId()).map(TeamMember::getName).orElse("—");
             long players = members.countByTeamIdAndStatus(team.getId(), RegistrationStatus.APPROVED);
             return new TournamentTeamDto(team.getId().toString(), team.getName(), team.getShortCode(), captain, players, team.getStatus());
         }).toList();
@@ -130,6 +130,6 @@ public class TournamentService {
     }
 
     public static String captainName(List<TeamMember> m) {
-        return m.stream().filter(TeamMember::isCaptain).map(x -> x.getUser().getName()).findFirst().orElse("—");
+        return m.stream().filter(TeamMember::isCaptain).map(TeamMember::getName).findFirst().orElse("—");
     }
 }

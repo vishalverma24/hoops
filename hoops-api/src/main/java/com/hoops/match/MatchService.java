@@ -159,7 +159,7 @@ public class MatchService {
                     .filter(x -> x.getTeam().getId().equals(m.team(in.side()).getId()))
                     .orElseThrow(() -> ApiException.badRequest("That player isn't on the " + in.side() + " team"));
             e.setMember(member);
-            e.setPlayerName(member.getUser().getName());
+            e.setPlayerName(member.getName());
             e.setJerseyNo(member.getJerseyNo());
         }
 

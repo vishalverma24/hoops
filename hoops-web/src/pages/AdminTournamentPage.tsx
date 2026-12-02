@@ -107,7 +107,7 @@ export default function AdminTournamentPage() {
                 <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                   <span className="text-sm font-bold">{r.teamName}</span>
                   <span className="text-xs text-muted">
-                    {r.mode === 'CREATE_TEAM' ? `New team · captain ${r.playerName}` : `${r.playerName} joining`} · {formatDay(r.createdAt)}
+                    {r.mode === 'CREATE_TEAM' ? `New team · captain ${r.playerName}` : `${r.playerName} joining`}{r.age != null ? ` · ${r.age} yrs` : ''}{r.phone ? ` · ${r.phone}` : ''} · {formatDay(r.createdAt)}
                   </span>
                 </div>
                 {r.status === 'PENDING' && r.mode === 'CREATE_TEAM' ? (

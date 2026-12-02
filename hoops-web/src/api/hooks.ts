@@ -18,6 +18,8 @@ import type {
   TournamentTeam,
   Side,
   Scorer,
+  NewPlayer,
+  Player,
 } from './types';
 
 /** Query keys in one place so invalidation stays consistent. */
@@ -205,12 +207,29 @@ export function useMyTeam(tid: string) {
   });
 }
 
-export function useInvitePlayer(tid: string) {
+/** Captain adds a player by name (no account needed). */
+export function useAddPlayer(tid: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (email: string) =>
-      USE_MOCKS ? mock.delay(undefined) : api<void>(`/me/tournaments/${tid}/team/invites`, { method: 'POST', body: { email } }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: qk.myTeam(tid) }),
+    mutationFn: (input: NewPlayer) =>
+      USE_MOCKS ? mock.delay(mock.addPlayer(tid, input)) : api<Player>(`/me/tournaments/${tid}/team/players`, { method: 'POST', body: input }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: qk.myTeam(tid) });
+      qc.invalidateQueries({ queryKey: qk.tTeams(tid) });
+    },
+  });
+}
+
+/** Captain removes a player from the roster. */
+export function useRemovePlayer(tid: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (memberId: string) =>
+      USE_MOCKS ? mock.delay(mock.removePlayer(tid, memberId)) : api<void>(`/me/tournaments/${tid}/team/players/${memberId}`, { method: 'DELETE' }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: qk.myTeam(tid) });
+      qc.invalidateQueries({ queryKey: qk.tTeams(tid) });
+    },
   });
 }
 

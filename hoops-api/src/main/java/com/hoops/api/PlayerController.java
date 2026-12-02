@@ -3,6 +3,8 @@ package com.hoops.api;
 import com.hoops.api.Dto.Decision;
 import com.hoops.api.Dto.InviteRequest;
 import com.hoops.api.Dto.MyTeamDto;
+import com.hoops.api.Dto.NewPlayer;
+import com.hoops.api.Dto.PlayerDto;
 import com.hoops.api.Dto.RegistrationDto;
 import com.hoops.api.Dto.RegistrationRequest;
 import com.hoops.security.CurrentUser;
@@ -12,6 +14,7 @@ import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -52,6 +55,20 @@ public class PlayerController {
     @ResponseStatus(HttpStatus.ACCEPTED)
     public void invite(@PathVariable UUID tid, @Valid @RequestBody InviteRequest req) {
         CurrentUser.get();
+    }
+
+    /** Captain adds a player to their roster by name (no account needed). */
+    @PostMapping("/me/tournaments/{tid}/team/players")
+    @ResponseStatus(HttpStatus.CREATED)
+    public PlayerDto addPlayer(@PathVariable UUID tid, @Valid @RequestBody NewPlayer in) {
+        return registrations.addPlayer(CurrentUser.get(), tid, in);
+    }
+
+    /** Captain removes a player from their roster. */
+    @DeleteMapping("/me/tournaments/{tid}/team/players/{mid}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void removePlayer(@PathVariable UUID tid, @PathVariable UUID mid) {
+        registrations.removePlayer(CurrentUser.get(), tid, mid);
     }
 
     @PostMapping("/me/tournaments/{tid}/team/requests/{id}")

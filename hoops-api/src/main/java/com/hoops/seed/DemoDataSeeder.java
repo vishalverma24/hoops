@@ -174,7 +174,7 @@ public class DemoDataSeeder implements ApplicationRunner {
             e.setType(type);
             e.setPeriod(period);
             e.setMember(who);
-            e.setPlayerName(who.getUser().getName());
+            e.setPlayerName(who.getName());
             e.setJerseyNo(who.getJerseyNo());
             e.setCreatedBy(scorer.getId());
             e.setCreatedAt(java.time.Instant.ofEpochMilli(t0 + k * 60_000L));

@@ -91,7 +91,7 @@ export default function ScorerConsolePage() {
       period,
       playerId: needsPlayer(type) ? selected?.id : undefined,
       playerName: needsPlayer(type) ? selected?.name : undefined,
-      jerseyNo: needsPlayer(type) ? selected?.jerseyNo : undefined,
+      jerseyNo: needsPlayer(type) ? (selected?.jerseyNo ?? undefined) : undefined,
       createdAt: new Date().toISOString(),
     };
     setLocal((xs) => [...xs, e]);
