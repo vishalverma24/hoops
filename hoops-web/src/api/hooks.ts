@@ -23,6 +23,8 @@ import type {
   AgeGroup,
   AgeGroupInput,
   UpdateTournament,
+  AdminUser,
+  NewUser,
 } from './types';
 
 /** Query keys in one place so invalidation stays consistent. */
@@ -432,6 +434,33 @@ export function useUpdateAgeGroup(tid: string) {
       qc.invalidateQueries({ queryKey: qk.adminTournament(tid) });
       qc.invalidateQueries({ queryKey: qk.tournament(tid) });
     },
+  });
+}
+
+/** Every account (Admin only), optionally filtered by name or email. */
+export function useAdminUsers(q: string) {
+  return useQuery({
+    queryKey: ['admin', 'users', q],
+    queryFn: () =>
+      USE_MOCKS ? mock.delay(mock.adminUsers(q)) : api<AdminUser[]>(`/admin/users${q ? `?q=${encodeURIComponent(q)}` : ''}`),
+  });
+}
+
+export function useAddUser() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: NewUser) =>
+      USE_MOCKS ? mock.delay(mock.addUser(input)) : api<AdminUser>('/admin/users', { method: 'POST', body: input }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin'] }),
+  });
+}
+
+/** Deletes the account; their name stays on rosters and score sheets. */
+export function useRemoveUser() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => (USE_MOCKS ? mock.delay(mock.removeUser(id)) : api<void>(`/admin/users/${id}`, { method: 'DELETE' })),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin'] }),
   });
 }
 

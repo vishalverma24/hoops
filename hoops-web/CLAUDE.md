@@ -129,4 +129,6 @@ GET|POST /admin/scorers
   `AgeGroupTabs` + `useAgeGroupFilter` (`?group=` in the URL). Admin draw controls are per group (`DivisionFixtures`).
 - Manage → Edit details: `/admin/t/:id/edit` (`EditTournamentPage`, same form as create). Age groups are edited with
   `AgeGroupsEditor` (rendered outside the details form: no nested forms). Confirmations are on-page, never window.confirm.
+- Admin home lists all users (`AdminUsers`: search, add with role + temporary password, remove with on-page confirm).
+  Players see a Score tab only when they have matches assigned to score.
 

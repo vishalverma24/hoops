@@ -62,4 +62,8 @@ mvn -q package        # build the jar
   court/format locked once fixtures exist; max teams ≥ approved teams per group; points stay 3/0).
   Age groups: `POST/PUT/DELETE /admin/tournaments/{tid}/age-groups[/{gid}]` (remove only when no teams are in it;
   can't add groups once teams joined a tournament without groups). `DELETE /admin/tournaments/{tid}` deletes everything.
+- Users (Admin): `GET/POST /admin/users`, `DELETE /admin/users/{uid}` (`UserAdminService`). Removing detaches the
+  account from rosters (name stays) and unassigns their games; not yourself, not the last Admin.
+- Scoring is per tournament: any account on `Tournament.scorers` (scorer or player account) or an Admin can be assigned;
+  never a match their own team plays in. Scorer accounts can register and play.
 

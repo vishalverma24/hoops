@@ -324,6 +324,26 @@ export interface MyTeam {
 
 // ---------- Admin ----------
 
+export const ROLE_LABEL: Record<Exclude<Role, 'VIEWER'>, string> = { ADMIN: 'Admin', SCORER: 'Scorer', PLAYER: 'Player' };
+
+/** An account, as the Admin sees it. teams: roster places; scorerIn: tournaments they score in. */
+export interface AdminUser {
+  id: string;
+  name: string;
+  email: string;
+  role: Exclude<Role, 'VIEWER'>;
+  createdAt: string;
+  teams: number;
+  scorerIn: number;
+}
+
+export interface NewUser {
+  name: string;
+  email: string;
+  password: string;
+  role: Exclude<Role, 'VIEWER'>;
+}
+
 export interface Scorer {
   id: string;
   name: string;

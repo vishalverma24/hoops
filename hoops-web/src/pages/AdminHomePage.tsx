@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { useTournaments } from '../api/hooks';
 import { GAME_TYPE_LABEL, FORMAT_LABEL } from '../api/types';
+import { AdminUsers } from '../components/AdminUsers';
 import { QueryState, StatusPill, tournamentPill } from '../components/ui';
 import { formatDateRange } from '../lib/scoring';
 
@@ -45,6 +46,7 @@ export default function AdminHomePage() {
         </div>
       </QueryState>
 
+      <AdminUsers />
     </div>
   );
 }

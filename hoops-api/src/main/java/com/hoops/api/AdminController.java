@@ -15,7 +15,11 @@ import com.hoops.api.Dto.UpdateTournament;
 import com.hoops.api.Dto.Walkover;
 import com.hoops.match.MatchService;
 import com.hoops.team.RegistrationService;
+import com.hoops.security.CurrentUser;
 import com.hoops.tournament.ScorerService;
+import com.hoops.user.UserAdminService;
+import com.hoops.user.UserAdminService.AdminUserDto;
+import com.hoops.user.UserAdminService.NewUser;
 import com.hoops.tournament.TournamentService;
 import jakarta.validation.Valid;
 import java.util.List;
@@ -40,13 +44,15 @@ public class AdminController {
     private final RegistrationService registrations;
     private final MatchService matches;
     private final ScorerService scorers;
+    private final UserAdminService userAdmin;
 
     public AdminController(TournamentService tournaments, RegistrationService registrations, MatchService matches,
-                           ScorerService scorers) {
+                           ScorerService scorers, UserAdminService userAdmin) {
         this.tournaments = tournaments;
         this.registrations = registrations;
         this.matches = matches;
         this.scorers = scorers;
+        this.userAdmin = userAdmin;
     }
 
     @PostMapping("/tournaments")
@@ -69,6 +75,26 @@ public class AdminController {
     @PostMapping("/tournaments/{tid}/registration")
     public TournamentDto setRegistration(@PathVariable UUID tid, @RequestBody OpenRegistration body) {
         return tournaments.setRegistrationOpen(tid, body.open());
+    }
+
+    // ---------- Users ----------
+
+    @GetMapping("/users")
+    public List<AdminUserDto> users(@RequestParam(name = "q", required = false) String q) {
+        return userAdmin.list(q);
+    }
+
+    @PostMapping("/users")
+    @ResponseStatus(HttpStatus.CREATED)
+    public AdminUserDto addUser(@Valid @RequestBody NewUser in) {
+        return userAdmin.add(in);
+    }
+
+    /** Deletes the account; their name stays on rosters and score sheets. Not yourself, not the last Admin. */
+    @DeleteMapping("/users/{uid}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void removeUser(@PathVariable UUID uid) {
+        userAdmin.remove(CurrentUser.get(), uid);
     }
 
     /** Edit the tournament's details (name, court, format, dates, venue, max teams, rules). */
