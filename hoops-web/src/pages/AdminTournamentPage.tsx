@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useAdminTournament, useAssignScorer, useDecideRegistration, useGenerateSchedule, useNextRound, useSetRegistrationOpen, useWalkover } from '../api/hooks';
 import { FORMAT_LABEL, GAME_TYPE_LABEL } from '../api/types';
@@ -15,7 +16,8 @@ export default function AdminTournamentPage() {
   const schedule = useGenerateSchedule(tournamentId);
   const next = useNextRound(tournamentId);
   const walkover = useWalkover(tournamentId);
-  const actionError = (setOpen.error ?? schedule.error ?? next.error ?? decide.error ?? assign.error) as Error | null;
+  const [woFor, setWoFor] = useState<{ id: string; side: 'home' | 'away' } | null>(null);
+  const actionError = (setOpen.error ?? schedule.error ?? next.error ?? decide.error ?? assign.error ?? walkover.error) as Error | null;
 
   const pending = data?.registrations.filter((r) => r.status === 'PENDING') ?? [];
 
@@ -169,25 +171,32 @@ export default function AdminTournamentPage() {
                           ) : m.status === 'SCHEDULED' ? <span className="text-muted">–</span> : `${m.homeScore}–${m.awayScore}`}
                         </td>
                         <td className="px-3 text-[13px] font-bold">
-                          {m.status === 'SCHEDULED' && (
+                          {m.status === 'SCHEDULED' && woFor?.id !== m.id && (
                             <select
                               aria-label={`Walkover for ${m.home.name} vs ${m.away.name}`}
                               className="input mr-3 min-h-[36px] w-36 py-1 text-sm"
                               value=""
                               disabled={walkover.isPending}
-                              onChange={(e) => {
-                                const side = e.target.value as 'home' | 'away';
-                                const shown = side === 'home' ? m.home.name : m.away.name;
-                                const absent = side === 'home' ? m.away.name : m.home.name;
-                                if (window.confirm(`${absent} did not turn up? ${shown} gets the win (+3), not counted as played.`)) {
-                                  walkover.mutate({ matchId: m.id, winner: side });
-                                }
-                              }}
+                              onChange={(e) => setWoFor({ id: m.id, side: e.target.value as 'home' | 'away' })}
                             >
                               <option value="" disabled>Walkover…</option>
                               <option value="home">{m.home.name} showed up</option>
                               <option value="away">{m.away.name} showed up</option>
                             </select>
+                          )}
+                          {m.status === 'SCHEDULED' && woFor?.id === m.id && (
+                            <span className="mr-3 inline-flex items-center gap-3">
+                              <span className="text-muted">W/O to {woFor.side === 'home' ? m.home.name : m.away.name}?</span>
+                              <button
+                                type="button"
+                                className="text-live"
+                                disabled={walkover.isPending}
+                                onClick={() => walkover.mutate({ matchId: m.id, winner: woFor.side }, { onSuccess: () => setWoFor(null) })}
+                              >
+                                {walkover.isPending ? 'Saving…' : 'Confirm'}
+                              </button>
+                              <button type="button" className="text-muted" onClick={() => setWoFor(null)}>Cancel</button>
+                            </span>
                           )}
                           {m.status === 'FINAL' ? (
                             <button className="text-accent">Correct result</button>

@@ -25,12 +25,15 @@ public class ScorerService {
     private final UserRepository users;
     private final MatchRepository matches;
     private final PasswordEncoder encoder;
+    private final TournamentRepository tournamentRepo;
 
-    public ScorerService(TournamentService tournaments, UserRepository users, MatchRepository matches, PasswordEncoder encoder) {
+    public ScorerService(TournamentService tournaments, UserRepository users, MatchRepository matches, PasswordEncoder encoder,
+                         TournamentRepository tournamentRepo) {
         this.tournaments = tournaments;
         this.users = users;
         this.matches = matches;
         this.encoder = encoder;
+        this.tournamentRepo = tournamentRepo;
     }
 
     public List<ScorerDto> list(UUID tournamentId) {
@@ -90,13 +93,15 @@ public class ScorerService {
     /** Removes a scorer from the tournament and unassigns them from its unfinished matches. The account stays. */
     @Transactional
     public void remove(UUID tournamentId, UUID userId) {
-        Tournament t = tournaments.require(tournamentId);
-        boolean removed = t.getScorers().removeIf(u -> u.getId().equals(userId));
-        if (!removed) throw ApiException.notFound("Scorer in this tournament");
+        tournaments.require(tournamentId);
         for (Match m : matches.findByTournamentIdOrderByScheduledAt(tournamentId)) {
             if (m.getStatus() != MatchStatus.FINAL && m.getScorer() != null && m.getScorer().getId().equals(userId)) {
                 m.setScorer(null);
             }
+        }
+        // Direct delete of the join row (flushes the unassignments above first).
+        if (tournamentRepo.removeScorer(tournamentId, userId) == 0) {
+            throw ApiException.notFound("Scorer in this tournament");
         }
     }
 }

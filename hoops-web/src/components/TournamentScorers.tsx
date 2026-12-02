@@ -11,6 +11,8 @@ export function TournamentScorers({ tournamentId, scorers }: { tournamentId: str
   const remove = useRemoveScorer(tournamentId);
   const [f, setF] = useState({ name: '', email: '', password: '' });
   const [done, setDone] = useState<string | null>(null);
+  /** Scorer waiting for "Yes, remove" (on-page confirm; browser pop-ups can be blocked). */
+  const [confirming, setConfirming] = useState<string | null>(null);
 
   function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -27,9 +29,13 @@ export function TournamentScorers({ tournamentId, scorers }: { tournamentId: str
   }
 
   function onRemove(s: Scorer) {
-    if (window.confirm(`Remove ${s.name} from this tournament? Their unfinished matches here lose their scorer.`)) {
-      remove.mutate(s.id);
-    }
+    setDone(null);
+    remove.mutate(s.id, {
+      onSuccess: () => {
+        setConfirming(null);
+        setDone(`${s.name} was removed from this tournament.`);
+      },
+    });
   }
 
   return (
@@ -49,9 +55,21 @@ export function TournamentScorers({ tournamentId, scorers }: { tournamentId: str
                 <p className="truncate font-bold">{s.name}</p>
                 {s.email && <p className="truncate text-xs text-muted">{s.email}</p>}
               </div>
-              <button className="text-[13px] font-bold text-live" disabled={remove.isPending} onClick={() => onRemove(s)}>
-                Remove
-              </button>
+              {confirming === s.id ? (
+                <div className="flex shrink-0 items-center gap-3 text-[13px] font-bold">
+                  <span className="hidden text-muted sm:inline">Their unfinished matches here lose their scorer.</span>
+                  <button type="button" className="text-live" disabled={remove.isPending} onClick={() => onRemove(s)}>
+                    {remove.isPending ? 'Removing…' : 'Yes, remove'}
+                  </button>
+                  <button type="button" className="text-muted" disabled={remove.isPending} onClick={() => setConfirming(null)}>
+                    Cancel
+                  </button>
+                </div>
+              ) : (
+                <button type="button" className="shrink-0 text-[13px] font-bold text-live" onClick={() => setConfirming(s.id)}>
+                  Remove
+                </button>
+              )}
             </li>
           ))}
         </ul>
