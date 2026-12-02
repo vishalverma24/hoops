@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useGenerateSchedule, useNextRound } from '../api/hooks';
-import type { Division } from '../api/types';
+import { ageGroupRule, type Division } from '../api/types';
 
 /** Draw controls for one competition (an age group, or the whole tournament). */
 export function DivisionFixtures({ tournamentId, d, titled }: { tournamentId: string; d: Division; titled: boolean }) {
@@ -17,7 +17,7 @@ export function DivisionFixtures({ tournamentId, d, titled }: { tournamentId: st
           {titled && (
             <span className="text-[15px] font-extrabold">
               {d.name}
-              <span className="ml-2 text-xs font-semibold text-muted">{d.maxAge != null ? `${d.maxAge} & under` : 'any age'}</span>
+              <span className="ml-2 text-xs font-semibold text-muted">{ageGroupRule(d)}</span>
             </span>
           )}
           <span className="text-xs text-muted">{d.plan.teams} approved team{d.plan.teams === 1 ? '' : 's'}</span>

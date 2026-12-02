@@ -20,6 +20,8 @@ import type {
   SchedulePlan,
   NewPlayer,
   Division,
+  AgeGroup,
+  AgeGroupInput,
 } from './types';
 
 export const mockUsers: Record<string, User> = {
@@ -73,9 +75,9 @@ export const db = {
       startDate: '2026-12-12', endDate: '2026-12-20', venue: 'University Gym', teamCount: 2, maxTeams: 16,
       registrationOpen: true, registrationDeadline: '2026-12-05', rules: { ...DEFAULT_RULES, periodMinutes: 8 }, progressLabel: 'Registration open',
       ageGroups: [
-        { id: 'cc-u16', name: 'Under 16', maxAge: 16 },
-        { id: 'cc-u19', name: 'Under 19', maxAge: 19 },
-        { id: 'cc-sr', name: 'Senior', maxAge: null },
+        { id: 'cc-u16', name: 'Under 16', bornOnOrAfter: '2010-01-01' },
+        { id: 'cc-u19', name: 'Under 19', bornOnOrAfter: '2007-01-01' },
+        { id: 'cc-sr', name: 'Senior', bornOnOrAfter: null },
       ],
     },
     {
@@ -170,7 +172,7 @@ function captainTeamId(tid: string): string | undefined {
 
 export function addPlayer(tid: string, input: NewPlayer): Player {
   const teamId = captainTeamId(tid) ?? 'rr';
-  const p: Player = { id: `p-${Date.now()}`, name: input.name, jerseyNo: input.jerseyNo ?? null, position: input.position || null, phone: input.phone, age: input.age, isCaptain: false };
+  const p: Player = { id: `p-${Date.now()}`, name: input.name, jerseyNo: input.jerseyNo ?? null, position: input.position || null, phone: input.phone, dob: input.dob, isCaptain: false };
   (mockRoster[teamId] ??= []).push(p);
   return p;
 }
@@ -211,7 +213,7 @@ export function createTournament(input: NewTournament): Tournament {
   const shortCode = input.name.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase() || 'T';
   const t: Tournament = {
     ...input, id, shortCode, status: 'PUBLISHED', teamCount: 0, registrationOpen: true, progressLabel: 'Registration open',
-    ageGroups: input.ageGroups.map((g, i) => ({ id: `${id}-g${i}`, name: g.name, maxAge: g.maxAge ?? null })),
+    ageGroups: input.ageGroups.map((g, i) => ({ id: `${id}-g${i}`, name: g.name, bornOnOrAfter: g.bornOnOrAfter ?? null })),
   };
   db.tournaments.unshift(t);
   db.teams[id] = [];
@@ -286,7 +288,7 @@ export function adminDashboard(tournamentId: string): AdminTournamentDashboard |
       return {
         ageGroupId: g?.id ?? null,
         name: g?.name ?? tournament.name,
-        maxAge: g?.maxAge ?? null,
+        bornOnOrAfter: g?.bornOnOrAfter ?? null,
         plan: mockPlan(tournament.format, teams),
         next: mine.length === 0
           ? { action: 'DRAW' as const, label: 'Draw fixtures', hint: 'Closes registration and draws the fixtures from the approved teams.' }
@@ -357,6 +359,12 @@ export function generateSchedule(tid: string, _group?: string | null): Match[] {
   db.matches.push(...created);
   t.registrationOpen = false;
   return created;
+}
+
+export function updateAgeGroup(tid: string, gid: string, input: AgeGroupInput): AgeGroup | undefined {
+  const g = db.tournaments.find((t) => t.id === tid)?.ageGroups.find((x) => x.id === gid);
+  if (g) Object.assign(g, { name: input.name, bornOnOrAfter: input.bornOnOrAfter ?? null });
+  return g;
 }
 
 export function deleteTournament(tid: string): void {

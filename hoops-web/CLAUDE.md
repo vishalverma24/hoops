@@ -122,8 +122,9 @@ GET|POST /admin/scorers
 - Scorers are per tournament: managed in `components/TournamentScorers.tsx` on the admin tournament page
   (`useAddScorer`, `useRemoveScorer`). `dashboard.scorers` = assignable (tournament scorers + Admins),
   `dashboard.tournamentScorers` = the removable list.
-- Registration is "Create a team" only. Captains add players on `RosterManagerPage` (name, phone, age required;
-  jersey and position optional). Phone/age never appear on public pages.
-- Age groups: set at creation (`DEFAULT_AGE_GROUPS`: Under 14/16/19, Senior). Public Matches/Teams/Standings use
+- Registration is "Create a team" only. Captains add players on `RosterManagerPage` (name, phone, date of birth required;
+  jersey and position optional). Phone/dob never appear on public pages.
+- Age groups: set at creation (`defaultAgeGroups(startDate)`: Under 14/16/19 with "born on or after" 1 Jan cutoffs, Senior),
+  editable later on the admin page (`AgeGroupsEditor`). Players give a date of birth (`fitsAgeGroup`). Public Matches/Teams/Standings use
   `AgeGroupTabs` + `useAgeGroupFilter` (`?group=` in the URL). Admin draw controls are per group (`DivisionFixtures`).
 

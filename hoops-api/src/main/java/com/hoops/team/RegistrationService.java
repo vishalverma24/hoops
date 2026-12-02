@@ -74,8 +74,8 @@ public class RegistrationService {
             if (name.length() < 3) throw ApiException.badRequest("Team name needs at least 3 characters");
             if (teams.existsByTournamentIdAndNameIgnoreCase(tournamentId, name)) throw ApiException.conflict("A team with that name already exists");
             AgeGroup group = TournamentService.resolveGroup(t, req.ageGroupId());
-            if (group != null && !group.allows(req.age())) {
-                throw ApiException.badRequest("Your age (" + req.age() + ") is above the " + group.getName() + " limit of " + group.getMaxAge());
+            if (group != null && !group.allows(req.dob())) {
+                throw ApiException.badRequest("You can't play in " + group.getName() + ": it's " + group.ruleText());
             }
             if (approvedTeams(t, group) >= t.getMaxTeams()) {
                 throw ApiException.conflict("No team spots left" + (group == null ? "" : " in " + group.getName()));
@@ -87,7 +87,7 @@ public class RegistrationService {
             Team team = teams.save(created);
             member = new TeamMember(team, user, req.jerseyNo(), blankToNull(req.position()), true, RegistrationStatus.APPROVED);
             member.setPhone(phone(req.phone()));
-            member.setAge(req.age());
+            member.setDob(req.dob());
         } else {
             if (req.teamId() == null) throw ApiException.badRequest("Pick a team to join");
             Team team = teams.findById(UUID.fromString(req.teamId()))
@@ -149,13 +149,13 @@ public class RegistrationService {
             throw ApiException.conflict("Roster is full (max " + t.getRules().getMaxPlayers() + " players)");
         }
         AgeGroup group = team.getAgeGroup();
-        if (group != null && !group.allows(in.age())) {
-            throw ApiException.badRequest(in.name().trim() + " (" + in.age() + ") is above the " + group.getName() + " limit of " + group.getMaxAge());
+        if (group != null && !group.allows(in.dob())) {
+            throw ApiException.badRequest(in.name().trim() + " can't play in " + group.getName() + ": it's " + group.ruleText());
         }
         if (in.jerseyNo() != null && roster.stream().anyMatch(x -> in.jerseyNo().equals(x.getJerseyNo()))) {
             throw ApiException.conflict("Jersey #" + in.jerseyNo() + " is already taken on this team");
         }
-        TeamMember m = members.save(TeamMember.named(team, in.name().trim(), phone(in.phone()), in.age(), in.jerseyNo(), blankToNull(in.position())));
+        TeamMember m = members.save(TeamMember.named(team, in.name().trim(), phone(in.phone()), in.dob(), in.jerseyNo(), blankToNull(in.position())));
         return player(m, null, false, true);
     }
 
@@ -251,7 +251,7 @@ public class RegistrationService {
         return new RegistrationDto(m.getId().toString(), team.getTournament().getId().toString(), team.getTournament().getName(),
                 team.getId().toString(), team.getName(), m.getName(),
                 m.isCaptain() ? RegistrationMode.CREATE_TEAM : RegistrationMode.JOIN_TEAM, m.registrationStatus(), m.getCreatedAt(),
-                m.getPhone(), m.getAge(), team.getAgeGroup() == null ? null : team.getAgeGroup().getName());
+                m.getPhone(), m.currentAge(), m.getDob(), team.getAgeGroup() == null ? null : team.getAgeGroup().getName());
     }
 
     /** Public view: no phone number. */
@@ -261,7 +261,7 @@ public class RegistrationService {
 
     public static PlayerDto player(TeamMember m, Integer fouls, Boolean isYou, boolean withPhone) {
         return new PlayerDto(m.getId().toString(), m.getName(), m.getJerseyNo(), m.getPosition(), m.isCaptain(), fouls, isYou,
-                withPhone ? m.getPhone() : null, withPhone ? m.getAge() : null);
+                withPhone ? m.getPhone() : null, withPhone ? m.currentAge() : null, withPhone ? m.getDob() : null);
     }
 
     public static TeamRef ref(Team t) {

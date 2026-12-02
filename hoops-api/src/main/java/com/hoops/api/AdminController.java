@@ -1,6 +1,8 @@
 package com.hoops.api;
 
 import com.hoops.api.Dto.AdminDashboardDto;
+import com.hoops.api.Dto.AgeGroupDto;
+import com.hoops.api.Dto.AgeGroupInput;
 import com.hoops.api.Dto.AssignScorer;
 import com.hoops.api.Dto.Decision;
 import com.hoops.api.Dto.MatchDto;
@@ -66,6 +68,12 @@ public class AdminController {
     @PostMapping("/tournaments/{tid}/registration")
     public TournamentDto setRegistration(@PathVariable UUID tid, @RequestBody OpenRegistration body) {
         return tournaments.setRegistrationOpen(tid, body.open());
+    }
+
+    /** Rename an age group or change its "born on or after" date. */
+    @PutMapping("/tournaments/{tid}/age-groups/{gid}")
+    public AgeGroupDto updateAgeGroup(@PathVariable UUID tid, @PathVariable UUID gid, @Valid @RequestBody AgeGroupInput in) {
+        return tournaments.updateAgeGroup(tid, gid, in);
     }
 
     /** Permanently deletes a tournament with its teams, matches and scores. The frontend asks twice first. */

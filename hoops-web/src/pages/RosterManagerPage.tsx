@@ -4,8 +4,9 @@ import { useAddPlayer, useMyTeam, useRemovePlayer } from '../api/hooks';
 import { useTournamentContext } from '../components/TournamentLayout';
 import { QueryState, SectionTitle } from '../components/ui';
 import { PHONE_PATTERN, POSITIONS } from './RegisterPage';
+import { ageGroupLabel, ageGroupRule, fitsAgeGroup } from '../api/types';
 
-const EMPTY = { name: '', phone: '', age: '', jerseyNo: '', position: '' };
+const EMPTY = { name: '', phone: '', dob: '', jerseyNo: '', position: '' };
 
 /** Captain's roster: add players by name and phone (no account needed), remove before the tournament starts. */
 export default function RosterManagerPage() {
@@ -18,11 +19,14 @@ export default function RosterManagerPage() {
 
   const full = !!data && data.players.length >= data.maxPlayers;
   const min = tournament.rules.minPlayers;
+  const today = new Date().toISOString().slice(0, 10);
+  const dobError = f.dob && data?.ageGroup && !fitsAgeGroup(data.ageGroup, f.dob)
+    ? `${data.ageGroup.name} is for players ${ageGroupRule(data.ageGroup)}.` : null;
 
   function onAdd(e: FormEvent) {
     e.preventDefault();
     add.mutate(
-      { name: f.name.trim(), phone: f.phone.trim(), age: Number(f.age), jerseyNo: f.jerseyNo ? Number(f.jerseyNo) : undefined, position: f.position || undefined },
+      { name: f.name.trim(), phone: f.phone.trim(), dob: f.dob, jerseyNo: f.jerseyNo ? Number(f.jerseyNo) : undefined, position: f.position || undefined },
       { onSuccess: () => setF(EMPTY) },
     );
   }
@@ -34,7 +38,7 @@ export default function RosterManagerPage() {
         <div className="pb-8">
           <h2 className="px-5 pt-5 text-lg font-extrabold">Manage roster · {data.team.name}</h2>
           <p className="px-5 text-sm text-muted">
-            {data.ageGroup ? `${data.ageGroup.name}${data.ageGroup.maxAge != null ? ` (${data.ageGroup.maxAge} & under)` : ''} · ` : ''}
+            {data.ageGroup ? `${ageGroupLabel(data.ageGroup)} · ` : ''}
             {tournament.gameType === 'HALF_COURT' ? '3x3' : 'Full court'}: {min}–{data.maxPlayers} players including you.
             {data.players.length < min && ` Add ${min - data.players.length} more to play.`}
           </p>
@@ -47,9 +51,13 @@ export default function RosterManagerPage() {
             <form onSubmit={onAdd} className="card mx-5 mt-4 flex flex-col gap-3 p-4">
               <span className="text-[13px] font-bold text-muted">Add a player</span>
               <input className="input" required maxLength={80} placeholder="Full name" aria-label="Player name" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
-              <div className="grid grid-cols-[1fr_96px] gap-3">
+              <div className="grid gap-3 sm:grid-cols-2">
                 <input className="input" required type="tel" inputMode="tel" pattern={PHONE_PATTERN} placeholder="Phone number" aria-label="Player phone number" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} />
-                <input className="input" required type="number" inputMode="numeric" min={5} max={data.ageGroup?.maxAge ?? 99} placeholder="Age" aria-label="Player age" value={f.age} onChange={(e) => setF({ ...f, age: e.target.value })} />
+                <label className="flex items-center gap-2 text-[13px] font-bold text-muted">
+                  <span className="shrink-0">Born</span>
+                  <input className="input" required type="date" min={data.ageGroup?.bornOnOrAfter ?? undefined} max={today}
+                    aria-label="Player date of birth" value={f.dob} onChange={(e) => setF({ ...f, dob: e.target.value })} />
+                </label>
               </div>
               <div className="grid grid-cols-[1fr_1fr_auto] gap-3">
                 <input className="input" type="number" min={0} max={99} placeholder="Jersey #" aria-label="Jersey number (optional)" value={f.jerseyNo} onChange={(e) => setF({ ...f, jerseyNo: e.target.value })} />
@@ -57,9 +65,10 @@ export default function RosterManagerPage() {
                   <option value="">Position —</option>
                   {POSITIONS.map((p) => <option key={p}>{p}</option>)}
                 </select>
-                <button type="submit" className="btn-primary" disabled={add.isPending || full}>{add.isPending ? 'Adding…' : 'Add'}</button>
+                <button type="submit" className="btn-primary" disabled={add.isPending || full || !!dobError}>{add.isPending ? 'Adding…' : 'Add'}</button>
               </div>
               {full && <p className="text-xs font-semibold text-muted">Roster is full.</p>}
+              {dobError && <p role="alert" className="text-sm font-semibold text-live">{dobError}</p>}
               {(add.error || remove.error) && (
                 <p role="alert" className="text-sm font-semibold text-live">{((add.error ?? remove.error) as Error).message}</p>
               )}

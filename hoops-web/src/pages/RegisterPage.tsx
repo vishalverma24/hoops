@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useMyRegistrations, useRegister, useTournament, useTournamentTeams } from '../api/hooks';
-import { ageGroupLabel } from '../api/types';
+import { ageGroupLabel, ageGroupRule, fitsAgeGroup } from '../api/types';
 import { BackHeader, QueryState, StatusPill } from '../components/ui';
 import { formatDate } from '../lib/scoring';
 
@@ -19,7 +19,7 @@ export default function RegisterPage() {
   const [teamName, setTeamName] = useState('');
   const [shortCode, setShortCode] = useState('');
   const [phone, setPhone] = useState('');
-  const [age, setAge] = useState('');
+  const [dob, setDob] = useState('');
   const [jerseyNo, setJerseyNo] = useState('');
   const [position, setPosition] = useState('');
   const [groupId, setGroupId] = useState('');
@@ -31,9 +31,8 @@ export default function RegisterPage() {
   const approvedIn = (id: string | null) =>
     (teams.data ?? []).filter((x) => x.status === 'APPROVED' && (x.ageGroupId ?? null) === id).length;
   const full = !!t && (hasGroups ? !!group && approvedIn(group.id) >= t.maxTeams : t.teamCount >= t.maxTeams);
-  const ageError = group?.maxAge != null && age !== '' && Number(age) > group.maxAge
-    ? `${group.name} is for players aged ${group.maxAge} and under.`
-    : null;
+  const ageError = group && dob && !fitsAgeGroup(group, dob) ? `${group.name} is for players ${ageGroupRule(group)}.` : null;
+  const today = new Date().toISOString().slice(0, 10);
 
   function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -43,7 +42,7 @@ export default function RegisterPage() {
       teamName: teamName.trim(),
       shortCode: shortCode.trim(),
       phone: phone.trim(),
-      age: Number(age),
+      dob,
       jerseyNo: jerseyNo ? Number(jerseyNo) : undefined,
       position: position || undefined,
     });
@@ -114,17 +113,17 @@ export default function RegisterPage() {
                 </label>
               </div>
 
-              <div className="grid grid-cols-[1fr_96px] gap-3">
+              <div className="grid gap-3 sm:grid-cols-2">
                 <label className="flex flex-col gap-1.5 text-[13px] font-bold text-muted">
                   Your phone number
                   <input className="input" type="tel" inputMode="tel" autoComplete="tel" required pattern={PHONE_PATTERN} value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+91 98765 43210" />
                 </label>
                 <label className="flex flex-col gap-1.5 text-[13px] font-bold text-muted">
-                  Your age
-                  <input className="input" type="number" inputMode="numeric" required min={5} max={group?.maxAge ?? 99} value={age} onChange={(e) => setAge(e.target.value)} placeholder="21" />
+                  Your date of birth
+                  <input className="input" type="date" required min={group?.bornOnOrAfter ?? undefined} max={today} value={dob} onChange={(e) => setDob(e.target.value)} />
                 </label>
               </div>
-              <span className="-mt-3 text-xs text-muted">Phone and age are only shown to the Admin.</span>
+              <span className="-mt-3 text-xs text-muted">Phone and date of birth are only shown to the Admin.</span>
               {ageError && <p role="alert" className="-mt-2 text-sm font-semibold text-live">{ageError}</p>}
 
               <div className="grid grid-cols-2 gap-3">

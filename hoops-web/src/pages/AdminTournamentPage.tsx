@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useAdminTournament, useAssignScorer, useDecideRegistration, useSetRegistrationOpen, useWalkover } from '../api/hooks';
 import { FORMAT_LABEL, GAME_TYPE_LABEL } from '../api/types';
+import { AgeGroupsEditor } from '../components/AgeGroupsEditor';
 import { DeleteTournament } from '../components/DeleteTournament';
 import { DivisionFixtures } from '../components/DivisionFixtures';
 import { TournamentScorers } from '../components/TournamentScorers';
@@ -40,6 +41,8 @@ export default function AdminTournamentPage() {
             <Kpi label="No scorer yet" value={data.kpis.unassignedScorers} />
           </div>
 
+          <AgeGroupsEditor tournamentId={tournamentId} groups={data.tournament.ageGroups} />
+
           <section className="card mx-5 flex flex-col gap-3 p-5 md:mx-8">
             <div className="flex flex-col gap-0.5">
               <h2 className="text-base font-extrabold">Fixtures</h2>
@@ -72,7 +75,7 @@ export default function AdminTournamentPage() {
                 <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                   <span className="text-sm font-bold">{r.teamName}</span>
                   <span className="text-xs text-muted">
-                    {r.ageGroupName ? `${r.ageGroupName} · ` : ''}{r.mode === 'CREATE_TEAM' ? `New team · captain ${r.playerName}` : `${r.playerName} joining`}{r.age != null ? ` · ${r.age} yrs` : ''}{r.phone ? ` · ${r.phone}` : ''} · {formatDay(r.createdAt)}
+                    {r.ageGroupName ? `${r.ageGroupName} · ` : ''}{r.mode === 'CREATE_TEAM' ? `New team · captain ${r.playerName}` : `${r.playerName} joining`}{r.age != null ? ` · ${r.age} yrs` : ''}{r.dob ? ` (born ${r.dob})` : ''}{r.phone ? ` · ${r.phone}` : ''} · {formatDay(r.createdAt)}
                   </span>
                 </div>
                 {r.status === 'PENDING' && r.mode === 'CREATE_TEAM' ? (

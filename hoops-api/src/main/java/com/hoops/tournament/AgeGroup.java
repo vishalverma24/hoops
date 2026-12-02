@@ -6,12 +6,13 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import java.time.LocalDate;
 import java.util.UUID;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
-/** One competition inside a tournament, e.g. "Under 16" (max age 16) or "Senior" (no limit). */
+/** One competition inside a tournament, e.g. "Under 16" (born on or after 1 Jan 2011) or "Senior" (no limit). */
 @Entity
 @Table(name = "age_group")
 @Getter
@@ -27,19 +28,25 @@ public class AgeGroup {
 
     private String name;
 
-    /** Oldest allowed age, inclusive. Null = no limit. */
-    private Integer maxAge;
+    /** Players must be born on or after this date. Null = no limit. */
+    private LocalDate bornOnOrAfter;
 
     private int sort;
 
-    public AgeGroup(Tournament tournament, String name, Integer maxAge, int sort) {
+    public AgeGroup(Tournament tournament, String name, LocalDate bornOnOrAfter, int sort) {
         this.tournament = tournament;
         this.name = name;
-        this.maxAge = maxAge;
+        this.bornOnOrAfter = bornOnOrAfter;
         this.sort = sort;
     }
 
-    public boolean allows(Integer age) {
-        return maxAge == null || (age != null && age <= maxAge);
+    public boolean allows(LocalDate dob) {
+        return bornOnOrAfter == null || (dob != null && !dob.isBefore(bornOnOrAfter));
+    }
+
+    /** "born on or after 1 Jan 2011", for error messages. */
+    public String ruleText() {
+        return bornOnOrAfter == null ? "open to any age"
+                : "for players born on or after " + bornOnOrAfter.format(java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy", java.util.Locale.ENGLISH));
     }
 }

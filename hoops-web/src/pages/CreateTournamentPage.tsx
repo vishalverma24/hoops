@@ -2,7 +2,7 @@ import { useState, type FormEvent, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useCreateTournament } from '../api/hooks';
 import clsx from 'clsx';
-import { DEFAULT_AGE_GROUPS, FORMAT_LABEL, GAME_TYPE_LABEL, type GameType, type NewTournament, type TournamentFormat } from '../api/types';
+import { defaultAgeGroups, FORMAT_LABEL, GAME_TYPE_LABEL, type GameType, type NewTournament, type TournamentFormat } from '../api/types';
 import { DEFAULT_RULES } from '../lib/scoring';
 import { BackHeader } from '../components/ui';
 
@@ -29,7 +29,7 @@ const initial: NewTournament = {
   maxTeams: 8,
   registrationDeadline: addDays(14),
   rules: DEFAULT_RULES.FULL_COURT,
-  ageGroups: DEFAULT_AGE_GROUPS.map((g) => ({ ...g })),
+  ageGroups: defaultAgeGroups(addDays(21)),
 };
 
 function Field({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) {
@@ -53,7 +53,7 @@ export default function CreateTournamentPage() {
   const setGroup = (i: number, patch: Partial<NewTournament['ageGroups'][number]>) =>
     setF((x) => ({ ...x, ageGroups: x.ageGroups.map((g, j) => (j === i ? { ...g, ...patch } : g)) }));
   const removeGroup = (i: number) => setF((x) => ({ ...x, ageGroups: x.ageGroups.filter((_, j) => j !== i) }));
-  const addGroup = () => setF((x) => ({ ...x, ageGroups: [...x.ageGroups, { name: '', maxAge: null }] }));
+  const addGroup = () => setF((x) => ({ ...x, ageGroups: [...x.ageGroups, { name: '', bornOnOrAfter: null }] }));
   const groupNames = f.ageGroups.map((g) => g.name.trim().toLowerCase());
   const groupError = groupNames.some((n, i) => n && groupNames.indexOf(n) !== i) ? 'Two age groups have the same name.' : null;
 
@@ -63,7 +63,7 @@ export default function CreateTournamentPage() {
   function onSubmit(e: FormEvent) {
     e.preventDefault();
     if (dateError || groupError) return;
-    const ageGroups = f.ageGroups.map((g) => ({ name: g.name.trim(), maxAge: g.maxAge ?? null })).filter((g) => g.name);
+    const ageGroups = f.ageGroups.map((g) => ({ name: g.name.trim(), bornOnOrAfter: g.bornOnOrAfter || null })).filter((g) => g.name);
     create.mutate({ ...f, name: f.name.trim(), venue: f.venue.trim(), ageGroups }, { onSuccess: (t) => navigate(`/admin/t/${t.id}`) });
   }
 
@@ -123,18 +123,18 @@ export default function CreateTournamentPage() {
           <div>
             <h2 className="text-base font-extrabold">Age groups</h2>
             <p className="text-sm text-muted">
-              Each age group is its own competition with its own teams, fixtures, table and final. Players must be at or
-              under the max age. Remove them all for one open competition.
+              Each age group is its own competition with its own teams, fixtures, table and final. Players must be born on
+              or after the group's date. Remove them all for one open competition.
             </p>
           </div>
           {f.ageGroups.length > 0 && (
             <ul className="flex flex-col gap-2">
               {f.ageGroups.map((g, i) => (
-                <li key={i} className="grid grid-cols-[1fr_110px_auto] items-center gap-2">
+                <li key={i} className="grid grid-cols-[1fr_160px_auto] items-center gap-2">
                   <input className="input" required maxLength={40} placeholder="Name, e.g. Under 16" aria-label={`Age group ${i + 1} name`}
                     value={g.name} onChange={(e) => setGroup(i, { name: e.target.value })} />
-                  <input className="input" type="number" min={5} max={99} placeholder="No limit" aria-label={`Age group ${i + 1} max age`}
-                    value={g.maxAge ?? ''} onChange={(e) => setGroup(i, { maxAge: e.target.value === '' ? null : Number(e.target.value) })} />
+                  <input className="input" type="date" aria-label={`Age group ${i + 1}: born on or after`} title="Born on or after (empty = any age)"
+                    value={g.bornOnOrAfter ?? ''} onChange={(e) => setGroup(i, { bornOnOrAfter: e.target.value || null })} />
                   <button type="button" className="min-h-tap px-2 text-[13px] font-bold text-live" onClick={() => removeGroup(i)}
                     aria-label={`Remove ${g.name || 'age group'}`}>
                     Remove
@@ -145,7 +145,7 @@ export default function CreateTournamentPage() {
           )}
           <div className="flex flex-wrap items-center gap-3">
             <button type="button" className="btn-ghost" onClick={addGroup} disabled={f.ageGroups.length >= 8}>Add age group</button>
-            <span className="text-xs text-muted">Max age is inclusive: Under 16 with max 16 allows players aged 16 and younger. Leave it empty for no limit.</span>
+            <span className="text-xs text-muted">The date is "born on or after": a player born on that day can play. Leave it empty for any age. You can change dates later from the admin page.</span>
           </div>
           {groupError && <p role="alert" className="text-sm font-semibold text-live">{groupError}</p>}
         </section>

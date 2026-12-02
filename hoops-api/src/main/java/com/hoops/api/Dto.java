@@ -16,6 +16,7 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Past;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.time.Instant;
@@ -38,10 +39,10 @@ public final class Dto {
                                 boolean registrationOpen, LocalDate registrationDeadline, TournamentRules rules,
                                 String progressLabel, List<AgeGroupDto> ageGroups) {}
 
-    public record AgeGroupDto(String id, String name, Integer maxAge) {}
+    public record AgeGroupDto(String id, String name, LocalDate bornOnOrAfter) {}
 
-    /** maxAge: oldest allowed age (inclusive); null = no limit, e.g. Senior. */
-    public record AgeGroupInput(@NotBlank @Size(max = 40) String name, @Min(5) @Max(99) Integer maxAge) {}
+    /** bornOnOrAfter: players must be born on or after this date; null = no limit, e.g. Senior. */
+    public record AgeGroupInput(@NotBlank @Size(max = 40) String name, LocalDate bornOnOrAfter) {}
 
     public record NewTournament(@NotBlank @Size(min = 3, max = 80) String name, GameType gameType,
                                 @NotNull TournamentFormat format,
@@ -65,11 +66,11 @@ public final class Dto {
                                       @Size(max = 3) String shortCode, String teamId, String ageGroupId,
                                       @Min(0) @Max(99) Integer jerseyNo, @Size(max = 4) String position,
                                       @NotBlank @Pattern(regexp = "^\\+?[0-9 ()-]{7,20}$", message = "Enter a valid phone number") String phone,
-                                      @NotNull @Min(5) @Max(99) Integer age) {}
+                                      @NotNull @Past LocalDate dob) {}
 
     public record RegistrationDto(String id, String tournamentId, String tournamentName, String teamId, String teamName,
                                   String playerName, RegistrationMode mode, RegistrationStatus status, Instant createdAt,
-                                  String phone, Integer age, String ageGroupName) {}
+                                  String phone, Integer age, LocalDate dob, String ageGroupName) {}
 
     public record Decision(boolean approve) {}
 
@@ -78,13 +79,13 @@ public final class Dto {
     /** Captain adds a player by name; jersey and position are optional. */
     public record NewPlayer(@NotBlank @Size(max = 80) String name, @Min(0) @Max(99) Integer jerseyNo,
                             @Size(max = 4) String position, @NotBlank @Pattern(regexp = "^\\+?[0-9 ()-]{7,20}$", message = "Enter a valid phone number") String phone,
-                            @NotNull @Min(5) @Max(99) Integer age) {}
+                            @NotNull @Past LocalDate dob) {}
 
     // ---------- Players ----------
 
     public record PlayerDto(String id, String name, Integer jerseyNo, String position,
                             @JsonProperty("isCaptain") boolean isCaptain, Integer fouls, @JsonProperty("isYou") Boolean isYou,
-                            String phone, Integer age) {}
+                            String phone, Integer age, LocalDate dob) {}
 
     public record RostersDto(List<PlayerDto> home, List<PlayerDto> away) {}
 
@@ -149,7 +150,7 @@ public final class Dto {
 
     /** scorers: who can be assigned (this tournament's scorers + Admins). tournamentScorers: added to this tournament. */
     /** One competition: an age group, or the whole tournament when it has none (ageGroupId null). */
-    public record DivisionDto(String ageGroupId, String name, Integer maxAge, SchedulePlanDto plan, ScheduleStateDto next) {}
+    public record DivisionDto(String ageGroupId, String name, LocalDate bornOnOrAfter, SchedulePlanDto plan, ScheduleStateDto next) {}
 
     public record AdminDashboardDto(TournamentDto tournament, KpisDto kpis, List<MatchDto> matches,
                                     List<RegistrationDto> registrations, List<ScorerDto> scorers,

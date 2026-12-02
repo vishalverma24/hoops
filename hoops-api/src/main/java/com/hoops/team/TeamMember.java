@@ -43,8 +43,16 @@ public class TeamMember {
     /** Contact number. Only the team's captain and Admins see it. */
     private String phone;
 
-    /** Age in years. Only the team's captain and Admins see it. */
+    /** Age in years, for entries made before dates of birth were asked. Only the captain and Admins see it. */
     private Integer age;
+
+    /** Date of birth: decides age-group eligibility. Only the team's captain and Admins see it. */
+    private java.time.LocalDate dob;
+
+    /** Age today from the date of birth, or the age stored for older entries. */
+    public Integer currentAge() {
+        return dob != null ? java.time.Period.between(dob, java.time.LocalDate.now()).getYears() : age;
+    }
 
     private Integer jerseyNo;
     private String position;
@@ -66,9 +74,9 @@ public class TeamMember {
     }
 
     /** A player the captain adds by name: on the roster straight away, no account needed. */
-    public static TeamMember named(Team team, String name, String phone, Integer age, Integer jerseyNo, String position) {
+    public static TeamMember named(Team team, String name, String phone, java.time.LocalDate dob, Integer jerseyNo, String position) {
         TeamMember m = new TeamMember();
-        m.age = age;
+        m.dob = dob;
         m.team = team;
         m.name = name;
         m.phone = phone;

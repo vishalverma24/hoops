@@ -530,7 +530,7 @@ public class MatchService {
     private DivisionDto division(Tournament t, AgeGroup g, List<Match> all) {
         List<Match> mine = all.stream().filter(m -> StandingsService.inGroup(m.getAgeGroup(), g)).toList();
         return new DivisionDto(g == null ? null : g.getId().toString(), g == null ? t.getName() : g.getName(),
-                g == null ? null : g.getMaxAge(), plan(t, g), nextAction(t, g, mine));
+                g == null ? null : g.getBornOnOrAfter(), plan(t, g), nextAction(t, g, mine));
     }
 
     // ---------- Mapping ----------

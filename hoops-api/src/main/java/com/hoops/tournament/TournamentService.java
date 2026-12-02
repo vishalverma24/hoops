@@ -61,7 +61,7 @@ public class TournamentService {
     }
 
     public static AgeGroupDto ageGroupDto(AgeGroup g) {
-        return g == null ? null : new AgeGroupDto(g.getId().toString(), g.getName(), g.getMaxAge());
+        return g == null ? null : new AgeGroupDto(g.getId().toString(), g.getName(), g.getBornOnOrAfter());
     }
 
     /** The age group with this id in this tournament: required when the tournament has groups, null otherwise. */
@@ -131,9 +131,23 @@ public class TournamentService {
         for (int i = 0; i < groups.size(); i++) {
             String name = groups.get(i).name().trim();
             if (!names.add(name.toLowerCase(Locale.ROOT))) throw ApiException.badRequest("Age group \"" + name + "\" is listed twice");
-            t.getAgeGroups().add(new AgeGroup(t, name, groups.get(i).maxAge(), i));
+            t.getAgeGroups().add(new AgeGroup(t, name, groups.get(i).bornOnOrAfter(), i));
         }
         return toDto(tournaments.save(t));
+    }
+
+    /** Admin renames an age group or changes its birth-date cutoff. Existing teams are not re-checked. */
+    @Transactional
+    public AgeGroupDto updateAgeGroup(UUID tournamentId, UUID groupId, AgeGroupInput in) {
+        Tournament t = require(tournamentId);
+        AgeGroup g = t.ageGroup(groupId);
+        if (g == null) throw ApiException.notFound("Age group");
+        String name = in.name().trim();
+        boolean clash = t.getAgeGroups().stream().anyMatch(x -> x != g && x.getName().equalsIgnoreCase(name));
+        if (clash) throw ApiException.conflict("Another age group is already called \"" + name + "\"");
+        g.setName(name);
+        g.setBornOnOrAfter(in.bornOnOrAfter());
+        return ageGroupDto(g);
     }
 
     /** Permanently deletes the tournament and everything in it (teams, rosters, matches, scores). Accounts stay. */

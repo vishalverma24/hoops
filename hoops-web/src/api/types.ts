@@ -67,25 +67,46 @@ export interface Tournament {
 export interface AgeGroup {
   id: string;
   name: string;
-  /** Oldest allowed age (inclusive). Absent = no limit (Senior). */
-  maxAge?: number | null;
+  /** Players must be born on or after this date (YYYY-MM-DD). Absent = no limit (Senior). */
+  bornOnOrAfter?: string | null;
 }
 
 export interface AgeGroupInput {
   name: string;
-  maxAge?: number | null;
+  bornOnOrAfter?: string | null;
 }
 
-/** Suggested groups when creating a tournament; the Admin can edit, remove or add. */
-export const DEFAULT_AGE_GROUPS: AgeGroupInput[] = [
-  { name: 'Under 14', maxAge: 14 },
-  { name: 'Under 16', maxAge: 16 },
-  { name: 'Under 19', maxAge: 19 },
-  { name: 'Senior', maxAge: null },
-];
+/**
+ * Suggested groups when creating a tournament, with cutoffs worked out from the start year
+ * (Under 14 in 2027 → born on or after 1 Jan 2013). The Admin can edit, remove or add.
+ */
+export function defaultAgeGroups(startDate: string): AgeGroupInput[] {
+  const year = Number(startDate.slice(0, 4)) || new Date().getFullYear();
+  const cutoff = (years: number) => `${year - years}-01-01`;
+  return [
+    { name: 'Under 14', bornOnOrAfter: cutoff(14) },
+    { name: 'Under 16', bornOnOrAfter: cutoff(16) },
+    { name: 'Under 19', bornOnOrAfter: cutoff(19) },
+    { name: 'Senior', bornOnOrAfter: null },
+  ];
+}
 
-export function ageGroupLabel(g: { name: string; maxAge?: number | null }): string {
-  return g.maxAge != null ? `${g.name} (${g.maxAge} & under)` : `${g.name} (any age)`;
+/** "1 Jan 2013" */
+export function formatFullDate(ymd: string): string {
+  return new Date(`${ymd}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+export function ageGroupRule(g: { bornOnOrAfter?: string | null }): string {
+  return g.bornOnOrAfter ? `born on or after ${formatFullDate(g.bornOnOrAfter)}` : 'any age';
+}
+
+export function ageGroupLabel(g: { name: string; bornOnOrAfter?: string | null }): string {
+  return `${g.name} (${ageGroupRule(g)})`;
+}
+
+/** Can someone born on this date (YYYY-MM-DD) play in the group? */
+export function fitsAgeGroup(g: { bornOnOrAfter?: string | null } | undefined, dob: string): boolean {
+  return !g?.bornOnOrAfter || !dob || dob >= g.bornOnOrAfter;
 }
 
 export interface NewTournament {
@@ -137,15 +158,16 @@ export interface RegistrationRequest {
   position?: string;
   /** Required. Only the team's captain and Admins see it. */
   phone: string;
-  /** Required, in years. */
-  age: number;
+  /** Date of birth, YYYY-MM-DD. Decides age-group eligibility. */
+  dob: string;
 }
 
 /** Captain adds a player to the roster by name: no account needed, position optional. */
 export interface NewPlayer {
   name: string;
   phone: string;
-  age: number;
+  /** Date of birth, YYYY-MM-DD. */
+  dob: string;
   jerseyNo?: number;
   position?: string;
 }
@@ -163,6 +185,7 @@ export interface Registration {
   /** Captain's contact number and age (Admins and the player themselves). */
   phone?: string;
   age?: number;
+  dob?: string | null;
   ageGroupName?: string | null;
 }
 
@@ -232,6 +255,7 @@ export interface Player {
   /** Only present for the team's captain. */
   phone?: string | null;
   age?: number | null;
+  dob?: string | null;
   isCaptain: boolean;
   fouls?: number;
   isYou?: boolean;
@@ -327,7 +351,7 @@ export interface AdminTournamentDashboard {
 export interface Division {
   ageGroupId?: string | null;
   name: string;
-  maxAge?: number | null;
+  bornOnOrAfter?: string | null;
   plan: SchedulePlan;
   next: ScheduleState;
 }

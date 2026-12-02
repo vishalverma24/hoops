@@ -48,11 +48,13 @@ mvn -q package        # build the jar
   Admin can be assigned its matches.
 - Registration: only CREATE_TEAM (JOIN_TEAM is rejected). The captain adds players by name with
   `POST /me/tournaments/{tid}/team/players` (no account needed; `TeamMember.user` is null, `TeamMember.name` is shown)
-  and removes them with `DELETE .../players/{mid}` (kept as REJECTED). Phone and age are required, position optional;
-  phone/age are returned only to the team's captain and Admins (`RegistrationService.player(..., withPhone)`).
+  and removes them with `DELETE .../players/{mid}` (kept as REJECTED). Phone and date of birth are required, position optional;
+  phone/dob/age are returned only to the team's captain and Admins (`RegistrationService.player(..., withPhone)`).
 - Age groups (`AgeGroup`, table `age_group`, V6): each is its own competition. `Team.ageGroup` and `Match.ageGroup`
   are null when the tournament has none. Draw/next round/standings take `?group=<id>` (`TournamentService.resolveGroup`,
-  `StandingsService.inGroup`). `maxTeams` is per age group; player ages must be ≤ `maxAge` (inclusive, null = no limit).
+  `StandingsService.inGroup`). `maxTeams` is per age group. Eligibility is a birth-date cutoff: `AgeGroup.bornOnOrAfter` (null = any age, V7);
+  players give `dob` (required), age is computed (`TeamMember.currentAge`). Admin edits groups with
+  `PUT /admin/tournaments/{tid}/age-groups/{gid}`; existing teams aren't re-checked.
   The admin dashboard returns `divisions` (one per group, or one for the whole tournament). The tournament completes
   when every group that has fixtures has played its final. Groups share the courts: new games are slotted after the
   games already on that day.

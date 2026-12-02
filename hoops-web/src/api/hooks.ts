@@ -20,6 +20,8 @@ import type {
   Scorer,
   NewPlayer,
   Player,
+  AgeGroup,
+  AgeGroupInput,
 } from './types';
 
 /** Query keys in one place so invalidation stays consistent. */
@@ -377,6 +379,19 @@ export function useWalkover(tid: string) {
       qc.invalidateQueries({ queryKey: qk.adminTournament(tid) });
       qc.invalidateQueries({ queryKey: qk.tMatches(tid) });
       qc.invalidateQueries({ queryKey: qk.standings(tid) });
+    },
+  });
+}
+
+/** Rename an age group or change its "born on or after" date. Admin only. */
+export function useUpdateAgeGroup(tid: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, ...input }: AgeGroupInput & { id: string }) =>
+      USE_MOCKS ? mock.delay(mock.updateAgeGroup(tid, id, input)) : api<AgeGroup>(`/admin/tournaments/${tid}/age-groups/${id}`, { method: 'PUT', body: input }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: qk.adminTournament(tid) });
+      qc.invalidateQueries({ queryKey: qk.tournament(tid) });
     },
   });
 }
