@@ -1,0 +1,62 @@
+package com.hoops.api;
+
+import com.hoops.api.Dto.Decision;
+import com.hoops.api.Dto.InviteRequest;
+import com.hoops.api.Dto.MyTeamDto;
+import com.hoops.api.Dto.RegistrationDto;
+import com.hoops.api.Dto.RegistrationRequest;
+import com.hoops.security.CurrentUser;
+import com.hoops.team.RegistrationService;
+import jakarta.validation.Valid;
+import java.util.List;
+import java.util.UUID;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+/** Player (and captain) actions. Captain rights are checked per team in RegistrationService. */
+@RestController
+@RequestMapping("/api/v1")
+public class PlayerController {
+    private final RegistrationService registrations;
+
+    public PlayerController(RegistrationService registrations) {
+        this.registrations = registrations;
+    }
+
+    @PostMapping("/tournaments/{tid}/registrations")
+    @ResponseStatus(HttpStatus.CREATED)
+    public RegistrationDto register(@PathVariable UUID tid, @Valid @RequestBody RegistrationRequest req) {
+        return registrations.register(CurrentUser.get(), tid, req);
+    }
+
+    @GetMapping("/me/registrations")
+    public List<RegistrationDto> myRegistrations() {
+        return registrations.myRegistrations(CurrentUser.get());
+    }
+
+    /** 204 when the player is not on a team in this tournament. */
+    @GetMapping("/me/tournaments/{tid}/team")
+    public ResponseEntity<MyTeamDto> myTeam(@PathVariable UUID tid) {
+        return registrations.myTeam(CurrentUser.get(), tid).map(ResponseEntity::ok).orElse(ResponseEntity.noContent().build());
+    }
+
+    /** Placeholder: email invites are not sent yet. Players join through the tournament page. */
+    @PostMapping("/me/tournaments/{tid}/team/invites")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    public void invite(@PathVariable UUID tid, @Valid @RequestBody InviteRequest req) {
+        CurrentUser.get();
+    }
+
+    @PostMapping("/me/tournaments/{tid}/team/requests/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void decide(@PathVariable UUID tid, @PathVariable UUID id, @RequestBody Decision d) {
+        registrations.decideAsCaptain(CurrentUser.get(), tid, id, d.approve());
+    }
+}

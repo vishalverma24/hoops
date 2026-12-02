@@ -1,0 +1,118 @@
+package com.hoops.api;
+
+import com.hoops.match.EventType;
+import com.hoops.match.MatchStatus;
+import com.hoops.match.Side;
+import com.hoops.team.RegistrationStatus;
+import com.hoops.tournament.TournamentFormat;
+import com.hoops.tournament.TournamentRules;
+import com.hoops.tournament.TournamentStatus;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.util.List;
+
+/**
+ * Request and response shapes. Field names match hoops-web/src/api/types.ts exactly:
+ * change one, change the other.
+ */
+public final class Dto {
+    private Dto() {}
+
+    // ---------- Tournament ----------
+
+    public record TournamentDto(String id, String name, String shortCode, TournamentFormat format, TournamentStatus status,
+                                LocalDate startDate, LocalDate endDate, String venue, long teamCount, int maxTeams,
+                                boolean registrationOpen, LocalDate registrationDeadline, TournamentRules rules,
+                                String progressLabel) {}
+
+    public record NewTournament(@NotBlank @Size(min = 3, max = 80) String name, @NotNull TournamentFormat format,
+                                @NotNull LocalDate startDate, @NotNull LocalDate endDate,
+                                @NotBlank @Size(max = 120) String venue, @Min(2) @Max(64) int maxTeams,
+                                LocalDate registrationDeadline, @Valid @NotNull TournamentRules rules) {}
+
+    public record OpenRegistration(boolean open) {}
+
+    // ---------- Teams and registration ----------
+
+    public record TeamRef(String id, String name, String shortCode) {}
+
+    public record TournamentTeamDto(String id, String name, String shortCode, String captainName, long playerCount,
+                                    RegistrationStatus status) {}
+
+    public enum RegistrationMode { CREATE_TEAM, JOIN_TEAM }
+
+    public record RegistrationRequest(@NotNull RegistrationMode mode, @Size(max = 60) String teamName,
+                                      @Size(max = 3) String shortCode, String teamId,
+                                      @Min(0) @Max(99) Integer jerseyNo, @Size(max = 4) String position) {}
+
+    public record RegistrationDto(String id, String tournamentId, String tournamentName, String teamId, String teamName,
+                                  String playerName, RegistrationMode mode, RegistrationStatus status, Instant createdAt) {}
+
+    public record Decision(boolean approve) {}
+
+    public record InviteRequest(@NotBlank @Email String email) {}
+
+    // ---------- Players ----------
+
+    public record PlayerDto(String id, String name, Integer jerseyNo, String position,
+                            @JsonProperty("isCaptain") boolean isCaptain, Integer fouls, @JsonProperty("isYou") Boolean isYou) {}
+
+    public record RostersDto(List<PlayerDto> home, List<PlayerDto> away) {}
+
+    public record RosterRequestDto(String id, String kind, String title, String detail) {}
+
+    public record NextMatchDto(String id, String opponent, String round, String court, OffsetDateTime scheduledAt) {}
+
+    public record MyTeamDto(String tournamentId, TeamRef team, boolean youAreCaptain, String standingLabel,
+                            NextMatchDto nextMatch, List<PlayerDto> players, List<RosterRequestDto> pendingRequests,
+                            boolean rosterLocked, int maxPlayers) {}
+
+    // ---------- Matches ----------
+
+    public record PeriodScores(List<Integer> home, List<Integer> away) {}
+
+    public record MatchDto(String id, String tournamentId, String tournamentName, String round, String court,
+                           OffsetDateTime scheduledAt, MatchStatus status, int period, String clock, TeamRef home,
+                           TeamRef away, int homeScore, int awayScore, int homeFouls, int awayFouls,
+                           PeriodScores periodScores, String scorerId, String scorerName, int version) {}
+
+    public record MatchEventDto(String id, String idempotencyKey, String matchId, Side side, EventType type, int period,
+                                String clock, String playerId, String playerName, Integer jerseyNo, String note,
+                                Instant createdAt) {}
+
+    /** The scorer console posts its whole local event; unknown fields (id, matchId, createdAt) are ignored. */
+    public record NewEvent(@NotNull Side side, @NotNull EventType type, @Min(1) @Max(10) int period,
+                           @Size(max = 8) String clock, String playerId, @Size(max = 80) String playerName,
+                           Integer jerseyNo, @Size(max = 120) String note, @Size(max = 64) String idempotencyKey) {}
+
+    public record DeleteEvent(String reason) {}
+
+    public record FinalizeRequest(Integer version) {}
+
+    public record StandingDto(int rank, String teamId, String teamName, int played, int won, int lost, int pointsFor,
+                              int pointsAgainst, int diff, int points, boolean qualifies) {}
+
+    // ---------- Admin ----------
+
+    public record ScorerDto(String id, String name) {}
+
+    public record NewScorer(@NotBlank @Size(max = 80) String name, @NotBlank @Email String email,
+                            @NotBlank @Size(min = 8, max = 72) String password) {}
+
+    public record AssignScorer(@NotBlank String scorerId) {}
+
+    public record KpisDto(long matchesToday, long live, long missingResults, long unassignedScorers,
+                          long pendingRegistrations) {}
+
+    public record AdminDashboardDto(TournamentDto tournament, KpisDto kpis, List<MatchDto> matches,
+                                    List<RegistrationDto> registrations, List<ScorerDto> scorers) {}
+}

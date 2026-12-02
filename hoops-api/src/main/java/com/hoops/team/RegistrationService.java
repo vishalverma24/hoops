@@ -1,0 +1,208 @@
+package com.hoops.team;
+
+import com.hoops.api.Dto.MyTeamDto;
+import com.hoops.api.Dto.NextMatchDto;
+import com.hoops.api.Dto.PlayerDto;
+import com.hoops.api.Dto.RegistrationDto;
+import com.hoops.api.Dto.RegistrationMode;
+import com.hoops.api.Dto.RegistrationRequest;
+import com.hoops.api.Dto.RosterRequestDto;
+import com.hoops.api.Dto.StandingDto;
+import com.hoops.api.Dto.TeamRef;
+import com.hoops.common.ApiException;
+import com.hoops.match.Match;
+import com.hoops.match.MatchRepository;
+import com.hoops.security.AuthUser;
+import com.hoops.standings.StandingsService;
+import com.hoops.tournament.Tournament;
+import com.hoops.tournament.TournamentService;
+import com.hoops.tournament.TournamentStatus;
+import com.hoops.user.AppUser;
+import com.hoops.user.UserRepository;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
+import java.util.UUID;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Player registration through a listed tournament:
+ *  CREATE_TEAM → new PENDING team, player is its captain, Admin approves the team.
+ *  JOIN_TEAM   → PENDING member of an approved team, that team's captain approves.
+ */
+@Service
+@Transactional(readOnly = true)
+public class RegistrationService {
+    private final TournamentService tournaments;
+    private final TeamRepository teams;
+    private final TeamMemberRepository members;
+    private final UserRepository users;
+    private final MatchRepository matches;
+    private final StandingsService standings;
+
+    public RegistrationService(TournamentService tournaments, TeamRepository teams, TeamMemberRepository members,
+                               UserRepository users, MatchRepository matches, StandingsService standings) {
+        this.tournaments = tournaments;
+        this.teams = teams;
+        this.members = members;
+        this.users = users;
+        this.matches = matches;
+        this.standings = standings;
+    }
+
+    // ---------- Player ----------
+
+    @Transactional
+    public RegistrationDto register(AuthUser me, UUID tournamentId, RegistrationRequest req) {
+        Tournament t = tournaments.require(tournamentId);
+        if (!t.isRegistrationOpen()) throw ApiException.conflict("Registration for this tournament is closed");
+        if (members.findFirstByUserIdAndTeamTournamentIdAndStatusNot(me.id(), tournamentId, RegistrationStatus.REJECTED).isPresent()) {
+            throw ApiException.conflict("You are already registered in this tournament");
+        }
+        AppUser user = users.findById(me.id()).orElseThrow(() -> ApiException.notFound("User"));
+
+        TeamMember member;
+        if (req.mode() == RegistrationMode.CREATE_TEAM) {
+            String name = req.teamName() == null ? "" : req.teamName().trim();
+            if (name.length() < 3) throw ApiException.badRequest("Team name needs at least 3 characters");
+            if (teams.existsByTournamentIdAndNameIgnoreCase(tournamentId, name)) throw ApiException.conflict("A team with that name already exists");
+            if (teams.countByTournamentIdAndStatus(tournamentId, RegistrationStatus.APPROVED) >= t.getMaxTeams()) {
+                throw ApiException.conflict("No team spots left");
+            }
+            String code = (req.shortCode() == null || req.shortCode().isBlank() ? name.substring(0, 2) : req.shortCode().trim())
+                    .toUpperCase(Locale.ROOT);
+            Team team = teams.save(new Team(t, name, code, RegistrationStatus.PENDING));
+            member = new TeamMember(team, user, req.jerseyNo(), req.position(), true, RegistrationStatus.APPROVED);
+        } else {
+            if (req.teamId() == null) throw ApiException.badRequest("Pick a team to join");
+            Team team = teams.findById(UUID.fromString(req.teamId()))
+                    .filter(x -> x.getTournament().getId().equals(tournamentId))
+                    .orElseThrow(() -> ApiException.notFound("Team"));
+            if (team.getStatus() != RegistrationStatus.APPROVED) throw ApiException.conflict("That team isn't approved yet");
+            if (members.countByTeamIdAndStatus(team.getId(), RegistrationStatus.APPROVED) >= t.getRules().getMaxPlayers()) {
+                throw ApiException.conflict("That team is full");
+            }
+            member = new TeamMember(team, user, req.jerseyNo(), req.position(), false, RegistrationStatus.PENDING);
+        }
+        return toDto(members.save(member));
+    }
+
+    public List<RegistrationDto> myRegistrations(AuthUser me) {
+        return members.findByUserIdOrderByCreatedAtDesc(me.id()).stream().map(this::toDto).toList();
+    }
+
+    public Optional<MyTeamDto> myTeam(AuthUser me, UUID tournamentId) {
+        Tournament t = tournaments.require(tournamentId);
+        Optional<TeamMember> mine = members.findFirstByUserIdAndTeamTournamentIdAndStatusNot(me.id(), tournamentId, RegistrationStatus.REJECTED);
+        if (mine.isEmpty()) return Optional.empty();
+        TeamMember m = mine.get();
+        Team team = m.getTeam();
+        List<TeamMember> roster = members.findByTeamIdOrderByJerseyNo(team.getId());
+
+        List<PlayerDto> players = roster.stream()
+                .filter(x -> x.getStatus() == RegistrationStatus.APPROVED)
+                .map(x -> player(x, null, x.getUser().getId().equals(me.id())))
+                .toList();
+
+        List<RosterRequestDto> requests = !m.isCaptain() ? List.of() : roster.stream()
+                .filter(x -> x.getStatus() == RegistrationStatus.PENDING)
+                .map(x -> new RosterRequestDto(x.getId().toString(), "JOIN_REQUEST", x.getUser().getName() + " wants to join",
+                        (x.getPosition() == null ? "Player" : x.getPosition()) + (x.getJerseyNo() == null ? "" : " · wants #" + x.getJerseyNo())))
+                .toList();
+
+        String label;
+        if (team.getStatus() == RegistrationStatus.PENDING) label = "Waiting for Admin approval";
+        else if (m.getStatus() == RegistrationStatus.PENDING) label = "Waiting for captain approval";
+        else label = standing(t, team.getId());
+
+        NextMatchDto next = matches.upcomingForTeam(team.getId()).stream().findFirst().map(x -> nextMatch(x, team.getId())).orElse(null);
+
+        return Optional.of(new MyTeamDto(tournamentId.toString(), ref(team), m.isCaptain(), label, next, players, requests,
+                t.getStatus() == TournamentStatus.IN_PROGRESS, t.getRules().getMaxPlayers()));
+    }
+
+    /** Captain approves or rejects a join request on their own team. */
+    @Transactional
+    public void decideAsCaptain(AuthUser me, UUID tournamentId, UUID memberId, boolean approve) {
+        TeamMember request = members.findById(memberId).orElseThrow(() -> ApiException.notFound("Request"));
+        Team team = request.getTeam();
+        if (!team.getTournament().getId().equals(tournamentId)) throw ApiException.notFound("Request");
+        boolean isCaptain = members.findFirstByTeamIdAndCaptainTrue(team.getId())
+                .map(c -> c.getUser().getId().equals(me.id())).orElse(false);
+        if (!isCaptain && !me.isAdmin()) throw ApiException.forbidden("Only the team captain can do that");
+        if (request.getStatus() != RegistrationStatus.PENDING) throw ApiException.conflict("Already decided");
+        if (approve && members.countByTeamIdAndStatus(team.getId(), RegistrationStatus.APPROVED) >= team.getTournament().getRules().getMaxPlayers()) {
+            throw ApiException.conflict("Roster is full");
+        }
+        request.setStatus(approve ? RegistrationStatus.APPROVED : RegistrationStatus.REJECTED);
+    }
+
+    // ---------- Admin ----------
+
+    public List<RegistrationDto> forTournament(UUID tournamentId) {
+        return members.findByTeamTournamentIdOrderByCreatedAtDesc(tournamentId).stream()
+                .filter(m -> m.isCaptain() || m.getStatus() == RegistrationStatus.PENDING)
+                .map(this::toDto)
+                .toList();
+    }
+
+    /** Admin approves a new team (captain's registration) or, if needed, a single player. */
+    @Transactional
+    public void decideAsAdmin(UUID tournamentId, UUID registrationId, boolean approve) {
+        TeamMember m = members.findById(registrationId)
+                .filter(x -> x.getTeam().getTournament().getId().equals(tournamentId))
+                .orElseThrow(() -> ApiException.notFound("Registration"));
+        RegistrationStatus next = approve ? RegistrationStatus.APPROVED : RegistrationStatus.REJECTED;
+        if (m.isCaptain()) {
+            Team team = m.getTeam();
+            if (approve && team.getStatus() != RegistrationStatus.APPROVED
+                    && teams.countByTournamentIdAndStatus(tournamentId, RegistrationStatus.APPROVED) >= team.getTournament().getMaxTeams()) {
+                throw ApiException.conflict("Tournament is full");
+            }
+            team.setStatus(next);
+        } else {
+            m.setStatus(next);
+        }
+    }
+
+    // ---------- Mapping ----------
+
+    public RegistrationDto toDto(TeamMember m) {
+        Team team = m.getTeam();
+        return new RegistrationDto(m.getId().toString(), team.getTournament().getId().toString(), team.getTournament().getName(),
+                team.getId().toString(), team.getName(), m.getUser().getName(),
+                m.isCaptain() ? RegistrationMode.CREATE_TEAM : RegistrationMode.JOIN_TEAM, m.registrationStatus(), m.getCreatedAt());
+    }
+
+    public static PlayerDto player(TeamMember m, Integer fouls, Boolean isYou) {
+        return new PlayerDto(m.getId().toString(), m.getUser().getName(), m.getJerseyNo(), m.getPosition(), m.isCaptain(), fouls, isYou);
+    }
+
+    public static TeamRef ref(Team t) {
+        return new TeamRef(t.getId().toString(), t.getName(), t.getShortCode());
+    }
+
+    private String standing(Tournament t, UUID teamId) {
+        List<StandingDto> table = standings.standings(t);
+        return table.stream().filter(s -> s.teamId().equals(teamId.toString())).findFirst()
+                .map(s -> s.played() == 0 ? "No games played yet" : ordinal(s.rank()) + " · " + s.won() + "-" + s.lost())
+                .orElse("Approved");
+    }
+
+    private static NextMatchDto nextMatch(Match m, UUID teamId) {
+        Team opp = m.getHomeTeam().getId().equals(teamId) ? m.getAwayTeam() : m.getHomeTeam();
+        return new NextMatchDto(m.getId().toString(), opp.getName(), m.getRound(), m.getCourt(), m.getScheduledAt());
+    }
+
+    static String ordinal(int n) {
+        int mod100 = n % 100;
+        String suffix = (mod100 >= 11 && mod100 <= 13) ? "th" : switch (n % 10) {
+            case 1 -> "st";
+            case 2 -> "nd";
+            case 3 -> "rd";
+            default -> "th";
+        };
+        return n + suffix;
+    }
+}

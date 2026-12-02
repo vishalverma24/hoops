@@ -1,0 +1,42 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Theme tokens as RGB triplets so Tailwind opacity modifiers work (bg-accent/20). */
+:root {
+  /* The one theme: dark court. Home team orange, away team blue. */
+  --bg: 15 17 21;             /* #0F1115 */
+  --surface: 26 29 36;        /* #1A1D24 */
+  --raised: 36 39 47;         /* #24272F */
+  --line: 42 46 55;           /* #2A2E37 */
+  --ink: 245 245 244;         /* #F5F5F4 */
+  --muted: 161 161 170;       /* #A1A1AA */
+  --accent: 249 115 22;       /* #F97316 */
+  --accent-soft: 42 26 14;    /* #2A1A0E */
+  --on-accent: 15 17 21;      /* dark text on orange/blue fills for contrast */
+  --home: 249 115 22;         /* #F97316 orange */
+  --home-soft: 42 26 14;      /* #2A1A0E */
+  --away: 96 165 250;         /* #60A5FA blue */
+  --away-soft: 15 33 64;      /* #0F2140 */
+  --live: 252 165 165;        /* #FCA5A5 */
+  --live-soft: 59 20 20;      /* #3B1414 */
+  --success: 134 239 172;     /* #86EFAC */
+  --success-soft: 18 38 26;   /* #12261A */
+  color-scheme: dark;
+}
+
+@layer base {
+  html, body, #root { min-height: 100%; }
+  body { font-family: Inter, system-ui, sans-serif; }
+  :focus-visible { outline: 3px solid rgb(var(--accent)); outline-offset: 2px; }
+}
+
+@layer components {
+  .num { font-variant-numeric: tabular-nums; }
+  .card { @apply rounded-card border border-line bg-surface; }
+  .section-title { @apply text-[13px] font-bold uppercase tracking-[0.08em] text-muted; }
+  .btn { @apply inline-flex min-h-tap items-center justify-center rounded-control px-4 text-sm font-bold transition active:scale-[0.98] disabled:opacity-50; }
+  .btn-primary { @apply btn bg-accent text-accent-on hover:brightness-110; }
+  .btn-ghost { @apply btn border border-line bg-surface text-ink hover:bg-raised; }
+  .input { @apply min-h-tap w-full rounded-control border border-line bg-surface px-3 text-[15px] text-ink placeholder:text-muted; }
+}

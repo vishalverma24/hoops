@@ -1,0 +1,14 @@
+# PROD database — Neon branch "main". Used by the deployed API on Render.
+# Every value comes from environment variables set in the Render dashboard.
+spring:
+  datasource:
+    url: ${PROD_DB_URL:${DB_URL}}
+    username: ${PROD_DB_USERNAME:${DB_USERNAME}}
+    password: ${PROD_DB_PASSWORD:${DB_PASSWORD}}
+
+app:
+  seed-demo: ${SEED_DEMO:false}
+
+logging:
+  level:
+    root: INFO

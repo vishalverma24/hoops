@@ -1,0 +1,71 @@
+import { Link } from 'react-router-dom';
+import { useTournamentMatches } from '../api/hooks';
+import { FORMAT_LABEL } from '../api/types';
+import { useAuth } from '../auth/AuthContext';
+import MatchRow from '../components/MatchRow';
+import { useTournamentContext } from '../components/TournamentLayout';
+import { SectionTitle, StatusPill } from '../components/ui';
+import { formatDate, formatDateRange } from '../lib/scoring';
+
+export default function TournamentOverviewPage() {
+  const { tournament: t, myRegistration } = useTournamentContext();
+  const { role } = useAuth();
+  const matches = useTournamentMatches(t.id);
+  const live = matches.data?.filter((m) => m.status === 'LIVE') ?? [];
+  const next = matches.data?.filter((m) => m.status === 'SCHEDULED').slice(0, 3) ?? [];
+
+  const facts: [string, string][] = [
+    ['Format', FORMAT_LABEL[t.format]],
+    ['Dates', formatDateRange(t.startDate, t.endDate)],
+    ['Venue', t.venue],
+    ['Teams', `${t.teamCount} of ${t.maxTeams}`],
+    ['Game', `${t.rules.periods} × ${t.rules.periodMinutes} min`],
+    ['Points', `Win ${t.rules.pointsWin} · Loss ${t.rules.pointsLoss}`],
+    ['Roster', `${t.rules.minPlayers}–${t.rules.maxPlayers} players`],
+    ...(t.registrationDeadline ? ([['Registration closes', formatDate(t.registrationDeadline)]] as [string, string][]) : []),
+  ];
+
+  return (
+    <div>
+      {/* Registration call to action */}
+      {t.registrationOpen && (
+        <div className="card mx-5 mt-5 flex flex-wrap items-center justify-between gap-3 border-accent/40 bg-accent-soft p-4">
+          <div className="flex flex-col gap-0.5">
+            <span className="text-base font-extrabold">Registration is open</span>
+            <span className="text-[13px] text-muted">{t.maxTeams - t.teamCount} team spots left{t.registrationDeadline ? ` · closes ${formatDate(t.registrationDeadline)}` : ''}</span>
+          </div>
+          {role === 'PLAYER' && myRegistration ? (
+            <StatusPill status={myRegistration.status} label={`${myRegistration.teamName} · ${myRegistration.status.toLowerCase()}`} />
+          ) : role === 'PLAYER' ? (
+            <Link to={`/t/${t.id}/register`} className="btn-primary">Register</Link>
+          ) : role === 'VIEWER' ? (
+            <Link to="/login" state={{ from: `/t/${t.id}/register` }} className="btn-primary">Sign in to register</Link>
+          ) : null}
+        </div>
+      )}
+
+      {live.length > 0 && (
+        <>
+          <SectionTitle>Live now</SectionTitle>
+          <div className="grid gap-3 px-5 md:grid-cols-2">{live.map((m) => <MatchRow key={m.id} m={m} />)}</div>
+        </>
+      )}
+
+      <SectionTitle action={<Link to="matches" className="text-[13px] font-bold text-accent">All matches</Link>}>Next up</SectionTitle>
+      <div className="grid gap-3 px-5 md:grid-cols-2">
+        {next.map((m) => <MatchRow key={m.id} m={m} />)}
+        {matches.data && next.length === 0 && <p className="text-sm text-muted">The schedule hasn't been published yet.</p>}
+      </div>
+
+      <SectionTitle>About</SectionTitle>
+      <dl className="card mx-5 grid grid-cols-2 gap-x-4 gap-y-3 p-4 sm:grid-cols-4">
+        {facts.map(([k, v]) => (
+          <div key={k} className="flex flex-col gap-0.5">
+            <dt className="text-xs font-semibold text-muted">{k}</dt>
+            <dd className="text-sm font-bold">{v}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  );
+}

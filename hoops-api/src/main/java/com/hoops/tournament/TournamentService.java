@@ -1,0 +1,128 @@
+package com.hoops.tournament;
+
+import com.hoops.api.Dto.NewTournament;
+import com.hoops.api.Dto.TournamentDto;
+import com.hoops.api.Dto.TournamentTeamDto;
+import com.hoops.common.ApiException;
+import com.hoops.match.MatchRepository;
+import com.hoops.match.MatchStatus;
+import com.hoops.team.RegistrationStatus;
+import com.hoops.team.Team;
+import com.hoops.team.TeamMember;
+import com.hoops.team.TeamMemberRepository;
+import com.hoops.team.TeamRepository;
+import java.time.format.DateTimeFormatter;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
+import java.util.UUID;
+import java.util.stream.Collectors;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@Transactional(readOnly = true)
+public class TournamentService {
+    private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH);
+
+    private final TournamentRepository tournaments;
+    private final TeamRepository teams;
+    private final TeamMemberRepository members;
+    private final MatchRepository matches;
+
+    public TournamentService(TournamentRepository tournaments, TeamRepository teams, TeamMemberRepository members,
+                             MatchRepository matches) {
+        this.tournaments = tournaments;
+        this.teams = teams;
+        this.members = members;
+        this.matches = matches;
+    }
+
+    public Tournament require(UUID id) {
+        return tournaments.findById(id).orElseThrow(() -> ApiException.notFound("Tournament"));
+    }
+
+    public List<TournamentDto> listPublic() {
+        return tournaments.findByStatusNotOrderByStartDateDesc(TournamentStatus.DRAFT).stream().map(this::toDto).toList();
+    }
+
+    public TournamentDto get(UUID id) {
+        return toDto(require(id));
+    }
+
+    public TournamentDto toDto(Tournament t) {
+        long teamCount = teams.countByTournamentIdAndStatus(t.getId(), RegistrationStatus.APPROVED);
+        return new TournamentDto(t.getId().toString(), t.getName(), t.getShortCode(), t.getFormat(), t.getStatus(),
+                t.getStartDate(), t.getEndDate(), t.getVenue(), teamCount, t.getMaxTeams(), t.isRegistrationOpen(),
+                t.getRegistrationDeadline(), t.getRules(), progressLabel(t));
+    }
+
+    private String progressLabel(Tournament t) {
+        if (t.getStatus() == TournamentStatus.COMPLETED) return "Completed";
+        if (t.isRegistrationOpen()) return "Registration open";
+        long total = matches.countByTournamentId(t.getId());
+        if (total == 0) return "Schedule coming soon";
+        long played = matches.countByTournamentIdAndStatus(t.getId(), MatchStatus.FINAL);
+        if (played == 0) return "Starts " + DAY.format(t.getStartDate());
+        return played + " of " + total + " matches played";
+    }
+
+    public List<TournamentTeamDto> teams(UUID tournamentId) {
+        require(tournamentId);
+        return teams.findByTournamentIdOrderByName(tournamentId).stream().map(team -> {
+            String captain = members.findFirstByTeamIdAndCaptainTrue(team.getId()).map(m -> m.getUser().getName()).orElse("—");
+            long players = members.countByTeamIdAndStatus(team.getId(), RegistrationStatus.APPROVED);
+            return new TournamentTeamDto(team.getId().toString(), team.getName(), team.getShortCode(), captain, players, team.getStatus());
+        }).toList();
+    }
+
+    // ---------- Admin ----------
+
+    @Transactional
+    public TournamentDto create(NewTournament in) {
+        if (in.endDate().isBefore(in.startDate())) throw ApiException.badRequest("End date is before the start date");
+        if (in.registrationDeadline() != null && in.registrationDeadline().isAfter(in.startDate())) {
+            throw ApiException.badRequest("Registration must close before the tournament starts");
+        }
+        if (in.rules().getMaxPlayers() < in.rules().getMinPlayers()) throw ApiException.badRequest("Max players is below min players");
+        Tournament t = new Tournament();
+        t.setName(in.name().trim());
+        t.setShortCode(shortCode(in.name()));
+        t.setFormat(in.format());
+        t.setStatus(TournamentStatus.PUBLISHED);
+        t.setStartDate(in.startDate());
+        t.setEndDate(in.endDate());
+        t.setVenue(in.venue().trim());
+        t.setMaxTeams(in.maxTeams());
+        t.setRegistrationOpen(true);
+        t.setRegistrationDeadline(in.registrationDeadline());
+        t.setRules(in.rules());
+        return toDto(tournaments.save(t));
+    }
+
+    @Transactional
+    public TournamentDto setRegistrationOpen(UUID id, boolean open) {
+        Tournament t = require(id);
+        if (open && t.getStatus() != TournamentStatus.PUBLISHED) throw ApiException.conflict("Registration can only reopen before the tournament starts");
+        t.setRegistrationOpen(open);
+        return toDto(t);
+    }
+
+    static String shortCode(String name) {
+        String code = Arrays.stream(name.trim().split("\\s+"))
+                .filter(w -> !w.isEmpty())
+                .map(w -> w.substring(0, 1))
+                .collect(Collectors.joining())
+                .toUpperCase(Locale.ROOT);
+        return code.isEmpty() ? "T" : code.substring(0, Math.min(2, code.length()));
+    }
+
+    /** Used by RegistrationService too. */
+    public static boolean isApprovedTeam(Team t) {
+        return t.getStatus() == RegistrationStatus.APPROVED;
+    }
+
+    public static String captainName(List<TeamMember> m) {
+        return m.stream().filter(TeamMember::isCaptain).map(x -> x.getUser().getName()).findFirst().orElse("—");
+    }
+}

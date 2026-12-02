@@ -1,0 +1,67 @@
+import { Link } from 'react-router-dom';
+import { useMyTeam } from '../api/hooks';
+import { useTournamentContext } from '../components/TournamentLayout';
+import { QueryState, SectionTitle, TeamAvatar } from '../components/ui';
+import { formatDay, formatTime } from '../lib/scoring';
+
+/** The player's team inside this tournament. */
+export default function MyTeamPage() {
+  const { tournament } = useTournamentContext();
+  const { data, isLoading, error } = useMyTeam(tournament.id);
+
+  return (
+    <QueryState isLoading={isLoading} error={error}>
+      {!data ? (
+        <div className="card m-5 flex flex-col items-start gap-3 p-5">
+          <p className="text-sm font-semibold">You're not on a team in this tournament.</p>
+          {tournament.registrationOpen && <Link to={`/t/${tournament.id}/register`} className="btn-primary">Register</Link>}
+        </div>
+      ) : (
+        <div>
+          <div className="flex items-center gap-3.5 p-5">
+            <TeamAvatar team={data.team} side="home" size="lg" />
+            <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <h2 className="truncate text-xl font-extrabold">{data.team.name}</h2>
+              <span className="text-[13px] text-muted">{data.standingLabel}{data.youAreCaptain ? ' · you are captain' : ''}</span>
+            </div>
+            {data.youAreCaptain && data.players.length > 0 && <Link to="roster" className="btn-ghost">Manage</Link>}
+          </div>
+
+          {data.nextMatch && (
+            <>
+              <SectionTitle>Next match</SectionTitle>
+              <Link to={`/t/${tournament.id}/m/${data.nextMatch.id}`} className="card mx-5 flex items-center justify-between p-4 hover:border-accent">
+                <div className="flex flex-col gap-1">
+                  <span className="text-base font-bold">vs {data.nextMatch.opponent}</span>
+                  <span className="text-[13px] text-muted">{data.nextMatch.round} · {data.nextMatch.court}</span>
+                </div>
+                <div className="flex flex-col items-end gap-1">
+                  <span className="text-lg font-extrabold">{formatDay(data.nextMatch.scheduledAt)}</span>
+                  <span className="text-[13px] font-bold text-accent">{formatTime(data.nextMatch.scheduledAt)}</span>
+                </div>
+              </Link>
+            </>
+          )}
+
+          {data.players.length > 0 && (
+            <>
+              <SectionTitle>Roster · {data.players.length} players</SectionTitle>
+              <ul className="px-5">
+                {data.players.map((p) => (
+                  <li key={p.id} className={`flex items-center gap-3 border-b border-line py-2.5 ${p.isYou ? '-mx-5 bg-surface px-5' : ''}`}>
+                    <span className="num w-9 text-lg font-extrabold text-home">{p.jerseyNo}</span>
+                    <span className="flex-1 text-[15px] font-bold">
+                      {p.name} {p.isYou && <span className="text-xs font-medium text-muted">(you)</span>}
+                    </span>
+                    {p.isCaptain && <span className="rounded-full bg-accent px-2 py-0.5 text-[11px] font-extrabold text-accent-on" title="Captain">C</span>}
+                    <span className="w-8 text-right text-[13px] text-muted">{p.position}</span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </div>
+      )}
+    </QueryState>
+  );
+}

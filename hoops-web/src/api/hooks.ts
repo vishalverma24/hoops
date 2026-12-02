@@ -1,0 +1,325 @@
+import { useEffect } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useAuth } from '../auth/AuthContext';
+import { api, liveUrl, USE_MOCKS } from './client';
+import * as mock from './mock';
+import type {
+  AdminTournamentDashboard,
+  Match,
+  MatchEvent,
+  MatchRosters,
+  MyTeam,
+  NewScorer,
+  NewTournament,
+  Registration,
+  RegistrationRequest,
+  Standing,
+  Tournament,
+  TournamentTeam,
+} from './types';
+
+/** Query keys in one place so invalidation stays consistent. */
+export const qk = {
+  tournaments: ['tournaments'] as const,
+  tournament: (tid: string) => ['tournament', tid] as const,
+  tMatches: (tid: string) => ['tournament', tid, 'matches'] as const,
+  tTeams: (tid: string) => ['tournament', tid, 'teams'] as const,
+  standings: (tid: string) => ['tournament', tid, 'standings'] as const,
+  liveMatches: ['matches', 'live'] as const,
+  match: (id: string) => ['match', id] as const,
+  events: (id: string) => ['match', id, 'events'] as const,
+  myRegistrations: ['me', 'registrations'] as const,
+  myTeam: (tid: string) => ['me', 'team', tid] as const,
+  scorerMatches: ['scorer', 'matches'] as const,
+  adminTournament: (tid: string) => ['admin', 'tournament', tid] as const,
+  rosters: (mid: string) => ['match', mid, 'rosters'] as const,
+};
+
+// ---------- Public (Viewer) ----------
+
+export function useTournaments() {
+  return useQuery({
+    queryKey: qk.tournaments,
+    queryFn: () =>
+      USE_MOCKS ? mock.delay(mock.db.tournaments.filter((t) => t.status !== 'DRAFT')) : api<Tournament[]>('/public/tournaments'),
+  });
+}
+
+export function useTournament(tid: string) {
+  return useQuery({
+    queryKey: qk.tournament(tid),
+    queryFn: async () => {
+      if (!USE_MOCKS) return api<Tournament>(`/public/tournaments/${tid}`);
+      const t = mock.db.tournaments.find((x) => x.id === tid);
+      if (!t) throw new Error('Tournament not found');
+      return mock.delay(t);
+    },
+  });
+}
+
+export function useTournamentMatches(tid: string) {
+  return useQuery({
+    queryKey: qk.tMatches(tid),
+    queryFn: () =>
+      USE_MOCKS
+        ? mock.delay(mock.db.matches.filter((m) => m.tournamentId === tid).sort((a, b) => a.scheduledAt.localeCompare(b.scheduledAt)))
+        : api<Match[]>(`/public/tournaments/${tid}/matches`),
+  });
+}
+
+export function useTournamentTeams(tid: string) {
+  return useQuery({
+    queryKey: qk.tTeams(tid),
+    queryFn: () => (USE_MOCKS ? mock.delay(mock.db.teams[tid] ?? []) : api<TournamentTeam[]>(`/public/tournaments/${tid}/teams`)),
+  });
+}
+
+export function useStandings(tid: string) {
+  return useQuery({
+    queryKey: qk.standings(tid),
+    queryFn: () => (USE_MOCKS ? mock.delay(mock.db.standings[tid] ?? []) : api<Standing[]>(`/public/tournaments/${tid}/standings`)),
+  });
+}
+
+export function useLiveMatches() {
+  return useQuery({
+    queryKey: qk.liveMatches,
+    queryFn: () =>
+      USE_MOCKS ? mock.delay(mock.db.matches.filter((m) => m.status === 'LIVE')) : api<Match[]>('/public/matches?status=LIVE'),
+    refetchInterval: 30_000,
+  });
+}
+
+export function useMatch(matchId: string) {
+  return useQuery({
+    queryKey: qk.match(matchId),
+    queryFn: async () => {
+      if (!USE_MOCKS) return api<Match>(`/public/matches/${matchId}`);
+      const m = mock.db.matches.find((x) => x.id === matchId);
+      if (!m) throw new Error('Match not found');
+      return mock.delay(m);
+    },
+  });
+}
+
+export function useMatchEvents(matchId: string) {
+  return useQuery({
+    queryKey: qk.events(matchId),
+    queryFn: () =>
+      USE_MOCKS
+        ? mock.delay(matchId === 'm1' ? mock.mockEvents : [])
+        : api<MatchEvent[]>(`/public/matches/${matchId}/events`),
+  });
+}
+
+/** Both teams' players with fouls in this match, for the scorer console. */
+export function useMatchRosters(matchId: string) {
+  return useQuery({
+    queryKey: qk.rosters(matchId),
+    queryFn: async () => {
+      if (!USE_MOCKS) return api<MatchRosters>(`/public/matches/${matchId}/rosters`);
+      const m = mock.db.matches.find((x) => x.id === matchId);
+      return mock.delay<MatchRosters>({ home: mock.mockRoster[m?.home.id ?? ''] ?? [], away: mock.mockRoster[m?.away.id ?? ''] ?? [] });
+    },
+  });
+}
+
+export function useFinalizeMatch(matchId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (version: number) =>
+      USE_MOCKS ? mock.delay(mock.finalizeMatch(matchId)) : api<Match>(`/matches/${matchId}/finalize`, { method: 'POST', body: { version } }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: qk.match(matchId) });
+      qc.invalidateQueries({ queryKey: qk.scorerMatches });
+      qc.invalidateQueries({ queryKey: qk.liveMatches });
+    },
+  });
+}
+
+/**
+ * Subscribes to the SSE stream for a live match and refreshes the score and
+ * play-by-play whenever the server pushes. EventSource reconnects by itself.
+ */
+export function useMatchStream(matchId: string, enabled: boolean) {
+  const qc = useQueryClient();
+  useEffect(() => {
+    if (!enabled || USE_MOCKS || typeof EventSource === 'undefined') return;
+    const es = new EventSource(liveUrl(matchId));
+    const refresh = () => {
+      qc.invalidateQueries({ queryKey: qk.match(matchId) });
+      qc.invalidateQueries({ queryKey: qk.events(matchId) });
+    };
+    es.addEventListener('score', refresh);
+    es.addEventListener('event', refresh);
+    es.onmessage = refresh;
+    return () => es.close();
+  }, [matchId, enabled, qc]);
+}
+
+// ---------- Player ----------
+
+export function useMyRegistrations() {
+  const { user } = useAuth();
+  return useQuery({
+    queryKey: [...qk.myRegistrations, user?.id],
+    enabled: !!user,
+    queryFn: () => (USE_MOCKS ? mock.delay(mock.registrationsFor(user)) : api<Registration[]>('/me/registrations')),
+  });
+}
+
+export function useRegister(tid: string) {
+  const qc = useQueryClient();
+  const { user } = useAuth();
+  return useMutation({
+    mutationFn: (req: RegistrationRequest) => {
+      if (!USE_MOCKS) return api<Registration>(`/tournaments/${tid}/registrations`, { method: 'POST', body: req });
+      if (!user) throw new Error('Sign in first');
+      return mock.delay(mock.register(user, tid, req));
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: qk.myRegistrations });
+      qc.invalidateQueries({ queryKey: qk.tTeams(tid) });
+      qc.invalidateQueries({ queryKey: qk.adminTournament(tid) });
+    },
+  });
+}
+
+export function useMyTeam(tid: string) {
+  const { user } = useAuth();
+  return useQuery({
+    queryKey: [...qk.myTeam(tid), user?.id],
+    enabled: !!user,
+    queryFn: () => (USE_MOCKS ? mock.delay(mock.myTeamFor(user, tid)) : api<MyTeam | null>(`/me/tournaments/${tid}/team`)),
+  });
+}
+
+export function useInvitePlayer(tid: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (email: string) =>
+      USE_MOCKS ? mock.delay(undefined) : api<void>(`/me/tournaments/${tid}/team/invites`, { method: 'POST', body: { email } }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: qk.myTeam(tid) }),
+  });
+}
+
+export function useResolveTeamRequest(tid: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, approve }: { id: string; approve: boolean }) =>
+      USE_MOCKS
+        ? mock.delay(undefined)
+        : api<void>(`/me/tournaments/${tid}/team/requests/${id}`, { method: 'POST', body: { approve } }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: qk.myTeam(tid) }),
+  });
+}
+
+// ---------- Scorer ----------
+
+/** Matches assigned to the signed-in scorer, across every tournament. */
+export function useScorerMatches() {
+  const { user } = useAuth();
+  return useQuery({
+    queryKey: [...qk.scorerMatches, user?.id],
+    enabled: !!user,
+    queryFn: () =>
+      USE_MOCKS
+        ? mock.delay(
+            mock.db.matches
+              .filter((m) => (user?.role === 'ADMIN' || m.scorerId === user?.id) && m.status !== 'FINAL')
+              .sort((a, b) => a.scheduledAt.localeCompare(b.scheduledAt)),
+          )
+        : api<Match[]>('/scorer/matches'),
+  });
+}
+
+// ---------- Admin ----------
+
+export function useCreateTournament() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: NewTournament) =>
+      USE_MOCKS ? mock.delay(mock.createTournament(input)) : api<Tournament>('/admin/tournaments', { method: 'POST', body: input }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: qk.tournaments }),
+  });
+}
+
+export function useAdminTournament(tid: string) {
+  return useQuery({
+    queryKey: qk.adminTournament(tid),
+    queryFn: async () => {
+      if (!USE_MOCKS) return api<AdminTournamentDashboard>(`/admin/tournaments/${tid}/dashboard`);
+      const d = mock.adminDashboard(tid);
+      if (!d) throw new Error('Tournament not found');
+      return mock.delay(d);
+    },
+  });
+}
+
+export function useDecideRegistration(tid: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, approve }: { id: string; approve: boolean }) =>
+      USE_MOCKS
+        ? mock.delay(mock.decideRegistration(id, approve))
+        : api<void>(`/admin/tournaments/${tid}/registrations/${id}`, { method: 'POST', body: { approve } }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: qk.adminTournament(tid) });
+      qc.invalidateQueries({ queryKey: qk.tTeams(tid) });
+      qc.invalidateQueries({ queryKey: qk.tournament(tid) });
+      qc.invalidateQueries({ queryKey: qk.tournaments });
+    },
+  });
+}
+
+export function useAssignScorer(tid: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ matchId, scorerId }: { matchId: string; scorerId: string }) =>
+      USE_MOCKS
+        ? mock.delay(mock.assignScorer(matchId, scorerId))
+        : api<void>(`/admin/matches/${matchId}/scorer`, { method: 'PUT', body: { scorerId } }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: qk.adminTournament(tid) });
+      qc.invalidateQueries({ queryKey: qk.scorerMatches });
+    },
+  });
+}
+
+export function useSetRegistrationOpen(tid: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (open: boolean) =>
+      USE_MOCKS
+        ? mock.delay(mock.setRegistrationOpen(tid, open))
+        : api<Tournament>(`/admin/tournaments/${tid}/registration`, { method: 'POST', body: { open } }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: qk.adminTournament(tid) });
+      qc.invalidateQueries({ queryKey: qk.tournament(tid) });
+      qc.invalidateQueries({ queryKey: qk.tournaments });
+    },
+  });
+}
+
+export function useGenerateSchedule(tid: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () =>
+      USE_MOCKS ? mock.delay(mock.generateSchedule(tid)) : api<Match[]>(`/admin/tournaments/${tid}/schedule`, { method: 'POST' }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: qk.adminTournament(tid) });
+      qc.invalidateQueries({ queryKey: qk.tMatches(tid) });
+      qc.invalidateQueries({ queryKey: qk.tournament(tid) });
+      qc.invalidateQueries({ queryKey: qk.tournaments });
+    },
+  });
+}
+
+export function useCreateScorer() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: NewScorer) =>
+      USE_MOCKS ? mock.delay(mock.createScorer(input)) : api<{ id: string; name: string }>('/admin/scorers', { method: 'POST', body: input }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin'] }),
+  });
+}

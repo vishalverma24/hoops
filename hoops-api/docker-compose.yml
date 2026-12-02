@@ -1,0 +1,16 @@
+# Optional: an offline local Postgres instead of the Neon test branch.
+#   docker compose up -d
+#   TEST_DB_URL=jdbc:postgresql://localhost:5432/hoops_test TEST_DB_USERNAME=hoops TEST_DB_PASSWORD=hoops ./run-local.sh
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: hoops_test
+      POSTGRES_USER: hoops
+      POSTGRES_PASSWORD: hoops
+    ports:
+      - "5432:5432"
+    volumes:
+      - hoops-db:/var/lib/postgresql/data
+volumes:
+  hoops-db:

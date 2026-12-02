@@ -1,0 +1,63 @@
+# Shared settings. Pick a database with a profile:
+#   test  → Neon "test" branch (local dev, demo data seeded)
+#   prod  → Neon "main" branch (deployed on Render, no demo data)
+spring:
+  application:
+    name: hoops-api
+  profiles:
+    default: test
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+    hikari:
+      maximum-pool-size: 5        # free Neon allows few connections
+      minimum-idle: 1
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: none              # schema is owned by Flyway
+    properties:
+      hibernate.jdbc.time_zone: UTC
+  flyway:
+    enabled: true
+  jackson:
+    default-property-inclusion: non_null
+  threads:
+    virtual:
+      enabled: true               # cheap threads for SSE connections
+
+server:
+  port: ${PORT:8080}
+  shutdown: graceful
+  compression:
+    enabled: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+
+app:
+  # Comma-separated list. Patterns allowed, e.g. https://*.vercel.app
+  cors-origins: ${CORS_ORIGINS:http://localhost:5173}
+  jwt:
+    # At least 32 characters. Always set JWT_SECRET in prod.
+    secret: ${JWT_SECRET:dev-only-secret-change-me-dev-only-secret-change-me}
+    ttl-hours: ${JWT_TTL_HOURS:168}
+  zone: ${APP_ZONE:Asia/Kolkata}
+  seed-demo: false
+  # Creates the first Admin if none exists (both profiles).
+  admin:
+    email: ${ADMIN_EMAIL:}
+    password: ${ADMIN_PASSWORD:}
+    name: ${ADMIN_NAME:Admin}
