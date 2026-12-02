@@ -9,10 +9,13 @@ import com.hoops.match.Stage;
 import com.hoops.team.RegistrationStatus;
 import com.hoops.team.Team;
 import com.hoops.team.TeamRepository;
+import com.hoops.tournament.AgeGroup;
 import com.hoops.tournament.Tournament;
 import com.hoops.tournament.TournamentFormat;
+import com.hoops.tournament.TournamentService;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import java.util.Map;
 import java.util.Objects;
 import java.util.TreeMap;
@@ -32,17 +35,36 @@ import org.springframework.transaction.annotation.Transactional;
 public class StandingsService {
     private final TeamRepository teams;
     private final MatchRepository matches;
+    private final TournamentService tournaments;
 
-    public StandingsService(TeamRepository teams, MatchRepository matches) {
+    public StandingsService(TeamRepository teams, MatchRepository matches, TournamentService tournaments) {
         this.teams = teams;
         this.matches = matches;
+        this.tournaments = tournaments;
     }
 
-    public List<StandingDto> standings(Tournament t) {
+    /** Public table: one age group (default: the first), or the whole tournament when it has none. */
+    public List<StandingDto> forTournament(UUID tournamentId, String ageGroupId) {
+        Tournament t = tournaments.require(tournamentId);
+        AgeGroup g = (ageGroupId == null || ageGroupId.isBlank()) && !t.getAgeGroups().isEmpty()
+                ? t.getAgeGroups().get(0)
+                : TournamentService.resolveGroup(t, ageGroupId);
+        return standings(t, g);
+    }
+
+    /** Same competition: both without an age group, or the same age group. */
+    public static boolean inGroup(AgeGroup x, AgeGroup g) {
+        return x == null ? g == null : g != null && x.getId().equals(g.getId());
+    }
+
+    /** Table of one competition: an age group, or the whole tournament when g is null. */
+    public List<StandingDto> standings(Tournament t, AgeGroup g) {
         if (t.getFormat() == TournamentFormat.KNOCKOUT) return List.of();
 
-        List<Team> approved = teams.findByTournamentIdAndStatusOrderByCreatedAt(t.getId(), RegistrationStatus.APPROVED);
+        List<Team> approved = teams.findByTournamentIdAndStatusOrderByCreatedAt(t.getId(), RegistrationStatus.APPROVED).stream()
+                .filter(x -> inGroup(x.getAgeGroup(), g)).toList();
         List<StandingsCalculator.Result> results = matches.findByTournamentIdOrderByScheduledAt(t.getId()).stream()
+                .filter(m -> inGroup(m.getAgeGroup(), g))
                 .filter(m -> m.getStatus() == MatchStatus.FINAL && m.getStage() == Stage.LEAGUE)
                 .map(StandingsService::result)
                 .toList();
@@ -63,8 +85,8 @@ public class StandingsService {
     }
 
     /** Final order of one pool, best first (used to seed the knockout). */
-    public List<String> poolOrder(Tournament t, String pool) {
-        return standings(t).stream().filter(s -> Objects.equals(s.pool(), pool)).map(StandingDto::teamId).toList();
+    public List<String> poolOrder(Tournament t, AgeGroup g, String pool) {
+        return standings(t, g).stream().filter(s -> Objects.equals(s.pool(), pool)).map(StandingDto::teamId).toList();
     }
 
     private static List<StandingsCalculator.TeamInfo> infos(List<Team> list) {

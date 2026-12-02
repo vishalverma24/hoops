@@ -10,10 +10,15 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.JoinTable;
 import jakarta.persistence.ManyToMany;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.OrderBy;
+import jakarta.persistence.CascadeType;
 import jakarta.persistence.Table;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import lombok.Getter;
@@ -61,4 +66,13 @@ public class Tournament {
             joinColumns = @JoinColumn(name = "tournament_id"),
             inverseJoinColumns = @JoinColumn(name = "user_id"))
     private Set<AppUser> scorers = new HashSet<>();
+
+    /** Age groups, each its own competition. Empty = one competition for everyone. */
+    @OneToMany(mappedBy = "tournament", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("sort")
+    private List<AgeGroup> ageGroups = new ArrayList<>();
+
+    public AgeGroup ageGroup(UUID id) {
+        return ageGroups.stream().filter(g -> g.getId().equals(id)).findFirst().orElse(null);
+    }
 }

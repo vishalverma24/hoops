@@ -1,14 +1,17 @@
 import { Link } from 'react-router-dom';
 import { useTournamentMatches } from '../api/hooks';
 import { useAuth } from '../auth/AuthContext';
+import { AgeGroupTabs, useAgeGroupFilter } from '../components/AgeGroupTabs';
 import MatchRow from '../components/MatchRow';
 import { useTournamentContext } from '../components/TournamentLayout';
 import { QueryState, SectionTitle } from '../components/ui';
 
 export default function TournamentMatchesPage() {
   const { tournament } = useTournamentContext();
-  const { data, isLoading, error } = useTournamentMatches(tournament.id);
+  const { data: all, isLoading, error } = useTournamentMatches(tournament.id);
   const { user, role } = useAuth();
+  const [group, setGroup] = useAgeGroupFilter(tournament, false);
+  const data = all?.filter((m) => !group || m.ageGroupId === group);
 
   const canScore = (scorerId?: string) => role === 'ADMIN' || (role === 'SCORER' && scorerId === user?.id);
   const groups = [
@@ -19,6 +22,7 @@ export default function TournamentMatchesPage() {
 
   return (
     <QueryState isLoading={isLoading} error={error}>
+      <AgeGroupTabs tournament={tournament} value={group} onChange={setGroup} allowAll />
       {data?.length === 0 && <p className="p-5 text-sm text-muted">No matches yet. The Admin publishes the schedule once registration closes.</p>}
       {groups.map((g) =>
         g.items.length === 0 ? null : (

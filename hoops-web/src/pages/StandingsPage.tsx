@@ -1,6 +1,7 @@
 import clsx from 'clsx';
 import { useStandings, useTournamentMatches } from '../api/hooks';
 import type { Match, Standing } from '../api/types';
+import { AgeGroupTabs, useAgeGroupFilter } from '../components/AgeGroupTabs';
 import MatchRow from '../components/MatchRow';
 import { useTournamentContext } from '../components/TournamentLayout';
 import { QueryState, SectionTitle } from '../components/ui';
@@ -75,8 +76,10 @@ function Bracket({ matches }: { matches: Match[] }) {
 /** League: one table. League + Knockout: a table per pool, then the bracket. Knockout: the bracket only. */
 export default function StandingsPage() {
   const { tournament } = useTournamentContext();
-  const standings = useStandings(tournament.id);
-  const matches = useTournamentMatches(tournament.id);
+  const [group, setGroup] = useAgeGroupFilter(tournament, true);
+  const standings = useStandings(tournament.id, group);
+  const allMatches = useTournamentMatches(tournament.id);
+  const matches = { ...allMatches, data: allMatches.data?.filter((m) => !group || m.ageGroupId === group) };
   const rows = standings.data ?? [];
   const pools = [...new Set(rows.map((s) => s.pool).filter((p): p is string => !!p))].sort();
   const isKnockout = tournament.format === 'KNOCKOUT';
@@ -85,6 +88,7 @@ export default function StandingsPage() {
 
   return (
     <div className="pt-2">
+      <AgeGroupTabs tournament={tournament} value={group} onChange={setGroup} />
       <QueryState isLoading={standings.isLoading || matches.isLoading} error={standings.error ?? matches.error}>
         {!isKnockout && (
           <>

@@ -69,8 +69,8 @@ public class PublicController {
     }
 
     @GetMapping("/tournaments/{tid}/standings")
-    public List<StandingDto> standings(@PathVariable UUID tid) {
-        return standings.standings(tournaments.require(tid));
+    public List<StandingDto> standings(@PathVariable UUID tid, @RequestParam(name = "group", required = false) String group) {
+        return standings.forTournament(tid, group);
     }
 
     @GetMapping("/matches")

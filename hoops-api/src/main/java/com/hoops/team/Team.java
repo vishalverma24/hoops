@@ -35,6 +35,10 @@ public class Team {
     @Enumerated(EnumType.STRING)
     private RegistrationStatus status = RegistrationStatus.PENDING;
 
+    /** The age group this team plays in; null when the tournament has no age groups. */
+    @ManyToOne
+    private com.hoops.tournament.AgeGroup ageGroup;
+
     /** Pool letter (A, B, ...) once the schedule is drawn; null in a plain league or knockout. */
     private String pool;
 

@@ -44,6 +44,10 @@ public class Match {
     private Integer bracketRound;
     private Integer bracketSlot;
 
+    /** The age group (competition) this game belongs to; null when the tournament has no age groups. */
+    @ManyToOne
+    private com.hoops.tournament.AgeGroup ageGroup;
+
     /** Walkover: the side that turned up. The game is final, 0-0, and not counted as played. */
     @Enumerated(EnumType.STRING)
     private Side walkoverWinner;

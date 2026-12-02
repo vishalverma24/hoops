@@ -25,6 +25,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -69,15 +70,15 @@ public class AdminController {
 
     @PostMapping("/tournaments/{tid}/schedule")
     @ResponseStatus(HttpStatus.CREATED)
-    public List<MatchDto> schedule(@PathVariable UUID tid) {
-        return matches.generateSchedule(tid);
+    public List<MatchDto> schedule(@PathVariable UUID tid, @RequestParam(name = "group", required = false) String group) {
+        return matches.generateSchedule(tid, group);
     }
 
-    /** League + Knockout: draw the knockout from the pool tables. Knockout: pair the winners of the last round. */
+    /** Draw the quarter-final from the table(s), or pair the winners of the last round. ?group= for one age group. */
     @PostMapping("/tournaments/{tid}/schedule/next")
     @ResponseStatus(HttpStatus.CREATED)
-    public List<MatchDto> nextRound(@PathVariable UUID tid) {
-        return matches.nextRound(tid);
+    public List<MatchDto> nextRound(@PathVariable UUID tid, @RequestParam(name = "group", required = false) String group) {
+        return matches.nextRound(tid, group);
     }
 
     /** The other team did not turn up: final, not counted as played, win points to the team that did. */

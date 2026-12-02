@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { useAdminTournament, useAssignScorer, useDecideRegistration, useGenerateSchedule, useNextRound, useSetRegistrationOpen, useWalkover } from '../api/hooks';
+import { useAdminTournament, useAssignScorer, useDecideRegistration, useSetRegistrationOpen, useWalkover } from '../api/hooks';
 import { FORMAT_LABEL, GAME_TYPE_LABEL } from '../api/types';
+import { DivisionFixtures } from '../components/DivisionFixtures';
 import { TournamentScorers } from '../components/TournamentScorers';
 import { BackHeader, Kpi, QueryState, StatusPill } from '../components/ui';
 import { formatDay, formatTime, periodLabel } from '../lib/scoring';
@@ -13,11 +14,9 @@ export default function AdminTournamentPage() {
   const decide = useDecideRegistration(tournamentId);
   const assign = useAssignScorer(tournamentId);
   const setOpen = useSetRegistrationOpen(tournamentId);
-  const schedule = useGenerateSchedule(tournamentId);
-  const next = useNextRound(tournamentId);
   const walkover = useWalkover(tournamentId);
   const [woFor, setWoFor] = useState<{ id: string; side: 'home' | 'away' } | null>(null);
-  const actionError = (setOpen.error ?? schedule.error ?? next.error ?? decide.error ?? assign.error ?? walkover.error) as Error | null;
+  const actionError = (setOpen.error ?? decide.error ?? assign.error ?? walkover.error) as Error | null;
 
   const pending = data?.registrations.filter((r) => r.status === 'PENDING') ?? [];
 
@@ -41,51 +40,16 @@ export default function AdminTournamentPage() {
           </div>
 
           <section className="card mx-5 flex flex-col gap-3 p-5 md:mx-8">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex flex-col gap-0.5">
-                <h2 className="text-base font-extrabold">Fixtures</h2>
-                <span className="text-xs text-muted">
-                  {GAME_TYPE_LABEL[data.tournament.gameType]} · {FORMAT_LABEL[data.tournament.format]}
-                </span>
-              </div>
-              {data.next.action === 'DRAW' && (
-                <button
-                  className="btn-primary"
-                  disabled={schedule.isPending || data.plan.teams < 2}
-                  onClick={() => {
-                    if (window.confirm(`Draw the fixtures now?\n\n${data.plan.summary}\n\nThis closes registration. Teams approved later won't be included.`)) schedule.mutate();
-                  }}
-                >
-                  {schedule.isPending ? 'Drawing…' : data.next.label}
-                </button>
-              )}
-              {(data.next.action === 'NEXT_ROUND' || data.next.action === 'WAIT') && (
-                <button className="btn-primary" disabled={next.isPending || data.next.action === 'WAIT'} onClick={() => next.mutate()}>
-                  {next.isPending ? 'Drawing…' : data.next.label}
-                </button>
-              )}
+            <div className="flex flex-col gap-0.5">
+              <h2 className="text-base font-extrabold">Fixtures</h2>
+              <span className="text-xs text-muted">
+                {GAME_TYPE_LABEL[data.tournament.gameType]} · {FORMAT_LABEL[data.tournament.format]}
+                {data.divisions.length > 1 && ` · ${data.divisions.length} age groups, each its own competition`}
+              </span>
             </div>
-            {data.next.action === 'DRAW' ? (
-              <div className="rounded-[10px] bg-raised px-3.5 py-3 text-sm">
-                <span className="font-bold">With {data.plan.teams} approved team{data.plan.teams === 1 ? '' : 's'} now: </span>
-                {data.plan.summary}.
-                {data.plan.pools > 1 && (
-                  <div className="mt-2 flex flex-wrap gap-1.5">
-                    {data.plan.poolSizes.map((n, i) => (
-                      <span key={i} className="rounded-full bg-surface px-2.5 py-1 text-xs font-bold">
-                        Pool {String.fromCharCode(65 + i)} · {n} teams
-                      </span>
-                    ))}
-                  </div>
-                )}
-                <p className="mt-2 text-xs text-muted">Pools and pairings are a random draw. The plan updates as you approve teams.</p>
-              </div>
-            ) : (
-              data.next.hint && <p className="text-sm text-muted">{data.next.hint}</p>
-            )}
-            {(schedule.error || next.error) && (
-              <p role="alert" className="text-sm font-semibold text-live">{((schedule.error ?? next.error) as Error).message}</p>
-            )}
+            {data.divisions.map((d) => (
+              <DivisionFixtures key={d.ageGroupId ?? 'all'} tournamentId={tournamentId} d={d} titled={data.tournament.ageGroups.length > 0} />
+            ))}
           </section>
 
           <section className="card mx-5 flex flex-col gap-3 p-5 md:mx-8">
@@ -107,7 +71,7 @@ export default function AdminTournamentPage() {
                 <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                   <span className="text-sm font-bold">{r.teamName}</span>
                   <span className="text-xs text-muted">
-                    {r.mode === 'CREATE_TEAM' ? `New team · captain ${r.playerName}` : `${r.playerName} joining`}{r.age != null ? ` · ${r.age} yrs` : ''}{r.phone ? ` · ${r.phone}` : ''} · {formatDay(r.createdAt)}
+                    {r.ageGroupName ? `${r.ageGroupName} · ` : ''}{r.mode === 'CREATE_TEAM' ? `New team · captain ${r.playerName}` : `${r.playerName} joining`}{r.age != null ? ` · ${r.age} yrs` : ''}{r.phone ? ` · ${r.phone}` : ''} · {formatDay(r.createdAt)}
                   </span>
                 </div>
                 {r.status === 'PENDING' && r.mode === 'CREATE_TEAM' ? (

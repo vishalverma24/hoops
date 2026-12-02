@@ -2,7 +2,7 @@ import { useState, type FormEvent, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useCreateTournament } from '../api/hooks';
 import clsx from 'clsx';
-import { FORMAT_LABEL, GAME_TYPE_LABEL, type GameType, type NewTournament, type TournamentFormat } from '../api/types';
+import { DEFAULT_AGE_GROUPS, FORMAT_LABEL, GAME_TYPE_LABEL, type GameType, type NewTournament, type TournamentFormat } from '../api/types';
 import { DEFAULT_RULES } from '../lib/scoring';
 import { BackHeader } from '../components/ui';
 
@@ -29,6 +29,7 @@ const initial: NewTournament = {
   maxTeams: 8,
   registrationDeadline: addDays(14),
   rules: DEFAULT_RULES.FULL_COURT,
+  ageGroups: DEFAULT_AGE_GROUPS.map((g) => ({ ...g })),
 };
 
 function Field({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) {
@@ -49,13 +50,21 @@ export default function CreateTournamentPage() {
   const set = <K extends keyof NewTournament>(k: K, v: NewTournament[K]) => setF((x) => ({ ...x, [k]: v }));
   const setRule = (k: keyof NewTournament['rules'], v: number) => setF((x) => ({ ...x, rules: { ...x.rules, [k]: v } }));
 
+  const setGroup = (i: number, patch: Partial<NewTournament['ageGroups'][number]>) =>
+    setF((x) => ({ ...x, ageGroups: x.ageGroups.map((g, j) => (j === i ? { ...g, ...patch } : g)) }));
+  const removeGroup = (i: number) => setF((x) => ({ ...x, ageGroups: x.ageGroups.filter((_, j) => j !== i) }));
+  const addGroup = () => setF((x) => ({ ...x, ageGroups: [...x.ageGroups, { name: '', maxAge: null }] }));
+  const groupNames = f.ageGroups.map((g) => g.name.trim().toLowerCase());
+  const groupError = groupNames.some((n, i) => n && groupNames.indexOf(n) !== i) ? 'Two age groups have the same name.' : null;
+
   const dateError =
     f.endDate < f.startDate ? 'End date is before the start date.' : f.registrationDeadline > f.startDate ? 'Registration must close before the tournament starts.' : null;
 
   function onSubmit(e: FormEvent) {
     e.preventDefault();
-    if (dateError) return;
-    create.mutate({ ...f, name: f.name.trim(), venue: f.venue.trim() }, { onSuccess: (t) => navigate(`/admin/t/${t.id}`) });
+    if (dateError || groupError) return;
+    const ageGroups = f.ageGroups.map((g) => ({ name: g.name.trim(), maxAge: g.maxAge ?? null })).filter((g) => g.name);
+    create.mutate({ ...f, name: f.name.trim(), venue: f.venue.trim(), ageGroups }, { onSuccess: (t) => navigate(`/admin/t/${t.id}`) });
   }
 
   const num = (v: string) => Math.max(0, Number(v) || 0);
@@ -105,9 +114,40 @@ export default function CreateTournamentPage() {
             </Field>
             <Field label="Start date"><input className="input" type="date" required value={f.startDate} onChange={(e) => set('startDate', e.target.value)} /></Field>
             <Field label="End date"><input className="input" type="date" required value={f.endDate} onChange={(e) => set('endDate', e.target.value)} /></Field>
-            <Field label="Max teams" hint="At least 8: every tournament has a quarter-final"><input className="input" type="number" min={8} max={64} required value={f.maxTeams} onChange={(e) => set('maxTeams', num(e.target.value))} /></Field>
+            <Field label={f.ageGroups.length ? 'Max teams per age group' : 'Max teams'} hint="At least 8: every competition has a quarter-final"><input className="input" type="number" min={8} max={64} required value={f.maxTeams} onChange={(e) => set('maxTeams', num(e.target.value))} /></Field>
             <Field label="Registration closes"><input className="input" type="date" required value={f.registrationDeadline} onChange={(e) => set('registrationDeadline', e.target.value)} /></Field>
           </div>
+        </section>
+
+        <section className="card flex flex-col gap-4 p-5">
+          <div>
+            <h2 className="text-base font-extrabold">Age groups</h2>
+            <p className="text-sm text-muted">
+              Each age group is its own competition with its own teams, fixtures, table and final. Players must be at or
+              under the max age. Remove them all for one open competition.
+            </p>
+          </div>
+          {f.ageGroups.length > 0 && (
+            <ul className="flex flex-col gap-2">
+              {f.ageGroups.map((g, i) => (
+                <li key={i} className="grid grid-cols-[1fr_110px_auto] items-center gap-2">
+                  <input className="input" required maxLength={40} placeholder="Name, e.g. Under 16" aria-label={`Age group ${i + 1} name`}
+                    value={g.name} onChange={(e) => setGroup(i, { name: e.target.value })} />
+                  <input className="input" type="number" min={5} max={99} placeholder="No limit" aria-label={`Age group ${i + 1} max age`}
+                    value={g.maxAge ?? ''} onChange={(e) => setGroup(i, { maxAge: e.target.value === '' ? null : Number(e.target.value) })} />
+                  <button type="button" className="min-h-tap px-2 text-[13px] font-bold text-live" onClick={() => removeGroup(i)}
+                    aria-label={`Remove ${g.name || 'age group'}`}>
+                    Remove
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="flex flex-wrap items-center gap-3">
+            <button type="button" className="btn-ghost" onClick={addGroup} disabled={f.ageGroups.length >= 8}>Add age group</button>
+            <span className="text-xs text-muted">Max age is inclusive: Under 16 with max 16 allows players aged 16 and younger. Leave it empty for no limit.</span>
+          </div>
+          {groupError && <p role="alert" className="text-sm font-semibold text-live">{groupError}</p>}
         </section>
 
         <p className="rounded-control bg-raised px-4 py-3 text-sm text-muted">
@@ -132,7 +172,7 @@ export default function CreateTournamentPage() {
         )}
         <div className="flex justify-end gap-2">
           <button type="button" className="btn-ghost" onClick={() => navigate('/admin')}>Cancel</button>
-          <button className="btn-primary" disabled={create.isPending || !!dateError}>{create.isPending ? 'Creating…' : 'Create and open registration'}</button>
+          <button className="btn-primary" disabled={create.isPending || !!dateError || !!groupError}>{create.isPending ? 'Creating…' : 'Create and open registration'}</button>
         </div>
       </form>
     </div>

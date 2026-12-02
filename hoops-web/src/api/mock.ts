@@ -19,6 +19,7 @@ import type {
   User,
   SchedulePlan,
   NewPlayer,
+  Division,
 } from './types';
 
 export const mockUsers: Record<string, User> = {
@@ -65,17 +66,22 @@ export const db = {
     {
       id: 'sl26', name: 'Summer League 2026', shortCode: 'SL', gameType: 'FULL_COURT', format: 'LEAGUE', status: 'IN_PROGRESS',
       startDate: '2026-11-07', endDate: '2026-12-19', venue: 'Andheri Sports Complex', teamCount: 8, maxTeams: 8,
-      registrationOpen: false, rules: DEFAULT_RULES, progressLabel: 'Round 4 of 7',
+      registrationOpen: false, rules: DEFAULT_RULES, progressLabel: 'Round 4 of 7', ageGroups: [],
     },
     {
       id: 'cc', name: 'College Cup', shortCode: 'CC', gameType: 'FULL_COURT', format: 'KNOCKOUT', status: 'PUBLISHED',
       startDate: '2026-12-12', endDate: '2026-12-20', venue: 'University Gym', teamCount: 2, maxTeams: 16,
       registrationOpen: true, registrationDeadline: '2026-12-05', rules: { ...DEFAULT_RULES, periodMinutes: 8 }, progressLabel: 'Registration open',
+      ageGroups: [
+        { id: 'cc-u16', name: 'Under 16', maxAge: 16 },
+        { id: 'cc-u19', name: 'Under 19', maxAge: 19 },
+        { id: 'cc-sr', name: 'Senior', maxAge: null },
+      ],
     },
     {
       id: 'm3', name: 'Monsoon 3x3', shortCode: '3X', gameType: 'HALF_COURT', format: 'LEAGUE_KNOCKOUT', status: 'COMPLETED',
       startDate: '2026-07-10', endDate: '2026-07-24', venue: 'Bandra Courts', teamCount: 12, maxTeams: 12,
-      registrationOpen: false, rules: { ...DEFAULT_RULES, periods: 1, periodMinutes: 10 }, progressLabel: 'Completed',
+      registrationOpen: false, rules: { ...DEFAULT_RULES, periods: 1, periodMinutes: 10 }, progressLabel: 'Completed', ageGroups: [],
     },
   ] as Tournament[],
 
@@ -205,6 +211,7 @@ export function createTournament(input: NewTournament): Tournament {
   const shortCode = input.name.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase() || 'T';
   const t: Tournament = {
     ...input, id, shortCode, status: 'PUBLISHED', teamCount: 0, registrationOpen: true, progressLabel: 'Registration open',
+    ageGroups: input.ageGroups.map((g, i) => ({ id: `${id}-g${i}`, name: g.name, maxAge: g.maxAge ?? null })),
   };
   db.tournaments.unshift(t);
   db.teams[id] = [];
@@ -273,10 +280,19 @@ export function adminDashboard(tournamentId: string): AdminTournamentDashboard |
     registrations,
     scorers: [...scorersOf(tournamentId), { id: 'u1', name: 'Vishal (Admin)' }],
     tournamentScorers: scorersOf(tournamentId),
-    plan: mockPlan(tournament.format, (db.teams[tournamentId] ?? []).filter((x) => x.status === 'APPROVED').length),
-    next: matches.length === 0
-      ? { action: 'DRAW', label: 'Draw fixtures', hint: 'Closes registration and draws the fixtures from the approved teams.' }
-      : { action: 'NONE', label: '', hint: '' },
+    divisions: (tournament.ageGroups.length ? tournament.ageGroups : [null]).map((g): Division => {
+      const teams = (db.teams[tournamentId] ?? []).filter((x) => x.status === 'APPROVED' && (x.ageGroupId ?? null) === (g?.id ?? null)).length;
+      const mine = matches.filter((m) => (m.ageGroupId ?? null) === (g?.id ?? null));
+      return {
+        ageGroupId: g?.id ?? null,
+        name: g?.name ?? tournament.name,
+        maxAge: g?.maxAge ?? null,
+        plan: mockPlan(tournament.format, teams),
+        next: mine.length === 0
+          ? { action: 'DRAW' as const, label: 'Draw fixtures', hint: 'Closes registration and draws the fixtures from the approved teams.' }
+          : { action: 'NONE' as const, label: '', hint: '' },
+      };
+    }),
   };
 }
 
@@ -292,7 +308,7 @@ function mockPlan(format: Tournament['format'], teams: number): SchedulePlan {
   return { teams, pools, poolSizes, qualifiersPerPool: format === 'LEAGUE' ? 8 : format === 'LEAGUE_KNOCKOUT' ? 8 / pools : 0, bracketSize: 8, leagueMatches: 0, knockoutMatches: 7, summary };
 }
 
-export function nextRound(_tid: string): Match[] {
+export function nextRound(_tid: string, _group?: string | null): Match[] {
   return [];
 }
 
@@ -323,7 +339,7 @@ export function setRegistrationOpen(tid: string, open: boolean): Tournament | un
 }
 
 /** Same idea as the backend: single round robin, one round a week, two courts. */
-export function generateSchedule(tid: string): Match[] {
+export function generateSchedule(tid: string, _group?: string | null): Match[] {
   const t = db.tournaments.find((x) => x.id === tid);
   const teams = (db.teams[tid] ?? []).filter((x) => x.status === 'APPROVED');
   if (!t || teams.length < 2) throw new Error('Approve at least 2 teams first');

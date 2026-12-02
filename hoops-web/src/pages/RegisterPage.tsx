@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { useMyRegistrations, useRegister, useTournament } from '../api/hooks';
+import { useMyRegistrations, useRegister, useTournament, useTournamentTeams } from '../api/hooks';
+import { ageGroupLabel } from '../api/types';
 import { BackHeader, QueryState, StatusPill } from '../components/ui';
 import { formatDate } from '../lib/scoring';
 
@@ -13,6 +14,7 @@ export default function RegisterPage() {
   const tournament = useTournament(tournamentId);
   const regs = useMyRegistrations();
   const register = useRegister(tournamentId);
+  const teams = useTournamentTeams(tournamentId);
 
   const [teamName, setTeamName] = useState('');
   const [shortCode, setShortCode] = useState('');
@@ -20,15 +22,24 @@ export default function RegisterPage() {
   const [age, setAge] = useState('');
   const [jerseyNo, setJerseyNo] = useState('');
   const [position, setPosition] = useState('');
+  const [groupId, setGroupId] = useState('');
 
   const t = tournament.data;
   const existing = regs.data?.find((r) => r.tournamentId === tournamentId && r.status !== 'REJECTED');
-  const full = !!t && t.teamCount >= t.maxTeams;
+  const hasGroups = !!t && t.ageGroups.length > 0;
+  const group = t?.ageGroups.find((g) => g.id === groupId);
+  const approvedIn = (id: string | null) =>
+    (teams.data ?? []).filter((x) => x.status === 'APPROVED' && (x.ageGroupId ?? null) === id).length;
+  const full = !!t && (hasGroups ? !!group && approvedIn(group.id) >= t.maxTeams : t.teamCount >= t.maxTeams);
+  const ageError = group?.maxAge != null && age !== '' && Number(age) > group.maxAge
+    ? `${group.name} is for players aged ${group.maxAge} and under.`
+    : null;
 
   function onSubmit(e: FormEvent) {
     e.preventDefault();
     register.mutate({
       mode: 'CREATE_TEAM',
+      ageGroupId: hasGroups ? groupId : undefined,
       teamName: teamName.trim(),
       shortCode: shortCode.trim(),
       phone: phone.trim(),
@@ -71,9 +82,26 @@ export default function RegisterPage() {
               <div>
                 <h2 className="text-lg font-extrabold">Create a team</h2>
                 <p className="text-sm text-muted">
-                  {full ? 'No team spots left in this tournament.' : "You'll be the captain. Once the Admin approves the team, you add your players."}
+                  {full
+                    ? `No team spots left${group ? ` in ${group.name}` : ' in this tournament'}.`
+                    : "You'll be the captain. Once the Admin approves the team, you add your players."}
                 </p>
               </div>
+
+              {hasGroups && (
+                <label className="flex flex-col gap-1.5 text-[13px] font-bold text-muted">
+                  Age group
+                  <select className="input" required value={groupId} onChange={(e) => setGroupId(e.target.value)}>
+                    <option value="" disabled>Pick an age group</option>
+                    {t.ageGroups.map((g) => (
+                      <option key={g.id} value={g.id}>
+                        {ageGroupLabel(g)}{approvedIn(g.id) >= t.maxTeams ? ' · full' : ''}
+                      </option>
+                    ))}
+                  </select>
+                  <span className="text-xs font-normal">Every player on the team must fit this age group.</span>
+                </label>
+              )}
 
               <div className="grid grid-cols-[1fr_96px] gap-3">
                 <label className="flex flex-col gap-1.5 text-[13px] font-bold text-muted">
@@ -93,10 +121,11 @@ export default function RegisterPage() {
                 </label>
                 <label className="flex flex-col gap-1.5 text-[13px] font-bold text-muted">
                   Your age
-                  <input className="input" type="number" inputMode="numeric" required min={5} max={99} value={age} onChange={(e) => setAge(e.target.value)} placeholder="21" />
+                  <input className="input" type="number" inputMode="numeric" required min={5} max={group?.maxAge ?? 99} value={age} onChange={(e) => setAge(e.target.value)} placeholder="21" />
                 </label>
               </div>
               <span className="-mt-3 text-xs text-muted">Phone and age are only shown to the Admin.</span>
+              {ageError && <p role="alert" className="-mt-2 text-sm font-semibold text-live">{ageError}</p>}
 
               <div className="grid grid-cols-2 gap-3">
                 <label className="flex flex-col gap-1.5 text-[13px] font-bold text-muted">
@@ -113,7 +142,7 @@ export default function RegisterPage() {
               </div>
 
               {register.error && <p role="alert" className="text-sm font-semibold text-live">Couldn't register. {(register.error as Error).message}</p>}
-              <button className="btn-primary" disabled={register.isPending || full}>
+              <button className="btn-primary" disabled={register.isPending || full || !!ageError}>
                 {register.isPending ? 'Sending…' : 'Register team'}
               </button>
             </form>

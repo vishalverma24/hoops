@@ -124,4 +124,6 @@ GET|POST /admin/scorers
   `dashboard.tournamentScorers` = the removable list.
 - Registration is "Create a team" only. Captains add players on `RosterManagerPage` (name, phone, age required;
   jersey and position optional). Phone/age never appear on public pages.
+- Age groups: set at creation (`DEFAULT_AGE_GROUPS`: Under 14/16/19, Senior). Public Matches/Teams/Standings use
+  `AgeGroupTabs` + `useAgeGroupFilter` (`?group=` in the URL). Admin draw controls are per group (`DivisionFixtures`).
 

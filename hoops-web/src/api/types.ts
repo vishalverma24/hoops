@@ -60,6 +60,32 @@ export interface Tournament {
   registrationDeadline?: string;
   rules: TournamentRules;
   progressLabel: string;
+  /** Each age group is its own competition. Empty = one competition for everyone. */
+  ageGroups: AgeGroup[];
+}
+
+export interface AgeGroup {
+  id: string;
+  name: string;
+  /** Oldest allowed age (inclusive). Absent = no limit (Senior). */
+  maxAge?: number | null;
+}
+
+export interface AgeGroupInput {
+  name: string;
+  maxAge?: number | null;
+}
+
+/** Suggested groups when creating a tournament; the Admin can edit, remove or add. */
+export const DEFAULT_AGE_GROUPS: AgeGroupInput[] = [
+  { name: 'Under 14', maxAge: 14 },
+  { name: 'Under 16', maxAge: 16 },
+  { name: 'Under 19', maxAge: 19 },
+  { name: 'Senior', maxAge: null },
+];
+
+export function ageGroupLabel(g: { name: string; maxAge?: number | null }): string {
+  return g.maxAge != null ? `${g.name} (${g.maxAge} & under)` : `${g.name} (any age)`;
 }
 
 export interface NewTournament {
@@ -72,6 +98,7 @@ export interface NewTournament {
   maxTeams: number;
   registrationDeadline: string;
   rules: TournamentRules;
+  ageGroups: AgeGroupInput[];
 }
 
 export const FORMAT_LABEL: Record<TournamentFormat, string> = {
@@ -94,6 +121,7 @@ export interface TournamentTeam extends TeamRef {
   captainName: string;
   playerCount: number;
   status: RegistrationStatus;
+  ageGroupId?: string | null;
 }
 
 export type RegistrationMode = 'CREATE_TEAM' | 'JOIN_TEAM';
@@ -102,7 +130,9 @@ export interface RegistrationRequest {
   mode: RegistrationMode;
   teamName?: string; // CREATE_TEAM
   shortCode?: string; // CREATE_TEAM
-  teamId?: string; // JOIN_TEAM
+  teamId?: string; // JOIN_TEAM (no longer used)
+  /** Required when the tournament has age groups. */
+  ageGroupId?: string;
   jerseyNo?: number;
   position?: string;
   /** Required. Only the team's captain and Admins see it. */
@@ -133,6 +163,7 @@ export interface Registration {
   /** Captain's contact number and age (Admins and the player themselves). */
   phone?: string;
   age?: number;
+  ageGroupName?: string | null;
 }
 
 // ---------- Matches ----------
@@ -167,6 +198,8 @@ export interface Match {
   version: number; // optimistic locking (@Version on Match)
   /** Walkover: the side that turned up. Final at 0-0, not counted as played. */
   walkoverWinner?: Side;
+  ageGroupId?: string | null;
+  ageGroupName?: string | null;
 }
 
 export interface Standing {
@@ -259,6 +292,7 @@ export interface MyTeam {
   pendingRequests: RosterRequest[];
   rosterLocked: boolean;
   maxPlayers: number;
+  ageGroup?: AgeGroup | null;
 }
 
 // ---------- Admin ----------
@@ -285,9 +319,16 @@ export interface AdminTournamentDashboard {
   scorers: Scorer[];
   /** Scorers added to this tournament (removable). */
   tournamentScorers: Scorer[];
-  /** How the draw works out for the current number of approved teams. */
+  /** One entry per age group, or a single entry (ageGroupId null) when the tournament has none. */
+  divisions: Division[];
+}
+
+/** One competition's draw: how it works out now, and what its schedule button does next. */
+export interface Division {
+  ageGroupId?: string | null;
+  name: string;
+  maxAge?: number | null;
   plan: SchedulePlan;
-  /** What the schedule button does next. */
   next: ScheduleState;
 }
 

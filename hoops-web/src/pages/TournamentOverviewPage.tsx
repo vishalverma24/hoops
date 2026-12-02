@@ -20,7 +20,10 @@ export default function TournamentOverviewPage() {
     ['Format', FORMAT_LABEL[t.format]],
     ['Dates', formatDateRange(t.startDate, t.endDate)],
     ['Venue', t.venue],
-    ['Teams', `${t.teamCount} of ${t.maxTeams}`],
+    ...(t.ageGroups.length
+      ? ([['Age groups', t.ageGroups.map((g) => (g.maxAge != null ? `${g.name} (≤${g.maxAge})` : g.name)).join(' · ')]] as [string, string][])
+      : []),
+    ['Teams', t.ageGroups.length ? `${t.teamCount} · up to ${t.maxTeams} per age group` : `${t.teamCount} of ${t.maxTeams}`],
     ['Game', t.rules.periods === 1 ? `${t.rules.periodMinutes} min` : `${t.rules.periods} × ${t.rules.periodMinutes} min`],
     ['Points', `Win ${t.rules.pointsWin} · Loss ${t.rules.pointsLoss}`],
     ['Roster', `${t.rules.minPlayers}–${t.rules.maxPlayers} players`],
@@ -34,7 +37,7 @@ export default function TournamentOverviewPage() {
         <div className="card mx-5 mt-5 flex flex-wrap items-center justify-between gap-3 border-accent/40 bg-accent-soft p-4">
           <div className="flex flex-col gap-0.5">
             <span className="text-base font-extrabold">Registration is open</span>
-            <span className="text-[13px] text-muted">{t.maxTeams - t.teamCount} team spots left{t.registrationDeadline ? ` · closes ${formatDate(t.registrationDeadline)}` : ''}</span>
+            <span className="text-[13px] text-muted">{t.ageGroups.length ? `${t.ageGroups.length} age groups` : `${t.maxTeams - t.teamCount} team spots left`}{t.registrationDeadline ? ` · closes ${formatDate(t.registrationDeadline)}` : ''}</span>
           </div>
           {role === 'PLAYER' && myRegistration ? (
             <StatusPill status={myRegistration.status} label={`${myRegistration.teamName} · ${myRegistration.status.toLowerCase()}`} />

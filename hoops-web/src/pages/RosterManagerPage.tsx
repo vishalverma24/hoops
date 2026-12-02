@@ -34,6 +34,7 @@ export default function RosterManagerPage() {
         <div className="pb-8">
           <h2 className="px-5 pt-5 text-lg font-extrabold">Manage roster · {data.team.name}</h2>
           <p className="px-5 text-sm text-muted">
+            {data.ageGroup ? `${data.ageGroup.name}${data.ageGroup.maxAge != null ? ` (${data.ageGroup.maxAge} & under)` : ''} · ` : ''}
             {tournament.gameType === 'HALF_COURT' ? '3x3' : 'Full court'}: {min}–{data.maxPlayers} players including you.
             {data.players.length < min && ` Add ${min - data.players.length} more to play.`}
           </p>
@@ -48,7 +49,7 @@ export default function RosterManagerPage() {
               <input className="input" required maxLength={80} placeholder="Full name" aria-label="Player name" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
               <div className="grid grid-cols-[1fr_96px] gap-3">
                 <input className="input" required type="tel" inputMode="tel" pattern={PHONE_PATTERN} placeholder="Phone number" aria-label="Player phone number" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} />
-                <input className="input" required type="number" inputMode="numeric" min={5} max={99} placeholder="Age" aria-label="Player age" value={f.age} onChange={(e) => setF({ ...f, age: e.target.value })} />
+                <input className="input" required type="number" inputMode="numeric" min={5} max={data.ageGroup?.maxAge ?? 99} placeholder="Age" aria-label="Player age" value={f.age} onChange={(e) => setF({ ...f, age: e.target.value })} />
               </div>
               <div className="grid grid-cols-[1fr_1fr_auto] gap-3">
                 <input className="input" type="number" min={0} max={99} placeholder="Jersey #" aria-label="Jersey number (optional)" value={f.jerseyNo} onChange={(e) => setF({ ...f, jerseyNo: e.target.value })} />

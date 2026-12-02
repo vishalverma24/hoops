@@ -50,4 +50,10 @@ mvn -q package        # build the jar
   `POST /me/tournaments/{tid}/team/players` (no account needed; `TeamMember.user` is null, `TeamMember.name` is shown)
   and removes them with `DELETE .../players/{mid}` (kept as REJECTED). Phone and age are required, position optional;
   phone/age are returned only to the team's captain and Admins (`RegistrationService.player(..., withPhone)`).
+- Age groups (`AgeGroup`, table `age_group`, V6): each is its own competition. `Team.ageGroup` and `Match.ageGroup`
+  are null when the tournament has none. Draw/next round/standings take `?group=<id>` (`TournamentService.resolveGroup`,
+  `StandingsService.inGroup`). `maxTeams` is per age group; player ages must be ≤ `maxAge` (inclusive, null = no limit).
+  The admin dashboard returns `divisions` (one per group, or one for the whole tournament). The tournament completes
+  when every group that has fixtures has played its final. Groups share the courts: new games are slotted after the
+  games already on that day.
 

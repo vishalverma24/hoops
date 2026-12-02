@@ -87,11 +87,19 @@ export function useTournamentTeams(tid: string) {
   });
 }
 
-export function useStandings(tid: string) {
+/** Table of one competition: an age group (default: the first), or the whole tournament when it has none. */
+export function useStandings(tid: string, group?: string | null) {
   return useQuery({
-    queryKey: qk.standings(tid),
-    queryFn: () => (USE_MOCKS ? mock.delay(mock.db.standings[tid] ?? []) : api<Standing[]>(`/public/tournaments/${tid}/standings`)),
+    queryKey: [...qk.standings(tid), group ?? ''],
+    queryFn: () =>
+      USE_MOCKS
+        ? mock.delay(mock.db.standings[tid] ?? [])
+        : api<Standing[]>(`/public/tournaments/${tid}/standings${groupQuery(group)}`),
   });
+}
+
+function groupQuery(group?: string | null): string {
+  return group ? `?group=${encodeURIComponent(group)}` : '';
 }
 
 export function useLiveMatches() {
@@ -334,8 +342,8 @@ export function useSetRegistrationOpen(tid: string) {
 export function useGenerateSchedule(tid: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: () =>
-      USE_MOCKS ? mock.delay(mock.generateSchedule(tid)) : api<Match[]>(`/admin/tournaments/${tid}/schedule`, { method: 'POST' }),
+    mutationFn: (group?: string | null) =>
+      USE_MOCKS ? mock.delay(mock.generateSchedule(tid, group)) : api<Match[]>(`/admin/tournaments/${tid}/schedule${groupQuery(group)}`, { method: 'POST' }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: qk.adminTournament(tid) });
       qc.invalidateQueries({ queryKey: qk.tMatches(tid) });
@@ -349,8 +357,8 @@ export function useGenerateSchedule(tid: string) {
 export function useNextRound(tid: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: () =>
-      USE_MOCKS ? mock.delay(mock.nextRound(tid)) : api<Match[]>(`/admin/tournaments/${tid}/schedule/next`, { method: 'POST' }),
+    mutationFn: (group?: string | null) =>
+      USE_MOCKS ? mock.delay(mock.nextRound(tid, group)) : api<Match[]>(`/admin/tournaments/${tid}/schedule/next${groupQuery(group)}`, { method: 'POST' }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: qk.adminTournament(tid) });
       qc.invalidateQueries({ queryKey: qk.tMatches(tid) });

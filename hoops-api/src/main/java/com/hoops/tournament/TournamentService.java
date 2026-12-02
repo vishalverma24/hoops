@@ -1,5 +1,7 @@
 package com.hoops.tournament;
 
+import com.hoops.api.Dto.AgeGroupDto;
+import com.hoops.api.Dto.AgeGroupInput;
 import com.hoops.api.Dto.NewTournament;
 import com.hoops.api.Dto.TournamentDto;
 import com.hoops.api.Dto.TournamentTeamDto;
@@ -54,7 +56,26 @@ public class TournamentService {
         long teamCount = teams.countByTournamentIdAndStatus(t.getId(), RegistrationStatus.APPROVED);
         return new TournamentDto(t.getId().toString(), t.getName(), t.getShortCode(), t.getGameType(), t.getFormat(), t.getStatus(),
                 t.getStartDate(), t.getEndDate(), t.getVenue(), teamCount, t.getMaxTeams(), t.isRegistrationOpen(),
-                t.getRegistrationDeadline(), t.getRules(), progressLabel(t));
+                t.getRegistrationDeadline(), t.getRules(), progressLabel(t),
+                t.getAgeGroups().stream().map(TournamentService::ageGroupDto).toList());
+    }
+
+    public static AgeGroupDto ageGroupDto(AgeGroup g) {
+        return g == null ? null : new AgeGroupDto(g.getId().toString(), g.getName(), g.getMaxAge());
+    }
+
+    /** The age group with this id in this tournament: required when the tournament has groups, null otherwise. */
+    public static AgeGroup resolveGroup(Tournament t, String ageGroupId) {
+        if (t.getAgeGroups().isEmpty()) return null;
+        if (ageGroupId == null || ageGroupId.isBlank()) throw ApiException.badRequest("Pick an age group");
+        AgeGroup g;
+        try {
+            g = t.ageGroup(UUID.fromString(ageGroupId));
+        } catch (IllegalArgumentException e) {
+            g = null;
+        }
+        if (g == null) throw ApiException.badRequest("Unknown age group");
+        return g;
     }
 
     private String progressLabel(Tournament t) {
@@ -72,7 +93,8 @@ public class TournamentService {
         return teams.findByTournamentIdOrderByName(tournamentId).stream().map(team -> {
             String captain = members.findFirstByTeamIdAndCaptainTrue(team.getId()).map(TeamMember::getName).orElse("—");
             long players = members.countByTeamIdAndStatus(team.getId(), RegistrationStatus.APPROVED);
-            return new TournamentTeamDto(team.getId().toString(), team.getName(), team.getShortCode(), captain, players, team.getStatus());
+            return new TournamentTeamDto(team.getId().toString(), team.getName(), team.getShortCode(), captain, players, team.getStatus(),
+                    team.getAgeGroup() == null ? null : team.getAgeGroup().getId().toString());
         }).toList();
     }
 
@@ -104,6 +126,13 @@ public class TournamentService {
         rules.setPointsWin(3);  // table points are fixed: win 3, loss 0
         rules.setPointsLoss(0);
         t.setRules(rules);
+        List<AgeGroupInput> groups = in.ageGroups() == null ? List.of() : in.ageGroups();
+        java.util.Set<String> names = new java.util.HashSet<>();
+        for (int i = 0; i < groups.size(); i++) {
+            String name = groups.get(i).name().trim();
+            if (!names.add(name.toLowerCase(Locale.ROOT))) throw ApiException.badRequest("Age group \"" + name + "\" is listed twice");
+            t.getAgeGroups().add(new AgeGroup(t, name, groups.get(i).maxAge(), i));
+        }
         return toDto(tournaments.save(t));
     }
 

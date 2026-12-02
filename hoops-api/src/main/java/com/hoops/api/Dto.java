@@ -36,13 +36,19 @@ public final class Dto {
                                 TournamentStatus status,
                                 LocalDate startDate, LocalDate endDate, String venue, long teamCount, int maxTeams,
                                 boolean registrationOpen, LocalDate registrationDeadline, TournamentRules rules,
-                                String progressLabel) {}
+                                String progressLabel, List<AgeGroupDto> ageGroups) {}
+
+    public record AgeGroupDto(String id, String name, Integer maxAge) {}
+
+    /** maxAge: oldest allowed age (inclusive); null = no limit, e.g. Senior. */
+    public record AgeGroupInput(@NotBlank @Size(max = 40) String name, @Min(5) @Max(99) Integer maxAge) {}
 
     public record NewTournament(@NotBlank @Size(min = 3, max = 80) String name, GameType gameType,
                                 @NotNull TournamentFormat format,
                                 @NotNull LocalDate startDate, @NotNull LocalDate endDate,
                                 @NotBlank @Size(max = 120) String venue, @Min(8) @Max(64) int maxTeams,
-                                LocalDate registrationDeadline, @Valid @NotNull TournamentRules rules) {}
+                                LocalDate registrationDeadline, @Valid @NotNull TournamentRules rules,
+                                @Valid @Size(max = 8) List<AgeGroupInput> ageGroups) {}
 
     public record OpenRegistration(boolean open) {}
 
@@ -51,19 +57,19 @@ public final class Dto {
     public record TeamRef(String id, String name, String shortCode) {}
 
     public record TournamentTeamDto(String id, String name, String shortCode, String captainName, long playerCount,
-                                    RegistrationStatus status) {}
+                                    RegistrationStatus status, String ageGroupId) {}
 
     public enum RegistrationMode { CREATE_TEAM, JOIN_TEAM }
 
     public record RegistrationRequest(@NotNull RegistrationMode mode, @Size(max = 60) String teamName,
-                                      @Size(max = 3) String shortCode, String teamId,
+                                      @Size(max = 3) String shortCode, String teamId, String ageGroupId,
                                       @Min(0) @Max(99) Integer jerseyNo, @Size(max = 4) String position,
                                       @NotBlank @Pattern(regexp = "^\\+?[0-9 ()-]{7,20}$", message = "Enter a valid phone number") String phone,
                                       @NotNull @Min(5) @Max(99) Integer age) {}
 
     public record RegistrationDto(String id, String tournamentId, String tournamentName, String teamId, String teamName,
                                   String playerName, RegistrationMode mode, RegistrationStatus status, Instant createdAt,
-                                  String phone, Integer age) {}
+                                  String phone, Integer age, String ageGroupName) {}
 
     public record Decision(boolean approve) {}
 
@@ -88,7 +94,7 @@ public final class Dto {
 
     public record MyTeamDto(String tournamentId, TeamRef team, boolean youAreCaptain, String standingLabel,
                             NextMatchDto nextMatch, List<PlayerDto> players, List<RosterRequestDto> pendingRequests,
-                            boolean rosterLocked, int maxPlayers) {}
+                            boolean rosterLocked, int maxPlayers, AgeGroupDto ageGroup) {}
 
     // ---------- Matches ----------
 
@@ -99,7 +105,7 @@ public final class Dto {
                            OffsetDateTime scheduledAt, MatchStatus status, int period, String clock, TeamRef home,
                            TeamRef away, int homeScore, int awayScore, int homeFouls, int awayFouls,
                            PeriodScores periodScores, String scorerId, String scorerName, int version,
-                           Side walkoverWinner) {}
+                           Side walkoverWinner, String ageGroupId, String ageGroupName) {}
 
     /** The side that turned up. */
     public record Walkover(@NotNull Side winner) {}
@@ -142,7 +148,10 @@ public final class Dto {
     public record ScheduleStateDto(String action, String label, String hint) {}
 
     /** scorers: who can be assigned (this tournament's scorers + Admins). tournamentScorers: added to this tournament. */
+    /** One competition: an age group, or the whole tournament when it has none (ageGroupId null). */
+    public record DivisionDto(String ageGroupId, String name, Integer maxAge, SchedulePlanDto plan, ScheduleStateDto next) {}
+
     public record AdminDashboardDto(TournamentDto tournament, KpisDto kpis, List<MatchDto> matches,
-                                    List<RegistrationDto> registrations, List<ScorerDto> scorers, SchedulePlanDto plan,
-                                    ScheduleStateDto next, List<ScorerDto> tournamentScorers) {}
+                                    List<RegistrationDto> registrations, List<ScorerDto> scorers,
+                                    List<DivisionDto> divisions, List<ScorerDto> tournamentScorers) {}
 }

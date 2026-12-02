@@ -12,7 +12,7 @@ export default function MatchRow({ m, showTournament, action }: { m: Match; show
       <Link to={`/t/${m.tournamentId}/m/${m.id}`} className="flex min-w-0 flex-1 flex-col gap-2 p-4 hover:bg-raised/50">
         <div className="flex items-center justify-between gap-2 text-xs font-semibold text-muted">
           <span className="truncate">
-            {showTournament ? `${m.tournamentName} · ` : ''}{m.pool ? `Pool ${m.pool} · ` : ''}{m.round} · {m.court}
+            {showTournament ? `${m.tournamentName} · ` : ''}{m.ageGroupName ? `${m.ageGroupName} · ` : ''}{m.pool ? `Pool ${m.pool} · ` : ''}{m.round} · {m.court}
           </span>
           {m.status === 'LIVE' ? (
             <StatusPill status="LIVE" label={`${periodLabel(m.period)} · ${m.clock ?? ''}`} />

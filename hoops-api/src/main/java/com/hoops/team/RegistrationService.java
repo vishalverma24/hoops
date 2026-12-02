@@ -15,6 +15,7 @@ import com.hoops.match.Match;
 import com.hoops.match.MatchRepository;
 import com.hoops.security.AuthUser;
 import com.hoops.standings.StandingsService;
+import com.hoops.tournament.AgeGroup;
 import com.hoops.tournament.Tournament;
 import com.hoops.tournament.TournamentService;
 import com.hoops.tournament.TournamentStatus;
@@ -72,12 +73,18 @@ public class RegistrationService {
             String name = req.teamName() == null ? "" : req.teamName().trim();
             if (name.length() < 3) throw ApiException.badRequest("Team name needs at least 3 characters");
             if (teams.existsByTournamentIdAndNameIgnoreCase(tournamentId, name)) throw ApiException.conflict("A team with that name already exists");
-            if (teams.countByTournamentIdAndStatus(tournamentId, RegistrationStatus.APPROVED) >= t.getMaxTeams()) {
-                throw ApiException.conflict("No team spots left");
+            AgeGroup group = TournamentService.resolveGroup(t, req.ageGroupId());
+            if (group != null && !group.allows(req.age())) {
+                throw ApiException.badRequest("Your age (" + req.age() + ") is above the " + group.getName() + " limit of " + group.getMaxAge());
+            }
+            if (approvedTeams(t, group) >= t.getMaxTeams()) {
+                throw ApiException.conflict("No team spots left" + (group == null ? "" : " in " + group.getName()));
             }
             String code = (req.shortCode() == null || req.shortCode().isBlank() ? name.substring(0, 2) : req.shortCode().trim())
                     .toUpperCase(Locale.ROOT);
-            Team team = teams.save(new Team(t, name, code, RegistrationStatus.PENDING));
+            Team created = new Team(t, name, code, RegistrationStatus.PENDING);
+            created.setAgeGroup(group);
+            Team team = teams.save(created);
             member = new TeamMember(team, user, req.jerseyNo(), blankToNull(req.position()), true, RegistrationStatus.APPROVED);
             member.setPhone(phone(req.phone()));
             member.setAge(req.age());
@@ -121,12 +128,13 @@ public class RegistrationService {
         String label;
         if (team.getStatus() == RegistrationStatus.PENDING) label = "Waiting for Admin approval";
         else if (m.getStatus() == RegistrationStatus.PENDING) label = "Waiting for captain approval";
-        else label = standing(t, team.getId());
+        else label = standing(t, team);
 
         NextMatchDto next = matches.upcomingForTeam(team.getId()).stream().findFirst().map(x -> nextMatch(x, team.getId())).orElse(null);
 
         return Optional.of(new MyTeamDto(tournamentId.toString(), ref(team), m.isCaptain(), label, next, players, requests,
-                t.getStatus() == TournamentStatus.IN_PROGRESS, t.getRules().getMaxPlayers()));
+                t.getStatus() == TournamentStatus.IN_PROGRESS, t.getRules().getMaxPlayers(),
+                TournamentService.ageGroupDto(team.getAgeGroup())));
     }
 
     /** Captain adds a player to their roster by name. No account needed; position is optional. */
@@ -139,6 +147,10 @@ public class RegistrationService {
                 .filter(x -> x.getStatus() == RegistrationStatus.APPROVED).toList();
         if (roster.size() >= t.getRules().getMaxPlayers()) {
             throw ApiException.conflict("Roster is full (max " + t.getRules().getMaxPlayers() + " players)");
+        }
+        AgeGroup group = team.getAgeGroup();
+        if (group != null && !group.allows(in.age())) {
+            throw ApiException.badRequest(in.name().trim() + " (" + in.age() + ") is above the " + group.getName() + " limit of " + group.getMaxAge());
         }
         if (in.jerseyNo() != null && roster.stream().anyMatch(x -> in.jerseyNo().equals(x.getJerseyNo()))) {
             throw ApiException.conflict("Jersey #" + in.jerseyNo() + " is already taken on this team");
@@ -157,6 +169,12 @@ public class RegistrationService {
                 .orElseThrow(() -> ApiException.notFound("Player"));
         if (m.isCaptain()) throw ApiException.conflict("The captain can't be removed from the team");
         m.setStatus(RegistrationStatus.REJECTED);
+    }
+
+    /** Approved teams in one competition (an age group, or the whole tournament). */
+    private long approvedTeams(Tournament t, AgeGroup g) {
+        return teams.findByTournamentIdAndStatusOrderByCreatedAt(t.getId(), RegistrationStatus.APPROVED).stream()
+                .filter(x -> StandingsService.inGroup(x.getAgeGroup(), g)).count();
     }
 
     private Team captainTeam(AuthUser me, UUID tournamentId) {
@@ -217,8 +235,8 @@ public class RegistrationService {
         if (m.isCaptain()) {
             Team team = m.getTeam();
             if (approve && team.getStatus() != RegistrationStatus.APPROVED
-                    && teams.countByTournamentIdAndStatus(tournamentId, RegistrationStatus.APPROVED) >= team.getTournament().getMaxTeams()) {
-                throw ApiException.conflict("Tournament is full");
+                    && approvedTeams(team.getTournament(), team.getAgeGroup()) >= team.getTournament().getMaxTeams()) {
+                throw ApiException.conflict(team.getAgeGroup() == null ? "Tournament is full" : team.getAgeGroup().getName() + " is full");
             }
             team.setStatus(next);
         } else {
@@ -233,7 +251,7 @@ public class RegistrationService {
         return new RegistrationDto(m.getId().toString(), team.getTournament().getId().toString(), team.getTournament().getName(),
                 team.getId().toString(), team.getName(), m.getName(),
                 m.isCaptain() ? RegistrationMode.CREATE_TEAM : RegistrationMode.JOIN_TEAM, m.registrationStatus(), m.getCreatedAt(),
-                m.getPhone(), m.getAge());
+                m.getPhone(), m.getAge(), team.getAgeGroup() == null ? null : team.getAgeGroup().getName());
     }
 
     /** Public view: no phone number. */
@@ -250,9 +268,9 @@ public class RegistrationService {
         return new TeamRef(t.getId().toString(), t.getName(), t.getShortCode());
     }
 
-    private String standing(Tournament t, UUID teamId) {
-        List<StandingDto> table = standings.standings(t);
-        return table.stream().filter(s -> s.teamId().equals(teamId.toString())).findFirst()
+    private String standing(Tournament t, Team team) {
+        List<StandingDto> table = standings.standings(t, team.getAgeGroup());
+        return table.stream().filter(s -> s.teamId().equals(team.getId().toString())).findFirst()
                 .map(s -> s.played() == 0 ? "No games played yet" : ordinal(s.rank()) + " · " + s.won() + "-" + s.lost())
                 .orElse("Approved");
     }
