@@ -1,19 +1,31 @@
 package com.hoops.standings;
 
 import com.hoops.api.Dto.StandingDto;
+import com.hoops.match.Match;
 import com.hoops.match.MatchRepository;
 import com.hoops.match.MatchStatus;
+import com.hoops.match.ScheduleGenerator;
+import com.hoops.match.Stage;
 import com.hoops.team.RegistrationStatus;
+import com.hoops.team.Team;
 import com.hoops.team.TeamRepository;
 import com.hoops.tournament.Tournament;
 import com.hoops.tournament.TournamentFormat;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.TreeMap;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Standings are computed from FINAL matches every time they are read, so they can
+ * Standings are computed from FINAL league-stage matches every time they are read, so they can
  * never drift from the results (and a corrected result fixes them automatically).
+ *
+ * LEAGUE: one table, top 8 marked as qualifying. LEAGUE_KNOCKOUT: one table per pool, top 2 of each qualifying.
+ * KNOCKOUT: no table (the bracket is the standings), so an empty list.
  */
 @Service
 @Transactional(readOnly = true)
@@ -27,15 +39,41 @@ public class StandingsService {
     }
 
     public List<StandingDto> standings(Tournament t) {
-        var teamInfos = teams.findByTournamentIdAndStatusOrderByCreatedAt(t.getId(), RegistrationStatus.APPROVED).stream()
-                .map(x -> new StandingsCalculator.TeamInfo(x.getId().toString(), x.getName()))
+        if (t.getFormat() == TournamentFormat.KNOCKOUT) return List.of();
+
+        List<Team> approved = teams.findByTournamentIdAndStatusOrderByCreatedAt(t.getId(), RegistrationStatus.APPROVED);
+        List<StandingsCalculator.Result> results = matches.findByTournamentIdOrderByScheduledAt(t.getId()).stream()
+                .filter(m -> m.getStatus() == MatchStatus.FINAL && m.getStage() == Stage.LEAGUE)
+                .map(StandingsService::result)
                 .toList();
-        var results = matches.findByTournamentIdOrderByScheduledAt(t.getId()).stream()
-                .filter(m -> m.getStatus() == MatchStatus.FINAL)
-                .map(m -> new StandingsCalculator.Result(m.getHomeTeam().getId().toString(), m.getAwayTeam().getId().toString(),
-                        m.getHomeScore(), m.getAwayScore()))
-                .toList();
-        int qualifying = t.getFormat() == TournamentFormat.LEAGUE ? Math.min(4, teamInfos.size()) : 0;
-        return StandingsCalculator.compute(teamInfos, results, t.getRules().getPointsWin(), t.getRules().getPointsLoss(), qualifying);
+        int win = t.getRules().getPointsWin();
+        int loss = t.getRules().getPointsLoss();
+
+        int perPool = ScheduleGenerator.plan(t.getFormat(), approved.size()).qualifiersPerPool();
+        boolean pooled = t.getFormat() == TournamentFormat.LEAGUE_KNOCKOUT && approved.stream().anyMatch(x -> x.getPool() != null);
+        if (!pooled) return StandingsCalculator.compute(infos(approved), results, win, loss, perPool, null);
+
+
+        Map<String, List<Team>> byPool = approved.stream()
+                .filter(x -> x.getPool() != null)
+                .collect(Collectors.groupingBy(Team::getPool, TreeMap::new, Collectors.toList()));
+        List<StandingDto> out = new ArrayList<>();
+        byPool.forEach((pool, list) -> out.addAll(StandingsCalculator.compute(infos(list), results, win, loss, perPool, pool)));
+        return out;
+    }
+
+    /** Final order of one pool, best first (used to seed the knockout). */
+    public List<String> poolOrder(Tournament t, String pool) {
+        return standings(t).stream().filter(s -> Objects.equals(s.pool(), pool)).map(StandingDto::teamId).toList();
+    }
+
+    private static List<StandingsCalculator.TeamInfo> infos(List<Team> list) {
+        return list.stream().map(x -> new StandingsCalculator.TeamInfo(x.getId().toString(), x.getName())).toList();
+    }
+
+    private static StandingsCalculator.Result result(Match m) {
+        String walkover = m.getWalkoverWinner() == null ? null : m.team(m.getWalkoverWinner()).getId().toString();
+        return new StandingsCalculator.Result(m.getHomeTeam().getId().toString(), m.getAwayTeam().getId().toString(),
+                m.getHomeScore(), m.getAwayScore(), walkover);
     }
 }

@@ -1,6 +1,16 @@
-import type { EventType, MatchEvent, Side } from '../api/types';
+import type { EventType, GameType, MatchEvent, Side } from '../api/types';
 
-export const POINTS: Partial<Record<EventType, number>> = { FG2: 2, FG3: 3, FT_MADE: 1 };
+/** Free throw 1, inside the arc 2, beyond it 3, on both courts. Must match EventType.points in the API. */
+export function pointsFor(type: EventType, _gameType: GameType = 'FULL_COURT'): number {
+  if (type === 'FG2') return 2;
+  if (type === 'FG3') return 3;
+  if (type === 'FT_MADE') return 1;
+  return 0;
+}
+
+export function eventLabel(type: EventType, _gameType: GameType = 'FULL_COURT'): string {
+  return EVENT_LABEL[type];
+}
 
 export const EVENT_LABEL: Record<EventType, string> = {
   FG2: '2PT made',
@@ -21,13 +31,13 @@ export const FOUL_OUT_LIMIT = 5;
 export const TEAM_BONUS_LIMIT = 5;
 
 /** Score, fouls and per-player fouls are always derived from events — never typed in. */
-export function deriveFromEvents(events: MatchEvent[], period: number) {
+export function deriveFromEvents(events: MatchEvent[], period: number, gameType: GameType = 'FULL_COURT') {
   const score: Record<Side, number> = { home: 0, away: 0 };
   const teamFoulsThisPeriod: Record<Side, number> = { home: 0, away: 0 };
   const playerFouls: Record<string, number> = {};
 
   for (const e of events) {
-    score[e.side] += POINTS[e.type] ?? 0;
+    score[e.side] += pointsFor(e.type, gameType);
     if (e.type === 'FOUL') {
       if (e.period === period) teamFoulsThisPeriod[e.side] += 1;
       if (e.playerId) playerFouls[e.playerId] = (playerFouls[e.playerId] ?? 0) + 1;
@@ -38,8 +48,15 @@ export function deriveFromEvents(events: MatchEvent[], period: number) {
 
 export function periodLabel(period: number, regulation = 4): string {
   if (period <= 0) return 'Pre-game';
+  if (regulation === 1) return period === 1 ? 'Game' : `OT${period - 1}`;
   return period <= regulation ? `Q${period}` : `OT${period - regulation}`;
 }
+
+/** Default rules for a new tournament of each court type. 3x3: one 10-minute period, 3–4 players, bonus after 6 team fouls. */
+export const DEFAULT_RULES: Record<GameType, { periods: number; periodMinutes: number; pointsWin: number; pointsLoss: number; teamFoulBonus: number; minPlayers: number; maxPlayers: number }> = {
+  FULL_COURT: { periods: 4, periodMinutes: 10, pointsWin: 3, pointsLoss: 0, teamFoulBonus: 5, minPlayers: 5, maxPlayers: 12 },
+  HALF_COURT: { periods: 1, periodMinutes: 10, pointsWin: 3, pointsLoss: 0, teamFoulBonus: 6, minPlayers: 3, maxPlayers: 4 },
+};
 
 export function formatTime(iso: string): string {
   return new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });

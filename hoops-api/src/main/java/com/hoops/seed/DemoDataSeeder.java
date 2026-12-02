@@ -174,7 +174,7 @@ public class DemoDataSeeder implements ApplicationRunner {
             e.setCreatedBy(scorer.getId());
             e.setCreatedAt(java.time.Instant.ofEpochMilli(t0 + k * 60_000L));
             events.save(e);
-            m.addPoints(side, type.points);
+            m.addPoints(side, type.points(m.getTournament().getGameType()));
         }
         matches.save(m);
     }
@@ -196,7 +196,7 @@ public class DemoDataSeeder implements ApplicationRunner {
         t.setMaxTeams(maxTeams);
         t.setRegistrationOpen(open);
         t.setRegistrationDeadline(deadline);
-        t.setRules(new TournamentRules(4, 10, 2, 1, 5, 5, 12));
+        t.setRules(new TournamentRules(4, 10, 3, 0, 5, 5, 12));
         return tournaments.save(t);
     }
 

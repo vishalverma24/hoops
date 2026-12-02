@@ -67,7 +67,7 @@ function TournamentList({ items, showRegister }: { items: ReturnType<typeof useT
             <div className="flex min-w-0 flex-1 flex-col gap-0.5">
               <span className="truncate text-[15px] font-bold">{t.name}</span>
               <span className="text-[13px] text-muted">
-                {FORMAT_LABEL[t.format]} · {t.teamCount}/{t.maxTeams} teams · {formatDateRange(t.startDate, t.endDate)}
+                {t.gameType === 'HALF_COURT' ? '3x3 · ' : ''}{FORMAT_LABEL[t.format]} · {t.teamCount}/{t.maxTeams} teams · {formatDateRange(t.startDate, t.endDate)}
               </span>
             </div>
             <StatusPill status={tournamentPill(t)} label={t.registrationOpen ? 'Open' : undefined} />

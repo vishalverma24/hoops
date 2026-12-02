@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { useTournamentMatches } from '../api/hooks';
-import { FORMAT_LABEL } from '../api/types';
+import { FORMAT_LABEL, GAME_TYPE_LABEL } from '../api/types';
 import { useAuth } from '../auth/AuthContext';
 import MatchRow from '../components/MatchRow';
 import { useTournamentContext } from '../components/TournamentLayout';
@@ -15,11 +15,12 @@ export default function TournamentOverviewPage() {
   const next = matches.data?.filter((m) => m.status === 'SCHEDULED').slice(0, 3) ?? [];
 
   const facts: [string, string][] = [
+    ['Court', GAME_TYPE_LABEL[t.gameType]],
     ['Format', FORMAT_LABEL[t.format]],
     ['Dates', formatDateRange(t.startDate, t.endDate)],
     ['Venue', t.venue],
     ['Teams', `${t.teamCount} of ${t.maxTeams}`],
-    ['Game', `${t.rules.periods} × ${t.rules.periodMinutes} min`],
+    ['Game', t.rules.periods === 1 ? `${t.rules.periodMinutes} min` : `${t.rules.periods} × ${t.rules.periodMinutes} min`],
     ['Points', `Win ${t.rules.pointsWin} · Loss ${t.rules.pointsLoss}`],
     ['Roster', `${t.rules.minPlayers}–${t.rules.maxPlayers} players`],
     ...(t.registrationDeadline ? ([['Registration closes', formatDate(t.registrationDeadline)]] as [string, string][]) : []),

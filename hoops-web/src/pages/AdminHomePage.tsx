@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { useCreateScorer, useTournaments } from '../api/hooks';
-import { FORMAT_LABEL } from '../api/types';
+import { GAME_TYPE_LABEL, FORMAT_LABEL } from '../api/types';
 import { QueryState, StatusPill, tournamentPill } from '../components/ui';
 import { formatDateRange } from '../lib/scoring';
 
@@ -32,7 +32,7 @@ export default function AdminHomePage() {
               {data?.map((t) => (
                 <tr key={t.id} className="border-t border-line">
                   <td className="px-4 py-3.5 font-bold">{t.name}</td>
-                  <td className="px-4">{FORMAT_LABEL[t.format]}</td>
+                  <td className="px-4">{GAME_TYPE_LABEL[t.gameType]} · {FORMAT_LABEL[t.format]}</td>
                   <td className="px-4">{formatDateRange(t.startDate, t.endDate)}</td>
                   <td className="px-4">{t.teamCount}/{t.maxTeams}</td>
                   <td className="px-4"><StatusPill status={tournamentPill(t)} label={t.registrationOpen ? 'Open' : undefined} /></td>

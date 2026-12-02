@@ -33,6 +33,20 @@ public class Match {
     private Tournament tournament;
 
     private String round;
+
+    @Enumerated(EnumType.STRING)
+    private Stage stage = Stage.LEAGUE;
+
+    /** League games inside a pool (League + Knockout). */
+    private String pool;
+
+    /** Knockout only: round number (1 = first) and position in that round, used to pair winners. */
+    private Integer bracketRound;
+    private Integer bracketSlot;
+
+    /** Walkover: the side that turned up. The game is final, 0-0, and not counted as played. */
+    @Enumerated(EnumType.STRING)
+    private Side walkoverWinner;
     private String court;
     private OffsetDateTime scheduledAt;
 

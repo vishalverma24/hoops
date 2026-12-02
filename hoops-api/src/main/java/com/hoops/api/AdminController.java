@@ -9,6 +9,7 @@ import com.hoops.api.Dto.NewTournament;
 import com.hoops.api.Dto.OpenRegistration;
 import com.hoops.api.Dto.ScorerDto;
 import com.hoops.api.Dto.TournamentDto;
+import com.hoops.api.Dto.Walkover;
 import com.hoops.common.ApiException;
 import com.hoops.match.MatchService;
 import com.hoops.team.RegistrationService;
@@ -76,6 +77,19 @@ public class AdminController {
     @ResponseStatus(HttpStatus.CREATED)
     public List<MatchDto> schedule(@PathVariable UUID tid) {
         return matches.generateSchedule(tid);
+    }
+
+    /** League + Knockout: draw the knockout from the pool tables. Knockout: pair the winners of the last round. */
+    @PostMapping("/tournaments/{tid}/schedule/next")
+    @ResponseStatus(HttpStatus.CREATED)
+    public List<MatchDto> nextRound(@PathVariable UUID tid) {
+        return matches.nextRound(tid);
+    }
+
+    /** The other team did not turn up: final, not counted as played, win points to the team that did. */
+    @PostMapping("/matches/{mid}/walkover")
+    public MatchDto walkover(@PathVariable UUID mid, @Valid @RequestBody Walkover body) {
+        return matches.walkover(mid, body.winner());
     }
 
     @PutMapping("/matches/{mid}/scorer")

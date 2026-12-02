@@ -17,6 +17,7 @@ import type {
   TournamentRules,
   TournamentTeam,
   User,
+  SchedulePlan,
 } from './types';
 
 export const mockUsers: Record<string, User> = {
@@ -61,17 +62,17 @@ const CC = { tournamentId: 'cc', tournamentName: 'College Cup' };
 export const db = {
   tournaments: [
     {
-      id: 'sl26', name: 'Summer League 2026', shortCode: 'SL', format: 'LEAGUE', status: 'IN_PROGRESS',
+      id: 'sl26', name: 'Summer League 2026', shortCode: 'SL', gameType: 'FULL_COURT', format: 'LEAGUE', status: 'IN_PROGRESS',
       startDate: '2026-11-07', endDate: '2026-12-19', venue: 'Andheri Sports Complex', teamCount: 8, maxTeams: 8,
       registrationOpen: false, rules: DEFAULT_RULES, progressLabel: 'Round 4 of 7',
     },
     {
-      id: 'cc', name: 'College Cup', shortCode: 'CC', format: 'KNOCKOUT', status: 'PUBLISHED',
+      id: 'cc', name: 'College Cup', shortCode: 'CC', gameType: 'FULL_COURT', format: 'KNOCKOUT', status: 'PUBLISHED',
       startDate: '2026-12-12', endDate: '2026-12-20', venue: 'University Gym', teamCount: 2, maxTeams: 16,
       registrationOpen: true, registrationDeadline: '2026-12-05', rules: { ...DEFAULT_RULES, periodMinutes: 8 }, progressLabel: 'Registration open',
     },
     {
-      id: 'm3', name: 'Monsoon 3x3', shortCode: '3X', format: 'GROUPS_KNOCKOUT', status: 'COMPLETED',
+      id: 'm3', name: 'Monsoon 3x3', shortCode: '3X', gameType: 'HALF_COURT', format: 'LEAGUE_KNOCKOUT', status: 'COMPLETED',
       startDate: '2026-07-10', endDate: '2026-07-24', venue: 'Bandra Courts', teamCount: 12, maxTeams: 12,
       registrationOpen: false, rules: { ...DEFAULT_RULES, periods: 1, periodMinutes: 10 }, progressLabel: 'Completed',
     },
@@ -106,7 +107,9 @@ export const db = {
       const diff = d as number;
       return {
         rank: i + 1, teamId: team.id, teamName: team.name, played: won + lost, won, lost,
-        pointsFor: 200 + diff, pointsAgainst: 200, diff, points: won * 2 + lost, qualifies: i < 4,
+        pointsFor: 200 + diff, pointsAgainst: 200, diff, points: won * 3, qualifies: i < 8,
+        walkovers: 0, ppg: Math.round(((200 + diff) / (won + lost)) * 10) / 10,
+        plusMinusPerGame: Math.round((diff / (won + lost)) * 10) / 10,
       };
     }),
   } as Record<string, Standing[]>,
@@ -254,7 +257,38 @@ export function adminDashboard(tournamentId: string): AdminTournamentDashboard |
     matches,
     registrations,
     scorers,
+    plan: mockPlan(tournament.format, (db.teams[tournamentId] ?? []).filter((x) => x.status === 'APPROVED').length),
+    next: matches.length === 0
+      ? { action: 'DRAW', label: 'Draw fixtures', hint: 'Closes registration and draws the fixtures from the approved teams.' }
+      : { action: 'NONE', label: '', hint: '' },
   };
+}
+
+/** Rough copy of ScheduleGenerator.plan in the API, for demo mode only. */
+function mockPlan(format: Tournament['format'], teams: number): SchedulePlan {
+  const pools = format !== 'LEAGUE_KNOCKOUT' ? 1 : teams <= 32 ? 4 : 8;
+  const poolSizes = Array.from({ length: pools }, (_, i) => Math.floor(teams / pools) + (i < teams % pools ? 1 : 0));
+  const summary =
+    teams < 8 ? `Needs at least 8 approved teams (${teams} so far)`
+    : format === 'LEAGUE' ? `${teams} teams, one table, then the top 8 play the quarter-final`
+    : format === 'KNOCKOUT' ? `${teams} teams, random draw into a bracket through to the final`
+    : `${teams} teams, random draw into ${pools} pools, then the top ${8 / pools} of each play the quarter-final`;
+  return { teams, pools, poolSizes, qualifiersPerPool: format === 'LEAGUE' ? 8 : format === 'LEAGUE_KNOCKOUT' ? 8 / pools : 0, bracketSize: 8, leagueMatches: 0, knockoutMatches: 7, summary };
+}
+
+export function nextRound(_tid: string): Match[] {
+  return [];
+}
+
+export function walkover(matchId: string, winner: 'home' | 'away'): Match | undefined {
+  const m = db.matches.find((x) => x.id === matchId);
+  if (m) {
+    m.walkoverWinner = winner;
+    m.status = 'FINAL';
+    m.homeScore = 0;
+    m.awayScore = 0;
+  }
+  return m;
 }
 
 export function finalizeMatch(matchId: string): Match | undefined {

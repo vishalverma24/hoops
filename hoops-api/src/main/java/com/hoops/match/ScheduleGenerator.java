@@ -1,5 +1,6 @@
 package com.hoops.match;
 
+import com.hoops.tournament.TournamentFormat;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -38,6 +39,121 @@ public final class ScheduleGenerator {
     public static <T> List<Pairing<T>> knockoutFirstRound(List<T> teams) {
         List<Pairing<T>> out = new ArrayList<>();
         for (int i = 0; i + 1 < teams.size(); i += 2) out.add(new Pairing<>(1, teams.get(i), teams.get(i + 1)));
+        return out;
+    }
+
+    // ---------- Plan: decided from the final number of approved teams ----------
+
+    /**
+     * What the draw will produce for {@code teams} approved teams.
+     * pools: 1 for a plain league or knockout. qualifiersPerPool: 0 when there is no knockout after a league.
+     */
+    public record Plan(TournamentFormat format, int teams, int pools, List<Integer> poolSizes, int qualifiersPerPool,
+                       int bracketSize, int leagueMatches, int knockoutMatches, String summary) {}
+
+    /** Every tournament ends with a quarter-final, semi-final and final, so it needs 8 teams. */
+    public static final int MIN_TEAMS = 8;
+
+    /** League + Knockout: always 4 pools (top 2 each make the 8 quarter-finalists); 8 pools past 32 teams (winners only). */
+    public static int poolCount(int teams) {
+        return teams <= 32 ? 4 : 8;
+    }
+
+    public static List<Integer> poolSizes(int teams, int pools) {
+        List<Integer> sizes = new ArrayList<>();
+        for (int i = 0; i < pools; i++) sizes.add(teams / pools + (i < teams % pools ? 1 : 0));
+        return sizes;
+    }
+
+    public static int nextPowerOfTwo(int n) {
+        int p = 1;
+        while (p < n) p <<= 1;
+        return p;
+    }
+
+    private static String plural(int n, String word) {
+        return n + " " + word + (n == 1 ? "" : "s");
+    }
+
+    /**
+     * qualifiersPerPool: how many of each table go to the quarter-final (LEAGUE: 8 from the one table;
+     * LEAGUE_KNOCKOUT: 2 per pool, or 1 with 8 pools; KNOCKOUT: 0, there is no table).
+     */
+    public static Plan plan(TournamentFormat format, int teams) {
+        if (teams < MIN_TEAMS) {
+            return new Plan(format, teams, 0, List.of(), 0, 0, 0, 0,
+                    "Needs at least " + MIN_TEAMS + " approved teams: every tournament has a quarter-final, semi-final and final ("
+                            + teams + " approved so far)");
+        }
+        switch (format) {
+            case LEAGUE -> {
+                int games = teams * (teams - 1) / 2;
+                return new Plan(format, teams, 1, List.of(teams), 8, 8, games, 7,
+                        teams + " teams, one table: everyone plays everyone once (" + plural(games, "game") + "). Top 8 go to the "
+                                + "Quarter-final, then Semi-final and Final (7 knockout games)");
+            }
+            case KNOCKOUT -> {
+                int size = nextPowerOfTwo(teams);
+                int byes = size - teams;
+                return new Plan(format, teams, 1, List.of(teams), 0, size, 0, teams - 1,
+                        teams + " teams, random draw into a bracket of " + size
+                                + (byes > 0 ? " (" + (byes == 1 ? "the top seed gets a bye" : "the top " + byes + " seeds get a bye") + ")" : "")
+                                + ", from the " + roundName(size) + " through to the Final (" + plural(teams - 1, "game") + ")");
+            }
+            default -> {
+                int pools = poolCount(teams);
+                List<Integer> sizes = poolSizes(teams, pools);
+                int perPool = 8 / pools;
+                int leagueGames = sizes.stream().mapToInt(n -> n * (n - 1) / 2).sum();
+                String poolText = pools + " pools of " + sizes.stream().sorted().map(String::valueOf).distinct()
+                        .reduce((a, b) -> a + "–" + b).orElse("");
+                return new Plan(format, teams, pools, sizes, perPool, 8, leagueGames, 7,
+                        teams + " teams, random draw into " + poolText + " (" + plural(leagueGames, "pool game") + "). "
+                                + (perPool == 1 ? "Each pool winner goes" : "Top " + perPool + " of each pool go")
+                                + " to the Quarter-final, then Semi-final and Final (7 knockout games)");
+            }
+        }
+    }
+
+    // ---------- Knockout brackets ----------
+
+    /** "Final", "Semi-final", "Quarter-final", or "Round of N" for a round that starts with {@code teamsInRound} places. */
+    public static String roundName(int teamsInRound) {
+        return switch (teamsInRound) {
+            case 2 -> "Final";
+            case 4 -> "Semi-final";
+            case 8 -> "Quarter-final";
+            default -> "Round of " + teamsInRound;
+        };
+    }
+
+    /**
+     * Seeds in bracket order for a bracket of {@code size} (a power of two): 1 v size, then the
+     * halves mirror so seeds 1 and 2 can only meet in the final. For 8: 1,8,4,5,2,7,3,6.
+     * Slot s of the first round is positions 2s and 2s+1; a seed above the team count is a bye.
+     */
+    public static int[] bracketOrder(int size) {
+        int[] order = {1};
+        while (order.length < size) {
+            int n = order.length * 2;
+            int[] next = new int[n];
+            for (int i = 0; i < order.length; i++) {
+                next[2 * i] = order[i];
+                next[2 * i + 1] = n + 1 - order[i];
+            }
+            order = next;
+        }
+        return order;
+    }
+
+    /** One first-round slot: the two seeds, either of which may be above {@code teams} (a bye). */
+    public record Slot(int index, int seedA, int seedB) {}
+
+    public static List<Slot> firstRoundSlots(int teams) {
+        int size = nextPowerOfTwo(teams);
+        int[] order = bracketOrder(size);
+        List<Slot> out = new ArrayList<>();
+        for (int s = 0; s < size / 2; s++) out.add(new Slot(s, order[2 * s], order[2 * s + 1]));
         return out;
     }
 }

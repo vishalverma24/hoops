@@ -35,6 +35,12 @@ public class Team {
     @Enumerated(EnumType.STRING)
     private RegistrationStatus status = RegistrationStatus.PENDING;
 
+    /** Pool letter (A, B, ...) once the schedule is drawn; null in a plain league or knockout. */
+    private String pool;
+
+    /** Knockout seed (1 = top). Random draw in a knockout, pool finish in League + Knockout. */
+    private Integer seed;
+
     private Instant createdAt = Instant.now();
 
     public Team(Tournament tournament, String name, String shortCode, RegistrationStatus status) {

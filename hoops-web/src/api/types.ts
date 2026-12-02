@@ -23,7 +23,15 @@ export interface SignupRequest {
 
 // ---------- Tournament ----------
 
-export type TournamentFormat = 'LEAGUE' | 'KNOCKOUT' | 'GROUPS_KNOCKOUT';
+export type TournamentFormat = 'LEAGUE' | 'KNOCKOUT' | 'LEAGUE_KNOCKOUT';
+
+/** FULL_COURT = 5v5, HALF_COURT = 3x3. Baskets are 1, 2 and 3 on both. */
+export type GameType = 'FULL_COURT' | 'HALF_COURT';
+
+export const GAME_TYPE_LABEL: Record<GameType, string> = {
+  FULL_COURT: 'Full court (5v5)',
+  HALF_COURT: 'Half court (3x3)',
+};
 export type TournamentStatus = 'DRAFT' | 'PUBLISHED' | 'IN_PROGRESS' | 'COMPLETED';
 
 export interface TournamentRules {
@@ -40,6 +48,7 @@ export interface Tournament {
   id: string;
   name: string;
   shortCode: string;
+  gameType: GameType;
   format: TournamentFormat;
   status: TournamentStatus;
   startDate: string; // yyyy-mm-dd
@@ -55,6 +64,7 @@ export interface Tournament {
 
 export interface NewTournament {
   name: string;
+  gameType: GameType;
   format: TournamentFormat;
   startDate: string;
   endDate: string;
@@ -67,7 +77,7 @@ export interface NewTournament {
 export const FORMAT_LABEL: Record<TournamentFormat, string> = {
   LEAGUE: 'League',
   KNOCKOUT: 'Knockout',
-  GROUPS_KNOCKOUT: 'Groups + Knockout',
+  LEAGUE_KNOCKOUT: 'League + Knockout',
 };
 
 // ---------- Teams and registration ----------
@@ -119,6 +129,11 @@ export interface Match {
   tournamentId: string;
   tournamentName: string;
   round: string;
+  stage?: 'LEAGUE' | 'KNOCKOUT';
+  /** League games inside a pool (League + Knockout). */
+  pool?: string;
+  /** Knockout: 1 = first round. */
+  bracketRound?: number;
   court: string;
   scheduledAt: string; // ISO
   status: MatchStatus;
@@ -134,6 +149,8 @@ export interface Match {
   scorerId?: string;
   scorerName?: string;
   version: number; // optimistic locking (@Version on Match)
+  /** Walkover: the side that turned up. Final at 0-0, not counted as played. */
+  walkoverWinner?: Side;
 }
 
 export interface Standing {
@@ -148,6 +165,14 @@ export interface Standing {
   diff: number;
   points: number;
   qualifies: boolean;
+  /** Pool letter in League + Knockout; absent for a single table. */
+  pool?: string;
+  /** Walkover wins: +3 points each, not counted in played, PPG or +/- per game. */
+  walkovers: number;
+  /** Points scored per game (tiebreak 1). */
+  ppg: number;
+  /** (Points for − against) per game (tiebreak 2). */
+  plusMinusPerGame: number;
 }
 
 export interface Player {
@@ -236,4 +261,26 @@ export interface AdminTournamentDashboard {
   matches: Match[];
   registrations: Registration[];
   scorers: Scorer[];
+  /** How the draw works out for the current number of approved teams. */
+  plan: SchedulePlan;
+  /** What the schedule button does next. */
+  next: ScheduleState;
+}
+
+export interface SchedulePlan {
+  teams: number;
+  pools: number;
+  poolSizes: number[];
+  qualifiersPerPool: number;
+  bracketSize: number;
+  leagueMatches: number;
+  knockoutMatches: number;
+  summary: string;
+}
+
+/** DRAW: first draw. NEXT_ROUND: draw the knockout / next knockout round. WAIT: games still to finish. NONE: nothing to do. */
+export interface ScheduleState {
+  action: 'DRAW' | 'NEXT_ROUND' | 'WAIT' | 'NONE';
+  label: string;
+  hint: string;
 }

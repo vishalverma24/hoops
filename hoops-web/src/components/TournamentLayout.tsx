@@ -48,7 +48,7 @@ export default function TournamentLayout() {
                   <StatusPill status={tournamentPill(tournament)} />
                 </div>
                 <span className="text-[13px] text-muted">
-                  {FORMAT_LABEL[tournament.format]} · {formatDateRange(tournament.startDate, tournament.endDate)} · {tournament.venue}
+                  {tournament.gameType === 'HALF_COURT' ? '3x3 · ' : ''}{FORMAT_LABEL[tournament.format]} · {formatDateRange(tournament.startDate, tournament.endDate)} · {tournament.venue}
                 </span>
               </div>
               {role === 'ADMIN' && (

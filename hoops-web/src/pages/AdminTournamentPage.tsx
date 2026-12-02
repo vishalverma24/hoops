@@ -1,5 +1,6 @@
 import { Link, useParams } from 'react-router-dom';
-import { useAdminTournament, useAssignScorer, useDecideRegistration, useGenerateSchedule, useSetRegistrationOpen } from '../api/hooks';
+import { useAdminTournament, useAssignScorer, useDecideRegistration, useGenerateSchedule, useNextRound, useSetRegistrationOpen, useWalkover } from '../api/hooks';
+import { FORMAT_LABEL, GAME_TYPE_LABEL } from '../api/types';
 import { BackHeader, Kpi, QueryState, StatusPill } from '../components/ui';
 import { formatDay, formatTime, periodLabel } from '../lib/scoring';
 
@@ -11,7 +12,9 @@ export default function AdminTournamentPage() {
   const assign = useAssignScorer(tournamentId);
   const setOpen = useSetRegistrationOpen(tournamentId);
   const schedule = useGenerateSchedule(tournamentId);
-  const actionError = (setOpen.error ?? schedule.error ?? decide.error ?? assign.error) as Error | null;
+  const next = useNextRound(tournamentId);
+  const walkover = useWalkover(tournamentId);
+  const actionError = (setOpen.error ?? schedule.error ?? next.error ?? decide.error ?? assign.error) as Error | null;
 
   const pending = data?.registrations.filter((r) => r.status === 'PENDING') ?? [];
 
@@ -35,6 +38,54 @@ export default function AdminTournamentPage() {
           </div>
 
           <section className="card mx-5 flex flex-col gap-3 p-5 md:mx-8">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-col gap-0.5">
+                <h2 className="text-base font-extrabold">Fixtures</h2>
+                <span className="text-xs text-muted">
+                  {GAME_TYPE_LABEL[data.tournament.gameType]} · {FORMAT_LABEL[data.tournament.format]}
+                </span>
+              </div>
+              {data.next.action === 'DRAW' && (
+                <button
+                  className="btn-primary"
+                  disabled={schedule.isPending || data.plan.teams < 2}
+                  onClick={() => {
+                    if (window.confirm(`Draw the fixtures now?\n\n${data.plan.summary}\n\nThis closes registration. Teams approved later won't be included.`)) schedule.mutate();
+                  }}
+                >
+                  {schedule.isPending ? 'Drawing…' : data.next.label}
+                </button>
+              )}
+              {(data.next.action === 'NEXT_ROUND' || data.next.action === 'WAIT') && (
+                <button className="btn-primary" disabled={next.isPending || data.next.action === 'WAIT'} onClick={() => next.mutate()}>
+                  {next.isPending ? 'Drawing…' : data.next.label}
+                </button>
+              )}
+            </div>
+            {data.next.action === 'DRAW' ? (
+              <div className="rounded-[10px] bg-raised px-3.5 py-3 text-sm">
+                <span className="font-bold">With {data.plan.teams} approved team{data.plan.teams === 1 ? '' : 's'} now: </span>
+                {data.plan.summary}.
+                {data.plan.pools > 1 && (
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {data.plan.poolSizes.map((n, i) => (
+                      <span key={i} className="rounded-full bg-surface px-2.5 py-1 text-xs font-bold">
+                        Pool {String.fromCharCode(65 + i)} · {n} teams
+                      </span>
+                    ))}
+                  </div>
+                )}
+                <p className="mt-2 text-xs text-muted">Pools and pairings are a random draw. The plan updates as you approve teams.</p>
+              </div>
+            ) : (
+              data.next.hint && <p className="text-sm text-muted">{data.next.hint}</p>
+            )}
+            {(schedule.error || next.error) && (
+              <p role="alert" className="text-sm font-semibold text-live">{((schedule.error ?? next.error) as Error).message}</p>
+            )}
+          </section>
+
+          <section className="card mx-5 flex flex-col gap-3 p-5 md:mx-8">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-base font-extrabold">Registrations · {pending.length} pending</h2>
               <div className="flex gap-2">
@@ -43,17 +94,7 @@ export default function AdminTournamentPage() {
                     {data.tournament.registrationOpen ? 'Close registration' : 'Reopen registration'}
                   </button>
                 )}
-                {data.matches.length === 0 && (
-                  <button
-                    className="btn-primary"
-                    disabled={schedule.isPending}
-                    onClick={() => {
-                      if (window.confirm('Generate the schedule from the approved teams? This also closes registration.')) schedule.mutate();
-                    }}
-                  >
-                    {schedule.isPending ? 'Generating…' : 'Generate schedule'}
-                  </button>
-                )}
+
               </div>
             </div>
             {actionError && <p role="alert" className="text-sm font-semibold text-live">{actionError.message}</p>}
@@ -83,7 +124,7 @@ export default function AdminTournamentPage() {
           <section className="card mx-5 px-2 pb-1 pt-2 md:mx-8">
             <h2 className="p-3 text-base font-extrabold">Matches and scorers</h2>
             {data.matches.length === 0 ? (
-              <p className="px-3 pb-4 text-sm text-muted">No matches yet. Approve teams, then generate the schedule.</p>
+              <p className="px-3 pb-4 text-sm text-muted">No matches yet. Approve teams, then draw the fixtures.</p>
             ) : (
               <div className="overflow-x-auto">
                 <table className="num w-full whitespace-nowrap text-sm">
@@ -117,10 +158,34 @@ export default function AdminTournamentPage() {
                           )}
                         </td>
                         <td className="px-3">
-                          <StatusPill status={m.status} label={m.status === 'LIVE' ? `Live · ${periodLabel(m.period)}` : undefined} />
+                          <StatusPill status={m.status} label={m.walkoverWinner ? 'Walkover' : m.status === 'LIVE' ? `Live · ${periodLabel(m.period)}` : undefined} />
                         </td>
-                        <td className="px-3 font-extrabold">{m.status === 'SCHEDULED' ? <span className="text-muted">–</span> : `${m.homeScore}–${m.awayScore}`}</td>
+                        <td className="px-3 font-extrabold">
+                          {m.walkoverWinner ? (
+                            <span className={m.walkoverWinner === 'home' ? 'text-home' : 'text-away'}>W/O {m.walkoverWinner === 'home' ? m.home.name : m.away.name}</span>
+                          ) : m.status === 'SCHEDULED' ? <span className="text-muted">–</span> : `${m.homeScore}–${m.awayScore}`}
+                        </td>
                         <td className="px-3 text-[13px] font-bold">
+                          {m.status === 'SCHEDULED' && (
+                            <select
+                              aria-label={`Walkover for ${m.home.name} vs ${m.away.name}`}
+                              className="input mr-3 min-h-[36px] w-36 py-1 text-sm"
+                              value=""
+                              disabled={walkover.isPending}
+                              onChange={(e) => {
+                                const side = e.target.value as 'home' | 'away';
+                                const shown = side === 'home' ? m.home.name : m.away.name;
+                                const absent = side === 'home' ? m.away.name : m.home.name;
+                                if (window.confirm(`${absent} did not turn up? ${shown} gets the win (+3), not counted as played.`)) {
+                                  walkover.mutate({ matchId: m.id, winner: side });
+                                }
+                              }}
+                            >
+                              <option value="" disabled>Walkover…</option>
+                              <option value="home">{m.home.name} showed up</option>
+                              <option value="away">{m.away.name} showed up</option>
+                            </select>
+                          )}
                           {m.status === 'FINAL' ? (
                             <button className="text-accent">Correct result</button>
                           ) : (

@@ -1,11 +1,20 @@
 package com.hoops.match;
 
+import com.hoops.tournament.GameType;
+
+/**
+ * FT_MADE = 1, FG2 = 2, FG3 = 3 on both full court and half court (3x3).
+ * The court type is passed in so a different scoring can be added later in one place.
+ */
 public enum EventType {
-    FG2(2), FG3(3), FT_MADE(1), FT_MISS(0), MISS(0), FOUL(0), REBOUND(0), ASSIST(0), STEAL(0), BLOCK(0), TURNOVER(0), TIMEOUT(0);
+    FG2, FG3, FT_MADE, FT_MISS, MISS, FOUL, REBOUND, ASSIST, STEAL, BLOCK, TURNOVER, TIMEOUT;
 
-    public final int points;
-
-    EventType(int points) {
-        this.points = points;
+    public int points(GameType gameType) {
+        return switch (this) {
+            case FG2 -> 2;
+            case FG3 -> 3;
+            case FT_MADE -> 1;
+            default -> 0;
+        };
     }
 }

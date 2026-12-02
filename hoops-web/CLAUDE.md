@@ -110,3 +110,12 @@ GET|POST /admin/scorers
   admin creates tournaments + scorer accounts, approves teams, closes registration, generates schedule, assigns scorers.
 - Placeholders: correct a final result, remove player, box score, email invites.
 - Later: PWA install (vite-plugin-pwa), knockout bracket view, upgrade Vite to the current major (npm audit warnings).
+
+## Court types and formats
+
+- Court: Full court (5v5) or Half court (3x3); baskets are 1/2/3 on both. Use `pointsFor(type, gameType)` from
+  `lib/scoring.ts`; never hard-code point values.
+- Formats: League (table, top 8 to QF), Knockout, League + Knockout (4 pools, top 2 each to QF). Every tournament
+  has QF → SF → Final, so at least 8 teams. Pools, byes and brackets are decided when the Admin draws the fixtures.
+- Table: win 3, loss 0; ties by PPG, then +/- per game. Walkover (`Match.walkoverWinner`): +3 to the team that
+  showed up, not counted as played; admins set it from the admin tournament page.

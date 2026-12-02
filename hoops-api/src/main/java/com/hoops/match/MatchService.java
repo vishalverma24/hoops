@@ -9,8 +9,11 @@ import com.hoops.api.Dto.PeriodScores;
 import com.hoops.api.Dto.PlayerDto;
 import com.hoops.api.Dto.RegistrationDto;
 import com.hoops.api.Dto.RostersDto;
+import com.hoops.api.Dto.SchedulePlanDto;
+import com.hoops.api.Dto.ScheduleStateDto;
 import com.hoops.api.Dto.ScorerDto;
 import com.hoops.common.ApiException;
+import com.hoops.standings.StandingsService;
 import com.hoops.security.AuthUser;
 import com.hoops.team.RegistrationService;
 import com.hoops.team.RegistrationStatus;
@@ -34,6 +37,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Stream;
@@ -54,11 +58,13 @@ public class MatchService {
     private final TournamentService tournaments;
     private final RegistrationService registrations;
     private final LiveService live;
+    private final StandingsService standings;
     private final ZoneId zone;
 
     public MatchService(MatchRepository matches, MatchEventRepository events, TeamRepository teams,
                         TeamMemberRepository members, UserRepository users, TournamentService tournaments,
-                        RegistrationService registrations, LiveService live, @Value("${app.zone}") String zone) {
+                        RegistrationService registrations, LiveService live, StandingsService standings,
+                        @Value("${app.zone}") String zone) {
         this.matches = matches;
         this.events = events;
         this.teams = teams;
@@ -67,6 +73,7 @@ public class MatchService {
         this.tournaments = tournaments;
         this.registrations = registrations;
         this.live = live;
+        this.standings = standings;
         this.zone = ZoneId.of(zone);
     }
 
@@ -133,6 +140,7 @@ public class MatchService {
         requireCanScore(me, m);
         if (m.getStatus() == MatchStatus.FINAL) throw ApiException.conflict("Match is already final");
         if (m.getStatus() == MatchStatus.SCHEDULED) start(m);
+        if (m.getWalkoverWinner() != null) throw ApiException.conflict("Match was a walkover");
 
         MatchEvent e = new MatchEvent();
         e.setMatch(m);
@@ -152,7 +160,7 @@ public class MatchService {
             e.setJerseyNo(member.getJerseyNo());
         }
 
-        m.addPoints(in.side(), in.type().points);
+        m.addPoints(in.side(), in.type().points(m.getTournament().getGameType()));
         m.setPeriod(Math.max(m.getPeriod(), in.period()));
         if (in.clock() != null) m.setClock(in.clock());
         MatchEvent saved = events.save(e);
@@ -170,7 +178,7 @@ public class MatchService {
         Match m = e.getMatch();
         requireCanScore(me, m);
         if (m.getStatus() == MatchStatus.FINAL && !me.isAdmin()) throw ApiException.conflict("Match is final; ask the Admin to correct it");
-        m.addPoints(e.getSide(), -e.getType().points);
+        m.addPoints(e.getSide(), -e.getType().points(m.getTournament().getGameType()));
         events.delete(e);
         afterCommit(() -> live.publish(matchId, "score"));
     }
@@ -184,9 +192,8 @@ public class MatchService {
         m.setStatus(MatchStatus.FINAL);
         m.setClock(null);
         Tournament t = m.getTournament();
-        if (matches.countByTournamentIdAndStatusNot(t.getId(), MatchStatus.FINAL) <= 1) { // this one is the last
-            t.setStatus(TournamentStatus.COMPLETED);
-        }
+        // Every tournament ends with a final, so only the final completes it.
+        if (m.getStage() == Stage.KNOCKOUT && "Final".equals(m.getRound())) t.setStatus(TournamentStatus.COMPLETED);
         afterCommit(() -> live.publish(matchId, "score"));
         return toDto(m);
     }
@@ -226,34 +233,243 @@ public class MatchService {
                 .toList();
     }
 
+    // ---------- Schedule: drawn from the final number of approved teams ----------
+
+    /** How the draw would work out right now, for the Admin to preview before drawing. */
+    public SchedulePlanDto plan(Tournament t) {
+        int n = (int) teams.countByTournamentIdAndStatus(t.getId(), RegistrationStatus.APPROVED);
+        var p = ScheduleGenerator.plan(t.getFormat(), n);
+        return new SchedulePlanDto(p.teams(), p.pools(), p.poolSizes(), p.qualifiersPerPool(), p.bracketSize(),
+                p.leagueMatches(), p.knockoutMatches(), p.summary());
+    }
+
     /**
-     * League: single round robin, one round per week from the start date.
-     * Knockout / groups: first round only, in registration order (seed later rounds by hand).
-     * Two courts in parallel, games every 90 minutes from 10:00 local time.
+     * The draw. Closes registration, shuffles the approved teams, then:
+     * LEAGUE: one round robin. KNOCKOUT: random seeds, first round with byes for the top seeds.
+     * LEAGUE_KNOCKOUT: pools sized from the team count, round robin inside each pool; the knockout is
+     * drawn later from the pool tables ({@link #nextRound}).
+     * Games: one round per week from the start date, two courts, every 90 minutes from 10:00.
      */
     @Transactional
     public List<MatchDto> generateSchedule(UUID tournamentId) {
         Tournament t = tournaments.require(tournamentId);
         if (matches.existsByTournamentId(tournamentId)) throw ApiException.conflict("This tournament already has a schedule");
-        List<Team> approved = teams.findByTournamentIdAndStatusOrderByCreatedAt(tournamentId, RegistrationStatus.APPROVED);
-        if (approved.size() < 2) throw ApiException.conflict("Approve at least 2 teams first");
-
-        List<ScheduleGenerator.Pairing<Team>> pairings = t.getFormat() == TournamentFormat.LEAGUE
-                ? ScheduleGenerator.roundRobin(approved)
-                : ScheduleGenerator.knockoutFirstRound(approved);
-
-        Map<Integer, Integer> slotInRound = new HashMap<>();
-        List<Match> created = new ArrayList<>();
-        for (var p : pairings) {
-            int i = slotInRound.merge(p.round(), 1, Integer::sum) - 1;
-            LocalDate day = t.getStartDate().plusWeeks(p.round() - 1L);
-            LocalTime time = LocalTime.of(10, 0).plusMinutes(90L * (i / 2));
-            OffsetDateTime at = day.atTime(time).atZone(zone).toOffsetDateTime();
-            String round = t.getFormat() == TournamentFormat.LEAGUE ? "Round " + p.round() : "Round 1";
-            created.add(new Match(t, round, "Court " + (i % 2 + 1), at, p.home(), p.away()));
+        List<Team> approved = new ArrayList<>(teams.findByTournamentIdAndStatusOrderByCreatedAt(tournamentId, RegistrationStatus.APPROVED));
+        if (approved.size() < ScheduleGenerator.MIN_TEAMS) {
+            throw ApiException.conflict("Approve at least " + ScheduleGenerator.MIN_TEAMS
+                    + " teams first: every tournament has a quarter-final, semi-final and final");
         }
+
         t.setRegistrationOpen(false);
+        Collections.shuffle(approved);
+        approved.forEach(x -> { x.setPool(null); x.setSeed(null); });
+
+        List<Match> created = new ArrayList<>();
+        switch (t.getFormat()) {
+            case LEAGUE -> created.addAll(leagueGames(t, approved, null, 0));
+            case KNOCKOUT -> {
+                for (int i = 0; i < approved.size(); i++) approved.get(i).setSeed(i + 1);
+                created.addAll(firstKnockoutRound(t, approved, t.getStartDate()));
+            }
+            case LEAGUE_KNOCKOUT -> {
+                int pools = ScheduleGenerator.poolCount(approved.size());
+                for (int i = 0; i < approved.size(); i++) approved.get(i).setPool(poolName(i % pools));
+                for (int p = 0; p < pools; p++) {
+                    String pool = poolName(p);
+                    List<Team> inPool = approved.stream().filter(x -> pool.equals(x.getPool())).toList();
+                    created.addAll(leagueGames(t, inPool, pool, p));
+                }
+            }
+        }
+        // Two courts, 90 minutes apart: lay out every game of the same day in order.
+        Map<LocalDate, Integer> slotOfDay = new HashMap<>();
+        for (Match m : created) {
+            LocalDate day = m.getScheduledAt().atZoneSameInstant(zone).toLocalDate();
+            int i = slotOfDay.merge(day, 1, Integer::sum) - 1;
+            m.setScheduledAt(at(day, i));
+            m.setCourt("Court " + (i % 2 + 1));
+        }
         return matches.saveAll(created).stream().map(m -> toDto(m, Collections.emptyList())).toList();
+    }
+
+    /**
+     * Moves the knockout on. League + Knockout with no knockout yet: needs every pool game final, then seeds
+     * the qualifiers (pool winners first, runners-up after) and draws the first knockout round.
+     * Otherwise: needs every game of the latest knockout round final, then pairs the winners.
+     * After the final, the tournament is marked completed.
+     */
+    @Transactional
+    public List<MatchDto> nextRound(UUID tournamentId) {
+        Tournament t = tournaments.require(tournamentId);
+        List<Match> all = matches.findByTournamentIdOrderByScheduledAt(tournamentId);
+        if (all.isEmpty()) throw ApiException.conflict("Draw the schedule first");
+        List<Match> knockout = all.stream().filter(m -> m.getStage() == Stage.KNOCKOUT).toList();
+        LocalDate lastDay = all.stream().map(m -> m.getScheduledAt().atZoneSameInstant(zone).toLocalDate())
+                .max(LocalDate::compareTo).orElse(t.getStartDate());
+
+        if (knockout.isEmpty()) {
+            if (t.getFormat() == TournamentFormat.KNOCKOUT) throw ApiException.conflict("Nothing to draw yet");
+            long open = all.stream().filter(m -> m.getStatus() != MatchStatus.FINAL).count();
+            if (open > 0) throw ApiException.conflict(open + " league game" + (open == 1 ? " is" : "s are") + " not final yet");
+            List<Team> approved = teams.findByTournamentIdAndStatusOrderByCreatedAt(tournamentId, RegistrationStatus.APPROVED);
+            int perPool = ScheduleGenerator.plan(t.getFormat(), approved.size()).qualifiersPerPool();
+            List<String> pools = approved.stream().map(Team::getPool).filter(Objects::nonNull).distinct().sorted().toList();
+            Map<String, Team> byId = new HashMap<>();
+            approved.forEach(x -> { byId.put(x.getId().toString(), x); x.setSeed(null); });
+            // Seeds: all pool winners (A1, B1, ...), then all runners-up, and so on. With the bracket order
+            // this keeps teams from the same pool apart until as late as possible.
+            List<Team> seeded = new ArrayList<>();
+            if (t.getFormat() == TournamentFormat.LEAGUE) {
+                // Top 8 of the one table, seeded by finishing place.
+                standings.standings(t).stream().limit(perPool).forEach(row -> seeded.add(byId.get(row.teamId())));
+            } else {
+                for (int place = 0; place < perPool; place++) {
+                    for (String pool : pools) {
+                        List<String> order = standings.poolOrder(t, pool);
+                        if (place < order.size()) seeded.add(byId.get(order.get(place)));
+                    }
+                }
+            }
+            for (int i = 0; i < seeded.size(); i++) seeded.get(i).setSeed(i + 1);
+            return saveScheduled(firstKnockoutRound(t, seeded, lastDay.plusWeeks(1)));
+        }
+
+        int round = knockout.stream().mapToInt(Match::getBracketRound).max().orElse(1);
+        List<Match> current = knockout.stream().filter(m -> m.getBracketRound() == round).toList();
+        long open = current.stream().filter(m -> m.getStatus() != MatchStatus.FINAL).count();
+        if (open > 0) throw ApiException.conflict(open + " game" + (open == 1 ? "" : "s") + " in the " + current.get(0).getRound() + " still to finish");
+
+        List<Team> seeded = teams.findByTournamentIdAndStatusOrderByCreatedAt(tournamentId, RegistrationStatus.APPROVED).stream()
+                .filter(x -> x.getSeed() != null).sorted(java.util.Comparator.comparing(Team::getSeed)).toList();
+        int size = ScheduleGenerator.nextPowerOfTwo(seeded.size());
+        int slotsThisRound = size >> round; // round 1 has size/2 slots
+        if (slotsThisRound <= 1) {
+            t.setStatus(TournamentStatus.COMPLETED); // the final is done
+            return List.of();
+        }
+        // Winner of each slot of this round (round 1 slots without a game are byes).
+        Map<Integer, Team> winners = new HashMap<>();
+        for (Match m : current) winners.put(m.getBracketRound() == round ? m.getBracketSlot() : -1, winner(m));
+        if (round == 1) {
+            for (var slot : ScheduleGenerator.firstRoundSlots(seeded.size())) {
+                if (!winners.containsKey(slot.index())) {
+                    int seed = Math.min(slot.seedA(), slot.seedB());
+                    winners.put(slot.index(), seeded.get(seed - 1));
+                }
+            }
+        }
+        int nextSlots = slotsThisRound / 2;
+        String name = ScheduleGenerator.roundName(nextSlots * 2);
+        LocalDate day = lastDay.plusWeeks(1);
+        List<Match> created = new ArrayList<>();
+        for (int s = 0; s < nextSlots; s++) {
+            Team a = winners.get(2 * s);
+            Team b = winners.get(2 * s + 1);
+            Match m = new Match(t, name, "Court 1", day.atStartOfDay(zone).toOffsetDateTime(), a, b);
+            m.setStage(Stage.KNOCKOUT);
+            m.setBracketRound(round + 1);
+            m.setBracketSlot(s);
+            created.add(m);
+        }
+        return saveScheduled(created);
+    }
+
+    private List<Match> leagueGames(Tournament t, List<Team> list, String pool, int poolIndex) {
+        List<Match> out = new ArrayList<>();
+        for (var p : ScheduleGenerator.roundRobin(list)) {
+            LocalDate day = t.getStartDate().plusWeeks(p.round() - 1L);
+            Match m = new Match(t, "Round " + p.round(), "Court 1", day.atStartOfDay(zone).toOffsetDateTime(), p.home(), p.away());
+            m.setStage(Stage.LEAGUE);
+            m.setPool(pool);
+            out.add(m);
+        }
+        return out;
+    }
+
+    /** First knockout round for teams already seeded 1..n (list in seed order). Byes create no game. */
+    private List<Match> firstKnockoutRound(Tournament t, List<Team> bySeed, LocalDate day) {
+        List<Team> ordered = bySeed.stream().sorted(java.util.Comparator.comparing(Team::getSeed)).toList();
+        int n = ordered.size();
+        String name = ScheduleGenerator.roundName(ScheduleGenerator.nextPowerOfTwo(n));
+        List<Match> out = new ArrayList<>();
+        for (var slot : ScheduleGenerator.firstRoundSlots(n)) {
+            if (slot.seedA() > n || slot.seedB() > n) continue; // bye: the top seed goes straight through
+            Match m = new Match(t, name, "Court 1", day.atStartOfDay(zone).toOffsetDateTime(),
+                    ordered.get(slot.seedA() - 1), ordered.get(slot.seedB() - 1));
+            m.setStage(Stage.KNOCKOUT);
+            m.setBracketRound(1);
+            m.setBracketSlot(slot.index());
+            out.add(m);
+        }
+        return out;
+    }
+
+    private List<MatchDto> saveScheduled(List<Match> created) {
+        for (int i = 0; i < created.size(); i++) {
+            Match m = created.get(i);
+            LocalDate day = m.getScheduledAt().atZoneSameInstant(zone).toLocalDate();
+            m.setScheduledAt(at(day, i));
+            m.setCourt("Court " + (i % 2 + 1));
+        }
+        return matches.saveAll(created).stream().map(m -> toDto(m, Collections.emptyList())).toList();
+    }
+
+    private OffsetDateTime at(LocalDate day, int slot) {
+        return day.atTime(LocalTime.of(10, 0).plusMinutes(90L * (slot / 2))).atZone(zone).toOffsetDateTime();
+    }
+
+    private static Team winner(Match m) {
+        if (m.getWalkoverWinner() != null) return m.team(m.getWalkoverWinner());
+        return m.getHomeScore() >= m.getAwayScore() ? m.getHomeTeam() : m.getAwayTeam();
+    }
+
+    /**
+     * Walkover: the other team did not turn up. Admin only. The game becomes final at 0-0 and is not counted as
+     * played; the team that showed up gets the win points (and advances in a knockout).
+     */
+    @Transactional
+    public MatchDto walkover(UUID matchId, Side winner) {
+        Match m = require(matchId);
+        if (m.getStatus() == MatchStatus.FINAL) throw ApiException.conflict("Match is already final");
+        if (m.getStatus() == MatchStatus.LIVE) throw ApiException.conflict("Match has started: finalise it instead");
+        m.setWalkoverWinner(winner);
+        m.setHomeScore(0);
+        m.setAwayScore(0);
+        m.setStatus(MatchStatus.FINAL);
+        m.setClock(null);
+        if (m.getStage() == Stage.KNOCKOUT && "Final".equals(m.getRound())) m.getTournament().setStatus(TournamentStatus.COMPLETED);
+        afterCommit(() -> live.publish(matchId, "score"));
+        return toDto(m);
+    }
+
+    private static String poolName(int i) {
+        return String.valueOf((char) ('A' + i));
+    }
+
+    /** What the Admin's schedule button should do next. */
+    private ScheduleStateDto nextAction(Tournament t, List<Match> list) {
+        if (list.isEmpty()) {
+            return new ScheduleStateDto("DRAW", "Draw fixtures",
+                    "Closes registration and draws the fixtures from the approved teams.");
+        }
+        List<Match> knockout = list.stream().filter(m -> m.getStage() == Stage.KNOCKOUT).toList();
+        if (knockout.isEmpty()) {
+            long open = list.stream().filter(m -> m.getStatus() != MatchStatus.FINAL).count();
+            String from = t.getFormat() == TournamentFormat.LEAGUE ? "the top 8 of the table" : "the pool tables";
+            return new ScheduleStateDto(open == 0 ? "NEXT_ROUND" : "WAIT", "Draw quarter-final",
+                    open == 0 ? "All league games are final: seed the quarter-final from " + from + "."
+                            : open + " league game" + (open == 1 ? "" : "s") + " left before the quarter-final can be drawn.");
+        }
+        int round = knockout.stream().mapToInt(Match::getBracketRound).max().orElse(1);
+        List<Match> current = knockout.stream().filter(m -> m.getBracketRound() == round).toList();
+        long open = current.stream().filter(m -> m.getStatus() != MatchStatus.FINAL).count();
+        String name = current.get(0).getRound();
+        if ("Final".equals(name)) {
+            return open == 0 ? new ScheduleStateDto("NONE", "", "The final is done.")
+                    : new ScheduleStateDto("WAIT", "Next round", "Final still to play.");
+        }
+        return new ScheduleStateDto(open == 0 ? "NEXT_ROUND" : "WAIT", "Draw next round",
+                open == 0 ? name + " finished: pair the winners." : open + " game" + (open == 1 ? "" : "s") + " left in the " + name + ".");
     }
 
     public AdminDashboardDto dashboard(UUID tournamentId) {
@@ -268,7 +484,8 @@ public class MatchService {
                 list.stream().filter(m -> m.getStatus() == MatchStatus.SCHEDULED && m.getScheduledAt().isBefore(threeHoursAgo)).count(),
                 list.stream().filter(m -> m.getStatus() != MatchStatus.FINAL && m.getScorer() == null).count(),
                 regs.stream().filter(r -> r.status() == RegistrationStatus.PENDING).count());
-        return new AdminDashboardDto(tournaments.toDto(t), kpis, list.stream().map(this::toDto).toList(), regs, scorers());
+        return new AdminDashboardDto(tournaments.toDto(t), kpis, list.stream().map(this::toDto).toList(), regs, scorers(),
+                plan(t), nextAction(t, list));
     }
 
     // ---------- Mapping ----------
@@ -285,9 +502,10 @@ public class MatchService {
         int awayFouls = 0;
         for (MatchEvent e : evs) {
             int idx = e.getPeriod() - 1;
-            if (idx >= 0 && idx < periods && e.getType().points > 0) {
+            int pts = e.getType().points(m.getTournament().getGameType());
+            if (idx >= 0 && idx < periods && pts > 0) {
                 List<Integer> side = e.getSide() == Side.home ? home : away;
-                side.set(idx, side.get(idx) + e.getType().points);
+                side.set(idx, side.get(idx) + pts);
             }
             if (e.getType() == EventType.FOUL && e.getPeriod() == m.getPeriod()) {
                 if (e.getSide() == Side.home) homeFouls++;
@@ -301,10 +519,11 @@ public class MatchService {
         }
         AppUser scorer = m.getScorer();
         return new MatchDto(m.getId().toString(), m.getTournament().getId().toString(), m.getTournament().getName(),
-                m.getRound(), m.getCourt(), m.getScheduledAt(), m.getStatus(), m.getPeriod(), m.getClock(),
+                m.getRound(), m.getStage(), m.getPool(), m.getBracketRound(), m.getCourt(), m.getScheduledAt(), m.getStatus(), m.getPeriod(), m.getClock(),
                 RegistrationService.ref(m.getHomeTeam()), RegistrationService.ref(m.getAwayTeam()), m.getHomeScore(),
                 m.getAwayScore(), homeFouls, awayFouls, new PeriodScores(home, away),
-                scorer == null ? null : scorer.getId().toString(), scorer == null ? null : scorer.getName(), m.getVersion());
+                scorer == null ? null : scorer.getId().toString(), scorer == null ? null : scorer.getName(), m.getVersion(),
+                m.getWalkoverWinner());
     }
 
     static MatchEventDto eventDto(MatchEvent e) {

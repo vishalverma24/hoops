@@ -17,8 +17,8 @@ import lombok.Setter;
 public class TournamentRules {
     @Min(1) @Max(4) private int periods = 4;
     @Min(1) @Max(20) private int periodMinutes = 10;
-    @Min(0) private int pointsWin = 2;
-    @Min(0) private int pointsLoss = 1;
+    @Min(0) private int pointsWin = 3;
+    @Min(0) private int pointsLoss = 0;
     @Min(1) private int teamFoulBonus = 5;
     @Min(1) private int minPlayers = 5;
     @Min(1) private int maxPlayers = 12;

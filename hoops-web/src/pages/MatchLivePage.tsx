@@ -1,15 +1,19 @@
 import clsx from 'clsx';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { useMatch, useMatchEvents, useMatchStream } from '../api/hooks';
+import { useMatch, useMatchEvents, useMatchStream, useTournament } from '../api/hooks';
 import type { Side } from '../api/types';
 import { useAuth } from '../auth/AuthContext';
 import { BackHeader, QueryState, sideBar, sideText, StatusPill, TeamAvatar } from '../components/ui';
-import { EVENT_LABEL, periodLabel, POINTS, TEAM_BONUS_LIMIT } from '../lib/scoring';
+import { eventLabel, periodLabel, pointsFor } from '../lib/scoring';
 
 export default function MatchLivePage() {
   const { tournamentId = '', matchId = '' } = useParams();
   const match = useMatch(matchId);
+  const tournament = useTournament(tournamentId);
+  const gameType = tournament.data?.gameType ?? 'FULL_COURT';
+  const periods = tournament.data?.rules.periods ?? 4;
+  const bonus = tournament.data?.rules.teamFoulBonus ?? 5;
   const events = useMatchEvents(matchId);
   const { role, user } = useAuth();
   const [tab, setTab] = useState<'pbp' | 'box'>('pbp');
@@ -40,8 +44,8 @@ export default function MatchLivePage() {
                   <div key={side} className={clsx('flex flex-col items-center gap-1.5', i === 1 && 'order-3')}>
                     <TeamAvatar team={team} side={side} />
                     <span className="text-center text-[13px] font-bold">{team.name}</span>
-                    <span className={clsx('text-[11px] font-semibold', fouls >= TEAM_BONUS_LIMIT ? 'text-accent' : 'text-muted')}>
-                      Fouls {fouls}{fouls >= TEAM_BONUS_LIMIT ? ' · Bonus' : ''}
+                    <span className={clsx('text-[11px] font-semibold', fouls >= bonus ? 'text-accent' : 'text-muted')}>
+                      Fouls {fouls}{fouls >= bonus ? ' · Bonus' : ''}
                     </span>
                   </div>
                 );
@@ -52,7 +56,7 @@ export default function MatchLivePage() {
                   <span className="px-1.5 text-muted">–</span>
                   <span className="text-away">{m.awayScore}</span>
                 </span>
-                <StatusPill status={m.status} label={m.status === 'LIVE' ? `Live · ${periodLabel(m.period)} ${m.clock ?? ''}` : undefined} />
+                <StatusPill status={m.status} label={m.status === 'LIVE' ? `Live · ${periodLabel(m.period, periods)} ${m.clock ?? ''}` : undefined} />
               </div>
             </div>
           </div>
@@ -63,7 +67,7 @@ export default function MatchLivePage() {
               <thead>
                 <tr className="text-[11px] font-bold text-muted">
                   <th className="py-1 text-left">TEAM</th>
-                  {[1, 2, 3, 4].map((p) => <th key={p}>Q{p}</th>)}
+                  {Array.from({ length: Math.max(periods, m.periodScores.home.length) }, (_, i) => i + 1).map((p) => <th key={p}>{periodLabel(p, periods)}</th>)}
                   <th>T</th>
                 </tr>
               </thead>
@@ -71,7 +75,7 @@ export default function MatchLivePage() {
                 {(['home', 'away'] as Side[]).map((side) => (
                   <tr key={side}>
                     <td className={clsx('py-1.5 text-left font-extrabold', sideText[side])}>{m[side].shortCode}</td>
-                    {[0, 1, 2, 3].map((i) => (
+                    {Array.from({ length: Math.max(periods, m.periodScores.home.length) }, (_, i) => i).map((i) => (
                       <td key={i} className={m.periodScores[side][i] === undefined ? 'text-muted' : ''}>{m.periodScores[side][i] ?? '–'}</td>
                     ))}
                     <td className="font-extrabold">{side === 'home' ? m.homeScore : m.awayScore}</td>
@@ -98,14 +102,14 @@ export default function MatchLivePage() {
           {tab === 'pbp' ? (
             <ol className="px-5 pt-2" aria-live="polite">
               {events.data?.map((e) => {
-                const pts = POINTS[e.type];
+                const pts = pointsFor(e.type, gameType);
                 return (
                   <li key={e.id} className="flex items-center gap-3 border-b border-line py-3 last:border-0">
                     <span className="num w-10 text-xs text-muted">{e.clock}</span>
                     <span className={clsx('h-7 w-1.5 rounded-full', e.type === 'TIMEOUT' ? 'bg-muted' : sideBar[e.side])} aria-hidden="true" />
                     <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                       <span className="text-sm font-bold">
-                        {EVENT_LABEL[e.type]}{e.playerName ? ` · #${e.jerseyNo} ${e.playerName}` : ''}
+                        {eventLabel(e.type, gameType)}{e.playerName ? ` · #${e.jerseyNo} ${e.playerName}` : ''}
                       </span>
                       <span className="text-xs text-muted">{m[e.side].name}{e.note ? ` · ${e.note}` : ''}</span>
                     </div>

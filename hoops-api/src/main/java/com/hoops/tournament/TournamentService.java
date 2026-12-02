@@ -52,7 +52,7 @@ public class TournamentService {
 
     public TournamentDto toDto(Tournament t) {
         long teamCount = teams.countByTournamentIdAndStatus(t.getId(), RegistrationStatus.APPROVED);
-        return new TournamentDto(t.getId().toString(), t.getName(), t.getShortCode(), t.getFormat(), t.getStatus(),
+        return new TournamentDto(t.getId().toString(), t.getName(), t.getShortCode(), t.getGameType(), t.getFormat(), t.getStatus(),
                 t.getStartDate(), t.getEndDate(), t.getVenue(), teamCount, t.getMaxTeams(), t.isRegistrationOpen(),
                 t.getRegistrationDeadline(), t.getRules(), progressLabel(t));
     }
@@ -85,9 +85,13 @@ public class TournamentService {
             throw ApiException.badRequest("Registration must close before the tournament starts");
         }
         if (in.rules().getMaxPlayers() < in.rules().getMinPlayers()) throw ApiException.badRequest("Max players is below min players");
+        if (in.gameType() == GameType.HALF_COURT && in.rules().getMinPlayers() < 3) {
+            throw ApiException.badRequest("A 3x3 team needs at least 3 players");
+        }
         Tournament t = new Tournament();
         t.setName(in.name().trim());
         t.setShortCode(shortCode(in.name()));
+        t.setGameType(in.gameType() == null ? GameType.FULL_COURT : in.gameType());
         t.setFormat(in.format());
         t.setStatus(TournamentStatus.PUBLISHED);
         t.setStartDate(in.startDate());
@@ -96,7 +100,10 @@ public class TournamentService {
         t.setMaxTeams(in.maxTeams());
         t.setRegistrationOpen(true);
         t.setRegistrationDeadline(in.registrationDeadline());
-        t.setRules(in.rules());
+        TournamentRules rules = in.rules();
+        rules.setPointsWin(3);  // table points are fixed: win 3, loss 0
+        rules.setPointsLoss(0);
+        t.setRules(rules);
         return toDto(tournaments.save(t));
     }
 

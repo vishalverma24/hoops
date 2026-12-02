@@ -48,4 +48,53 @@ class ScheduleGeneratorTest {
         var games = ScheduleGenerator.knockoutFirstRound(List.of("A", "B", "C", "D"));
         assertThat(games).extracting(g -> g.home() + g.away()).containsExactly("AB", "CD");
     }
+
+    @Test
+    void bracketOrderKeepsTopSeedsApart() {
+        assertThat(ScheduleGenerator.bracketOrder(8)).containsExactly(1, 8, 4, 5, 2, 7, 3, 6);
+        assertThat(ScheduleGenerator.bracketOrder(4)).containsExactly(1, 4, 2, 3);
+    }
+
+    @Test
+    void knockoutWithTwelveTeamsGivesFourByes() {
+        var slots = ScheduleGenerator.firstRoundSlots(12);
+        assertThat(slots).hasSize(8);
+        long byes = slots.stream().filter(s -> s.seedA() > 12 || s.seedB() > 12).count();
+        assertThat(byes).isEqualTo(4);
+        var plan = ScheduleGenerator.plan(com.hoops.tournament.TournamentFormat.KNOCKOUT, 12);
+        assertThat(plan.bracketSize()).isEqualTo(16);
+        assertThat(plan.knockoutMatches()).isEqualTo(11);
+    }
+
+    @Test
+    void everyTournamentNeedsEightTeams() {
+        for (var f : com.hoops.tournament.TournamentFormat.values()) {
+            assertThat(ScheduleGenerator.plan(f, 7).pools()).isZero();
+            assertThat(ScheduleGenerator.plan(f, 8).summary()).contains("Final");
+        }
+    }
+
+    @Test
+    void leagueKnockoutAlwaysHasFourPoolsAndAQuarterFinal() {
+        var f = com.hoops.tournament.TournamentFormat.LEAGUE_KNOCKOUT;
+        var ten = ScheduleGenerator.plan(f, 10);
+        assertThat(ten.pools()).isEqualTo(4);
+        assertThat(ten.poolSizes()).containsExactly(3, 3, 2, 2);
+        assertThat(ten.qualifiersPerPool()).isEqualTo(2);
+        assertThat(ten.bracketSize()).isEqualTo(8);
+        var forty = ScheduleGenerator.plan(f, 40);
+        assertThat(forty.pools()).isEqualTo(8);
+        assertThat(forty.qualifiersPerPool()).isEqualTo(1);
+        var league = ScheduleGenerator.plan(com.hoops.tournament.TournamentFormat.LEAGUE, 10);
+        assertThat(league.qualifiersPerPool()).isEqualTo(8);
+    }
+
+    @Test
+    void basketsAreOneTwoThreeOnBothCourts() {
+        for (var g : com.hoops.tournament.GameType.values()) {
+            assertThat(EventType.FT_MADE.points(g)).isEqualTo(1);
+            assertThat(EventType.FG2.points(g)).isEqualTo(2);
+            assertThat(EventType.FG3.points(g)).isEqualTo(3);
+        }
+    }
 }

@@ -2,13 +2,14 @@ import clsx from 'clsx';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { qk, useFinalizeMatch, useMatch, useMatchEvents, useMatchRosters } from '../api/hooks';
+import { qk, useFinalizeMatch, useMatch, useMatchEvents, useMatchRosters, useTournament } from '../api/hooks';
 import type { EventType, MatchEvent, Player, Side } from '../api/types';
 import { BackIcon, UndoIcon } from '../components/Icons';
 import { QueryState, sideSoftBg, sideText } from '../components/ui';
 import { enqueue, flush, pendingCount } from '../lib/eventQueue';
-import { deriveFromEvents, EVENT_LABEL, FOUL_OUT_LIMIT, periodLabel, POINTS, TEAM_BONUS_LIMIT } from '../lib/scoring';
+import { deriveFromEvents, eventLabel, FOUL_OUT_LIMIT, periodLabel, pointsFor } from '../lib/scoring';
 
+/** Baskets are 2 and 3, free throws 1, on both courts. */
 const BIG: { type: EventType; label: string }[] = [
   { type: 'FG2', label: '+2' },
   { type: 'FG3', label: '+3' },
@@ -31,6 +32,10 @@ const uid = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Ma
 export default function ScorerConsolePage() {
   const { tournamentId = '', matchId = '' } = useParams();
   const match = useMatch(matchId);
+  const tournament = useTournament(tournamentId);
+  const gameType = tournament.data?.gameType ?? 'FULL_COURT';
+  const periods = tournament.data?.rules.periods ?? 4;
+  const bonus = tournament.data?.rules.teamFoulBonus ?? 5;
   const serverEvents = useMatchEvents(matchId);
   const rosters = useMatchRosters(matchId);
   const finalizeMatch = useFinalizeMatch(matchId);
@@ -60,7 +65,7 @@ export default function ScorerConsolePage() {
     [rosters.data],
   );
 
-  const derived = useMemo(() => deriveFromEvents(local, period), [local, period]);
+  const derived = useMemo(() => deriveFromEvents(local, period, gameType), [local, period, gameType]);
   const homeScore = (m?.homeScore ?? 0) + derived.score.home;
   const awayScore = (m?.awayScore ?? 0) + derived.score.away;
   const fouls: Record<Side, number> = {
@@ -137,15 +142,15 @@ export default function ScorerConsolePage() {
                 <div key={s} className={clsx('flex w-20 flex-col items-center', i === 1 && 'order-last')}>
                   <span className={clsx('text-xs font-extrabold', sideText[s])}>{m[s].shortCode}</span>
                   <span className={clsx('num text-[36px] font-extrabold leading-tight', sideText[s])}>{s === 'home' ? homeScore : awayScore}</span>
-                  <span className={clsx('text-[11px] font-semibold', fouls[s] >= TEAM_BONUS_LIMIT ? 'text-accent' : 'text-muted')}>
-                    Fouls {fouls[s]}{fouls[s] >= TEAM_BONUS_LIMIT ? ' · Bonus' : ''}
+                  <span className={clsx('text-[11px] font-semibold', fouls[s] >= bonus ? 'text-accent' : 'text-muted')}>
+                    Fouls {fouls[s]}{fouls[s] >= bonus ? ' · Bonus' : ''}
                   </span>
                 </div>
               ))}
               <div className="flex flex-col items-center gap-1.5">
                 <div className="flex items-center gap-1.5">
                   <button aria-label="Previous period" onClick={() => setPeriod((p) => Math.max(1, p - 1))} className="h-9 w-9 rounded-[10px] border border-line text-lg font-bold">‹</button>
-                  <span className="w-11 text-center text-xl font-extrabold">{periodLabel(period)}</span>
+                  <span className="w-11 text-center text-xl font-extrabold">{periodLabel(period, periods)}</span>
                   <button aria-label="Next period" onClick={() => setPeriod((p) => p + 1)} className="h-9 w-9 rounded-[10px] border border-line text-lg font-bold">›</button>
                 </div>
                 <span className={clsx('text-[11px] font-extrabold', finalised ? 'text-success' : 'text-live')}>{finalised ? 'FINAL' : '● LIVE'}</span>
@@ -243,7 +248,7 @@ export default function ScorerConsolePage() {
                   Last event · {pending > 0 ? `${pending} waiting to sync` : 'synced'}
                 </span>
                 <span className="truncate text-sm font-bold">
-                  {last ? `${EVENT_LABEL[last.type]}${last.jerseyNo ? ` · #${last.jerseyNo} ${last.playerName ?? ''}` : ''}${POINTS[last.type] ? ` (+${POINTS[last.type]})` : ''}` : 'No events yet'}
+                  {last ? `${eventLabel(last.type, gameType)}${last.jerseyNo ? ` · #${last.jerseyNo} ${last.playerName ?? ''}` : ''}${pointsFor(last.type, gameType) ? ` (+${pointsFor(last.type, gameType)})` : ''}` : 'No events yet'}
                 </span>
               </div>
               <button onClick={undo} disabled={local.length === 0 || finalised} className="btn-ghost gap-1.5">

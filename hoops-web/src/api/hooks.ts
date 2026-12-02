@@ -16,6 +16,7 @@ import type {
   Standing,
   Tournament,
   TournamentTeam,
+  Side,
 } from './types';
 
 /** Query keys in one place so invalidation stays consistent. */
@@ -311,6 +312,34 @@ export function useGenerateSchedule(tid: string) {
       qc.invalidateQueries({ queryKey: qk.tMatches(tid) });
       qc.invalidateQueries({ queryKey: qk.tournament(tid) });
       qc.invalidateQueries({ queryKey: qk.tournaments });
+    },
+  });
+}
+
+/** League + Knockout: draw the knockout from the pool tables. Knockout: pair the winners of the last round. */
+export function useNextRound(tid: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () =>
+      USE_MOCKS ? mock.delay(mock.nextRound(tid)) : api<Match[]>(`/admin/tournaments/${tid}/schedule/next`, { method: 'POST' }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: qk.adminTournament(tid) });
+      qc.invalidateQueries({ queryKey: qk.tMatches(tid) });
+      qc.invalidateQueries({ queryKey: qk.tournament(tid) });
+    },
+  });
+}
+
+/** The other team did not turn up: final, not counted as played, +3 to the team that did. Admin only. */
+export function useWalkover(tid: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ matchId, winner }: { matchId: string; winner: Side }) =>
+      USE_MOCKS ? mock.delay(mock.walkover(matchId, winner)) : api<Match>(`/admin/matches/${matchId}/walkover`, { method: 'POST', body: { winner } }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: qk.adminTournament(tid) });
+      qc.invalidateQueries({ queryKey: qk.tMatches(tid) });
+      qc.invalidateQueries({ queryKey: qk.standings(tid) });
     },
   });
 }

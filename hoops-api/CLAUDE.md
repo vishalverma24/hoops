@@ -29,3 +29,16 @@ mvn -q package        # build the jar
 - Email invites (endpoint accepts and ignores), password reset, refresh tokens (access token lasts 7 days).
 - Admin "correct result" for FINAL games, knockout rounds after round 1, box score endpoint.
 - Integration tests with Testcontainers.
+
+## Court types, formats, the draw and the table
+
+- `Tournament.gameType`: `FULL_COURT` (5v5) or `HALF_COURT` (3x3). Baskets are 1/2/3 on both; points always come
+  from `EventType.points(GameType)`, never a fixed value.
+- Every tournament ends with Quarter-final → Semi-final → Final, so the draw needs at least 8 approved teams
+  (`ScheduleGenerator.MIN_TEAMS`). `LEAGUE`: one table, top 8 to the QF. `KNOCKOUT`: bracket with byes for top seeds.
+  `LEAGUE_KNOCKOUT`: 4 pools, top 2 each to the QF (8 pools, winners only, past 32 teams).
+- `POST /admin/tournaments/{tid}/schedule` draws; `POST .../schedule/next` seeds the QF from the table(s), then each
+  next round from the winners. Only the Final completes a tournament.
+- Table: win 3, loss 0 (fixed). Ties: points scored per game (PPG), then +/- per game, then name.
+- Walkover: `POST /admin/matches/{mid}/walkover {winner: home|away}` → FINAL 0-0, `Match.walkoverWinner` set.
+  The team that showed up gets +3 and advances; the game is not counted as played, PPG and +/- don't change.

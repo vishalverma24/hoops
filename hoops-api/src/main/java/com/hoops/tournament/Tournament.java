@@ -32,6 +32,9 @@ public class Tournament {
     private TournamentFormat format;
 
     @Enumerated(EnumType.STRING)
+    private GameType gameType = GameType.FULL_COURT;
+
+    @Enumerated(EnumType.STRING)
     private TournamentStatus status = TournamentStatus.PUBLISHED;
 
     private LocalDate startDate;

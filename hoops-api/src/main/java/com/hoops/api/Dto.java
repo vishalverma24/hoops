@@ -3,7 +3,9 @@ package com.hoops.api;
 import com.hoops.match.EventType;
 import com.hoops.match.MatchStatus;
 import com.hoops.match.Side;
+import com.hoops.match.Stage;
 import com.hoops.team.RegistrationStatus;
+import com.hoops.tournament.GameType;
 import com.hoops.tournament.TournamentFormat;
 import com.hoops.tournament.TournamentRules;
 import com.hoops.tournament.TournamentStatus;
@@ -29,14 +31,16 @@ public final class Dto {
 
     // ---------- Tournament ----------
 
-    public record TournamentDto(String id, String name, String shortCode, TournamentFormat format, TournamentStatus status,
+    public record TournamentDto(String id, String name, String shortCode, GameType gameType, TournamentFormat format,
+                                TournamentStatus status,
                                 LocalDate startDate, LocalDate endDate, String venue, long teamCount, int maxTeams,
                                 boolean registrationOpen, LocalDate registrationDeadline, TournamentRules rules,
                                 String progressLabel) {}
 
-    public record NewTournament(@NotBlank @Size(min = 3, max = 80) String name, @NotNull TournamentFormat format,
+    public record NewTournament(@NotBlank @Size(min = 3, max = 80) String name, GameType gameType,
+                                @NotNull TournamentFormat format,
                                 @NotNull LocalDate startDate, @NotNull LocalDate endDate,
-                                @NotBlank @Size(max = 120) String venue, @Min(2) @Max(64) int maxTeams,
+                                @NotBlank @Size(max = 120) String venue, @Min(8) @Max(64) int maxTeams,
                                 LocalDate registrationDeadline, @Valid @NotNull TournamentRules rules) {}
 
     public record OpenRegistration(boolean open) {}
@@ -80,10 +84,15 @@ public final class Dto {
 
     public record PeriodScores(List<Integer> home, List<Integer> away) {}
 
-    public record MatchDto(String id, String tournamentId, String tournamentName, String round, String court,
+    public record MatchDto(String id, String tournamentId, String tournamentName, String round, Stage stage, String pool,
+                           Integer bracketRound, String court,
                            OffsetDateTime scheduledAt, MatchStatus status, int period, String clock, TeamRef home,
                            TeamRef away, int homeScore, int awayScore, int homeFouls, int awayFouls,
-                           PeriodScores periodScores, String scorerId, String scorerName, int version) {}
+                           PeriodScores periodScores, String scorerId, String scorerName, int version,
+                           Side walkoverWinner) {}
+
+    /** The side that turned up. */
+    public record Walkover(@NotNull Side winner) {}
 
     public record MatchEventDto(String id, String idempotencyKey, String matchId, Side side, EventType type, int period,
                                 String clock, String playerId, String playerName, Integer jerseyNo, String note,
@@ -99,7 +108,8 @@ public final class Dto {
     public record FinalizeRequest(Integer version) {}
 
     public record StandingDto(int rank, String teamId, String teamName, int played, int won, int lost, int pointsFor,
-                              int pointsAgainst, int diff, int points, boolean qualifies) {}
+                              int pointsAgainst, int diff, int points, boolean qualifies, String pool, int walkovers,
+                              double ppg, double plusMinusPerGame) {}
 
     // ---------- Admin ----------
 
@@ -113,6 +123,14 @@ public final class Dto {
     public record KpisDto(long matchesToday, long live, long missingResults, long unassignedScorers,
                           long pendingRegistrations) {}
 
+    /** How the draw works out for the current number of approved teams (see ScheduleGenerator.plan). */
+    public record SchedulePlanDto(int teams, int pools, List<Integer> poolSizes, int qualifiersPerPool, int bracketSize,
+                                  int leagueMatches, int knockoutMatches, String summary) {}
+
+    /** What the Admin can do next with the schedule: DRAW (first draw), NEXT_ROUND (knockout), or NONE. */
+    public record ScheduleStateDto(String action, String label, String hint) {}
+
     public record AdminDashboardDto(TournamentDto tournament, KpisDto kpis, List<MatchDto> matches,
-                                    List<RegistrationDto> registrations, List<ScorerDto> scorers) {}
+                                    List<RegistrationDto> registrations, List<ScorerDto> scorers, SchedulePlanDto plan,
+                                    ScheduleStateDto next) {}
 }
