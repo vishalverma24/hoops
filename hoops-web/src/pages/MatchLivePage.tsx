@@ -5,6 +5,7 @@ import { useMatch, useMatchEvents, useMatchStream, useTournament } from '../api/
 import type { Side } from '../api/types';
 import { useAuth } from '../auth/AuthContext';
 import { BackHeader, QueryState, sideBar, sideText, StatusPill, TeamAvatar } from '../components/ui';
+import { formatClock, useClockMs } from '../lib/gameClock';
 import { eventLabel, periodLabel, pointsFor } from '../lib/scoring';
 
 export default function MatchLivePage() {
@@ -17,9 +18,11 @@ export default function MatchLivePage() {
   const events = useMatchEvents(matchId);
   const { role, user } = useAuth();
   const [tab, setTab] = useState<'pbp' | 'box'>('pbp');
-  useMatchStream(matchId, match.data?.status === 'LIVE');
+  // Follow the match from before tip-off too, so the page goes live by itself.
+  useMatchStream(matchId, !!match.data && match.data.status !== 'FINAL');
 
   const m = match.data;
+  const clockMs = useClockMs(m, match.dataUpdatedAt);
 
   return (
     <QueryState isLoading={match.isLoading} error={match.error}>
@@ -56,7 +59,13 @@ export default function MatchLivePage() {
                   <span className="px-1.5 text-muted">–</span>
                   <span className="text-away">{m.awayScore}</span>
                 </span>
-                <StatusPill status={m.status} label={m.status === 'LIVE' ? `Live · ${periodLabel(m.period, periods)} ${m.clock ?? ''}` : undefined} />
+                <StatusPill status={m.status} label={m.status === 'LIVE' ? `Live · ${periodLabel(m.period, periods)}` : undefined} />
+                {clockMs != null && (
+                  <span className={clsx('num text-2xl font-extrabold', m.clockRunning ? 'text-text' : 'text-muted')}>
+                    {formatClock(clockMs)}
+                    {!m.clockRunning && <span className="ml-1.5 align-middle text-[11px] font-bold">PAUSED</span>}
+                  </span>
+                )}
               </div>
             </div>
           </div>

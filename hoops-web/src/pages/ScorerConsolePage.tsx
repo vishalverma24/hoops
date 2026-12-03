@@ -1,13 +1,16 @@
 import clsx from 'clsx';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { qk, useFinalizeMatch, useMatch, useMatchEvents, useTournament } from '../api/hooks';
-import type { EventType, Match, MatchEvent, Side } from '../api/types';
+import { qk, useFinalizeMatch, useGameClock, useMatch, useMatchEvents, useMatchStream, useTournament } from '../api/hooks';
+import type { ClockAction } from '../api/hooks';
+import { useAuth } from '../auth/AuthContext';
+import type { EventType, MatchEvent, Side } from '../api/types';
 import { BackIcon, UndoIcon } from '../components/Icons';
 import { QueryState, sideSoftBg, sideText } from '../components/ui';
-import { enqueue, flush, pendingCount } from '../lib/eventQueue';
-import { deriveFromEvents, eventLabel, periodLabel, pointsFor } from '../lib/scoring';
+import { cancel, enqueue, flush, pendingCount, pendingFor, subscribe, takeError } from '../lib/eventQueue';
+import { formatClock, useClockMs } from '../lib/gameClock';
+import { eventLabel, periodLabel, pointsFor } from '../lib/scoring';
 
 /** Baskets are 2 and 3, free throws 1, on both courts. */
 const BIG: { type: EventType; label: string }[] = [
@@ -31,6 +34,7 @@ const uid = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Ma
 
 export default function ScorerConsolePage() {
   const { tournamentId = '', matchId = '' } = useParams();
+  const { user } = useAuth();
   const match = useMatch(matchId);
   const tournament = useTournament(tournamentId);
   const gameType = tournament.data?.gameType ?? 'FULL_COURT';
@@ -38,46 +42,79 @@ export default function ScorerConsolePage() {
   const bonus = tournament.data?.rules.teamFoulBonus ?? 5;
   const serverEvents = useMatchEvents(matchId);
   const finalizeMatch = useFinalizeMatch(matchId);
+  const clock = useGameClock(matchId);
   const qc = useQueryClient();
   const [error, setError] = useState<string | null>(null);
-
-  // Events recorded in this session, newest last. The base score comes from the server snapshot.
-  const [local, setLocal] = useState<MatchEvent[]>([]);
   const [side, setSide] = useState<Side>('home');
   const [confirmFinal, setConfirmFinal] = useState(false);
-  // The server's score when the console opened (or when the match was finalised). Events tapped here are added on top.
-  // Not updated by later refetches: those already include this session's events, which would count them twice.
-  const [base, setBase] = useState<Match | null>(null);
-  useEffect(() => {
-    if (match.data && !base) setBase(match.data);
-  }, [match.data, base]);
-  const [period, setPeriod] = useState<number>(0);
-  const [pending, setPending] = useState(pendingCount());
-  const [finalised, setFinalised] = useState(false);
+  // Events tapped on this device, newest last: what Undo takes back.
+  const [mine, setMine] = useState<MatchEvent[]>([]);
+  const [, setTick] = useState(0);
 
-  useEffect(() => {
-    if (match.data && period === 0) setPeriod(Math.max(1, match.data.period));
-  }, [match.data, period]);
+  const m = match.data ?? null;
+  const finalised = m?.status === 'FINAL';
+  useMatchStream(matchId, !!m && !finalised);
 
+  // Every accepted event: refetch the server's score. Rejections are shown to the scorer.
+  useEffect(
+    () =>
+      subscribe((synced) => {
+        setTick((t) => t + 1);
+        if (synced) {
+          qc.invalidateQueries({ queryKey: qk.match(matchId) });
+          qc.invalidateQueries({ queryKey: qk.events(matchId) });
+        }
+        const msg = takeError(matchId);
+        if (msg) setError(msg);
+      }),
+    [qc, matchId],
+  );
   useEffect(() => {
-    const id = setInterval(() => setPending(pendingCount()), 2000);
-    return () => clearInterval(id);
+    void flush();
   }, []);
 
-  const m = base;
-  const derived = useMemo(() => deriveFromEvents(local, period, gameType), [local, period, gameType]);
-  const homeScore = (m?.homeScore ?? 0) + derived.score.home;
-  const awayScore = (m?.awayScore ?? 0) + derived.score.away;
-  const fouls: Record<Side, number> = {
-    home: (m && period === m.period ? m.homeFouls : 0) + derived.teamFoulsThisPeriod.home,
-    away: (m && period === m.period ? m.awayFouls : 0) + derived.teamFoulsThisPeriod.away,
-  };
+  // One scorer per match: the assigned scorer records events; with nobody assigned, an Admin can.
+  const isAdmin = user?.role === 'ADMIN';
+  const isScorer = !!m?.scorerId && m.scorerId === user?.id;
+  const canScore = !!m && !finalised && (isScorer || (!m.scorerId && isAdmin));
+  const canClock = !!m && !finalised && (isScorer || isAdmin);
 
-  const last = local[local.length - 1] ?? serverEvents.data?.[0];
-  // Scoring is by team only. Events can carry a player (the API keeps playerId/playerName/jerseyNo) for
-  // per-player stats later; the console doesn't ask for one.
+  // The score on screen = the server's score + events still on their way to it.
+  const period = Math.max(1, m?.period ?? 1);
+  const pending = pendingFor(matchId, match.dataUpdatedAt);
+  const delta = { home: 0, away: 0 } as Record<Side, number>;
+  const foulDelta = { home: 0, away: 0 } as Record<Side, number>;
+  for (const op of pending) {
+    const e = op.kind === 'add' ? op.event : op.side && op.type ? { side: op.side, type: op.type, period: op.period ?? 0 } : null;
+    if (!e) continue;
+    const sign = op.kind === 'add' ? 1 : -1;
+    delta[e.side] += sign * pointsFor(e.type, gameType);
+    if (e.type === 'FOUL' && e.period === period) foulDelta[e.side] += sign;
+  }
+  const homeScore = (m?.homeScore ?? 0) + delta.home;
+  const awayScore = (m?.awayScore ?? 0) + delta.away;
+  const fouls: Record<Side, number> = { home: (m?.homeFouls ?? 0) + foulDelta.home, away: (m?.awayFouls ?? 0) + foulDelta.away };
+  const waiting = pendingCount(matchId);
+
+  // Game clock, ticking on screen. When it runs out, stop it.
+  const clockMs = useClockMs(m, match.dataUpdatedAt);
+  const running = !!m?.clockRunning;
+  useEffect(() => {
+    if (canClock && running && clockMs === 0 && !clock.isPending) clock.mutate({ action: 'PAUSE' });
+  }, [canClock, running, clockMs, clock]);
+  function runClock(body: { action: ClockAction; remainingMs?: number; period?: number }) {
+    setError(null);
+    clock.mutate(body, { onError: (e) => setError((e as Error).message) });
+  }
+
+  // What Undo takes back: this device's last event, else the newest one on the server not already being undone.
+  const undoing = new Set(pending.filter((o) => o.kind === 'delete').map((o) => (o.kind === 'delete' ? o.eventId : '')));
+  const myLast = mine[mine.length - 1];
+  const serverLast = serverEvents.data?.find((e) => !undoing.has(e.id) && !undoing.has(e.idempotencyKey));
+  const last = myLast ?? serverLast;
+
   function record(type: EventType) {
-    if (!m || finalised) return;
+    if (!m || !canScore) return;
     const key = uid();
     const e: MatchEvent = {
       id: key,
@@ -86,18 +123,30 @@ export default function ScorerConsolePage() {
       side,
       type,
       period,
+      clock: clockMs == null ? undefined : formatClock(clockMs),
       createdAt: new Date().toISOString(),
     };
-    setLocal((xs) => [...xs, e]);
+    setError(null);
+    setMine((xs) => [...xs, e]);
     enqueue({ kind: 'add', event: e });
     if (navigator.vibrate) navigator.vibrate(15);
   }
 
   function undo() {
-    const e = local[local.length - 1];
-    if (!e || finalised) return;
-    setLocal((xs) => xs.slice(0, -1));
-    enqueue({ kind: 'delete', matchId: e.matchId, eventId: e.id, reason: 'Undo by scorer' });
+    if (!last || !canScore) return;
+    if (myLast) {
+      setMine((xs) => xs.slice(0, -1));
+      if (cancel(myLast.idempotencyKey)) return; // never left this device
+    }
+    enqueue({
+      kind: 'delete',
+      matchId,
+      eventId: myLast ? myLast.idempotencyKey : last.id,
+      reason: 'Undo by scorer',
+      side: last.side,
+      type: last.type,
+      period: last.period,
+    });
   }
 
   async function finalise() {
@@ -114,11 +163,8 @@ export default function ScorerConsolePage() {
       return;
     }
     finalizeMatch.mutate(m.version, {
-      onSuccess: (finalMatch) => {
-        // The final score from the server already includes every event: stop adding this session's on top.
-        setLocal([]);
-        if (finalMatch) setBase(finalMatch);
-        setFinalised(true);
+      onSuccess: () => {
+        setMine([]);
         qc.invalidateQueries({ queryKey: qk.events(m.id) });
       },
       onError: (e) => setError((e as Error).message),
@@ -146,13 +192,48 @@ export default function ScorerConsolePage() {
               ))}
               <div className="flex flex-col items-center gap-1.5">
                 <div className="flex items-center gap-1.5">
-                  <button aria-label="Previous period" onClick={() => setPeriod((p) => Math.max(1, p - 1))} className="h-9 w-9 rounded-[10px] border border-line text-lg font-bold">‹</button>
+                  <button aria-label="Previous period" disabled={!canClock || period <= 1 || clock.isPending} onClick={() => runClock({ action: 'PERIOD', period: period - 1 })} className="h-9 w-9 rounded-[10px] border border-line text-lg font-bold disabled:opacity-30">‹</button>
                   <span className="w-11 text-center text-xl font-extrabold">{periodLabel(period, periods)}</span>
-                  <button aria-label="Next period" onClick={() => setPeriod((p) => p + 1)} className="h-9 w-9 rounded-[10px] border border-line text-lg font-bold">›</button>
+                  <button aria-label="Next period" disabled={!canClock || clock.isPending} onClick={() => runClock({ action: 'PERIOD', period: period + 1 })} className="h-9 w-9 rounded-[10px] border border-line text-lg font-bold disabled:opacity-30">›</button>
                 </div>
-                <span className={clsx('text-[11px] font-extrabold', finalised ? 'text-success' : 'text-live')}>{finalised ? 'FINAL' : '● LIVE'}</span>
+                <span className={clsx('text-[11px] font-extrabold', finalised ? 'text-success' : m.status === 'LIVE' ? 'text-live' : 'text-muted')}>
+                  {finalised ? 'FINAL' : m.status === 'LIVE' ? '● LIVE' : 'NOT STARTED'}
+                </span>
               </div>
             </div>
+
+            {/* Game clock: everyone watching sees it tick. The scorer or an Admin starts and pauses it. */}
+            {!finalised && (
+              <div className="mx-4 mt-3.5 flex items-center gap-3 rounded-card border border-line bg-surface px-4 py-2.5">
+                <span className={clsx('num flex-1 text-[40px] font-extrabold leading-none', running ? 'text-text' : 'text-muted')} aria-live="off">
+                  {formatClock(clockMs ?? m.periodMs ?? (tournament.data?.rules.periodMinutes ?? 10) * 60_000)}
+                </span>
+                {canClock && (
+                  <>
+                    <button
+                      onClick={() => runClock({ action: 'SET', remainingMs: m.periodMs ?? (tournament.data?.rules.periodMinutes ?? 10) * 60_000 })}
+                      disabled={clock.isPending || running}
+                      className="btn-ghost px-3 text-sm"
+                    >
+                      Reset
+                    </button>
+                    <button
+                      onClick={() => runClock({ action: running ? 'PAUSE' : 'START' })}
+                      disabled={clock.isPending || (!running && clockMs === 0)}
+                      className={clsx('min-h-[48px] w-28 rounded-control text-base font-extrabold', running ? 'border-2 border-live text-live' : 'bg-accent text-accent-on')}
+                    >
+                      {running ? 'Pause' : m.status === 'LIVE' ? 'Start' : 'Tip off'}
+                    </button>
+                  </>
+                )}
+              </div>
+            )}
+            {!canScore && !finalised && (
+              <p className="mx-4 mt-3 rounded-[12px] bg-raised px-3 py-2 text-center text-sm font-semibold text-muted">
+                {m.scorerId ? 'Another scorer is scoring this match. ' : 'No scorer is assigned to this match. '}
+                {canClock ? 'You can run the clock.' : 'You can watch it here.'}
+              </p>
+            )}
 
             {/* Team toggle */}
             <div className="mx-4 mt-3.5 grid grid-cols-2 gap-2">
@@ -160,6 +241,7 @@ export default function ScorerConsolePage() {
                 <button
                   key={s}
                   onClick={() => setSide(s)}
+                  disabled={!canScore}
                   aria-pressed={side === s}
                   className={clsx(
                     'min-h-[48px] rounded-control border-2 text-[15px] font-extrabold',
@@ -177,7 +259,7 @@ export default function ScorerConsolePage() {
                 <button
                   key={b.type}
                   onClick={() => record(b.type)}
-                  disabled={finalised}
+                  disabled={!canScore}
                   className={clsx(
                     'h-[84px] rounded-card text-[30px] font-extrabold text-accent-on transition active:scale-95 disabled:opacity-40',
                     side === 'home' ? 'bg-home' : 'bg-away',
@@ -190,7 +272,7 @@ export default function ScorerConsolePage() {
                 <button
                   key={b.type}
                   onClick={() => record(b.type)}
-                  disabled={finalised}
+                  disabled={!canScore}
                   className={clsx(
                     'h-[60px] rounded-[14px] border text-[15px] font-bold transition active:scale-95 disabled:opacity-40',
                     b.danger ? 'border-live/50 bg-live-soft text-live' : 'border-line bg-surface',
@@ -200,7 +282,7 @@ export default function ScorerConsolePage() {
                 </button>
               ))}
             </div>
-            {!finalised && <p className="px-4 pt-2 text-center text-xs text-muted">Scoring for {m[side].name}. Tap a team above to switch.</p>}
+            {canScore && <p className="px-4 pt-2 text-center text-xs text-muted">Scoring for {m[side].name}. Tap a team above to switch.</p>}
 
             <div className="flex-1" />
 
@@ -208,13 +290,13 @@ export default function ScorerConsolePage() {
             <div className="mx-4 mt-4 flex items-center gap-2.5 rounded-[14px] border border-line bg-surface py-2.5 pl-3.5 pr-2.5">
               <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span className="text-[11px] text-muted">
-                  Last event · {pending > 0 ? `${pending} waiting to sync` : 'synced'}
+                  Last event · {waiting > 0 ? `${waiting} waiting to sync` : 'synced'}
                 </span>
                 <span className="truncate text-sm font-bold">
                   {last ? `${m[last.side].shortCode} · ${eventLabel(last.type, gameType)}${pointsFor(last.type, gameType) ? ` (+${pointsFor(last.type, gameType)})` : ''}` : 'No events yet'}
                 </span>
               </div>
-              <button onClick={undo} disabled={local.length === 0 || finalised} className="btn-ghost gap-1.5">
+              <button onClick={undo} disabled={!last || !canScore} className="btn-ghost gap-1.5">
                 <UndoIcon width={18} height={18} /> Undo
               </button>
             </div>
@@ -231,7 +313,7 @@ export default function ScorerConsolePage() {
                   </div>
                 </div>
               ) : (
-                <button onClick={() => setConfirmFinal(true)} disabled={finalised || finalizeMatch.isPending} className="btn-primary w-full">
+                <button onClick={() => setConfirmFinal(true)} disabled={finalised || !canClock || finalizeMatch.isPending} className="btn-primary w-full">
                   {finalised ? 'Match finalised' : 'Finalise match'}
                 </button>
               )}

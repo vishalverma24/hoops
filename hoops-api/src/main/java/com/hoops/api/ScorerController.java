@@ -1,5 +1,6 @@
 package com.hoops.api;
 
+import com.hoops.api.Dto.ClockRequest;
 import com.hoops.api.Dto.DeleteEvent;
 import com.hoops.api.Dto.FinalizeRequest;
 import com.hoops.api.Dto.MatchDto;
@@ -48,6 +49,12 @@ public class ScorerController {
     public void deleteEvent(@PathVariable UUID mid, @PathVariable String eventId,
                             @RequestBody(required = false) DeleteEvent body) {
         matches.deleteEvent(CurrentUser.get(), mid, eventId);
+    }
+
+    /** Start, pause or set the game clock, or move to another period. Assigned scorer or Admin. */
+    @PostMapping("/matches/{mid}/clock")
+    public MatchDto clock(@PathVariable UUID mid, @Valid @RequestBody ClockRequest in) {
+        return matches.clock(CurrentUser.get(), mid, in);
     }
 
     @PostMapping("/matches/{mid}/finalize")

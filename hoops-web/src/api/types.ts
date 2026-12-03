@@ -233,6 +233,11 @@ export interface Match {
   walkoverWinner?: Side;
   /** False while it's a drafted fixture only Admins can see. */
   published?: boolean;
+  /** Game clock, kept by the server. clockRemainingMs is the time left when this copy was fetched. */
+  clockRunning?: boolean;
+  clockRemainingMs?: number | null;
+  /** Length of the current period (overtime is 5 minutes). */
+  periodMs?: number;
   ageGroupId?: string | null;
   ageGroupName?: string | null;
 }

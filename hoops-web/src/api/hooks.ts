@@ -184,6 +184,23 @@ export function useFinalizeMatch(matchId: string) {
   });
 }
 
+export type ClockAction = 'START' | 'PAUSE' | 'SET' | 'PERIOD';
+
+/** Start / pause / set the game clock or change period. The assigned scorer or an Admin. */
+export function useGameClock(matchId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { action: ClockAction; remainingMs?: number; period?: number }) =>
+      USE_MOCKS
+        ? mock.delay(mock.db.matches.find((x) => x.id === matchId) as Match)
+        : api<Match>(`/matches/${matchId}/clock`, { method: 'POST', body }),
+    onSuccess: (m) => {
+      if (m) qc.setQueryData(qk.match(matchId), m);
+      qc.invalidateQueries({ queryKey: qk.liveMatches });
+    },
+  });
+}
+
 /**
  * Subscribes to the SSE stream for a live match and refreshes the score and
  * play-by-play whenever the server pushes. EventSource reconnects by itself.
@@ -198,6 +215,7 @@ export function useMatchStream(matchId: string, enabled: boolean) {
       qc.invalidateQueries({ queryKey: qk.events(matchId) });
     };
     es.addEventListener('score', refresh);
+    es.addEventListener('clock', () => qc.invalidateQueries({ queryKey: qk.match(matchId) }));
     es.addEventListener('event', refresh);
     es.onmessage = refresh;
     return () => es.close();

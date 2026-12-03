@@ -138,13 +138,14 @@ public final class Dto {
                            OffsetDateTime scheduledAt, MatchStatus status, int period, String clock, TeamRef home,
                            TeamRef away, int homeScore, int awayScore, int homeFouls, int awayFouls,
                            PeriodScores periodScores, String scorerId, String scorerName, int version,
-                           Side walkoverWinner, String ageGroupId, String ageGroupName, boolean published) {
+                           Side walkoverWinner, String ageGroupId, String ageGroupName, boolean published,
+                           boolean clockRunning, Long clockRemainingMs, long periodMs) {
 
         /** For public pages: who scores a match is visible to Admins only. */
         public MatchDto withoutScorerName() {
             return new MatchDto(id, tournamentId, tournamentName, round, stage, pool, bracketRound, court, scheduledAt, status,
                     period, clock, home, away, homeScore, awayScore, homeFouls, awayFouls, periodScores, scorerId, null,
-                    version, walkoverWinner, ageGroupId, ageGroupName, published);
+                    version, walkoverWinner, ageGroupId, ageGroupName, published, clockRunning, clockRemainingMs, periodMs);
         }
     }
 
@@ -167,6 +168,11 @@ public final class Dto {
                            Integer jerseyNo, @Size(max = 120) String note, @Size(max = 64) String idempotencyKey) {}
 
     public record DeleteEvent(String reason) {}
+
+    /** START / PAUSE the game clock, SET it to remainingMs, or PERIOD: move to a period with a fresh clock. */
+    public enum ClockAction { START, PAUSE, SET, PERIOD }
+
+    public record ClockRequest(@NotNull ClockAction action, @Min(0) Long remainingMs, @Min(1) @Max(10) Integer period) {}
 
     public record FinalizeRequest(Integer version) {}
 

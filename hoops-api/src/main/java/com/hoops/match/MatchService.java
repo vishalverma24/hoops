@@ -12,6 +12,7 @@ import com.hoops.api.Dto.KpisDto;
 import com.hoops.api.Dto.MatchDto;
 import com.hoops.api.Dto.MatchEventDto;
 import com.hoops.api.Dto.NewEvent;
+import com.hoops.api.Dto.ClockRequest;
 import com.hoops.api.Dto.PeriodScores;
 import com.hoops.api.Dto.PlayerDto;
 import com.hoops.api.Dto.RegistrationDto;
@@ -156,7 +157,7 @@ public class MatchService {
         }
 
         Match m = require(matchId);
-        requireCanScore(me, m);
+        requireIsScorer(me, m);
         if (m.getStatus() == MatchStatus.FINAL) throw ApiException.conflict("Match is already final");
         if (m.getStatus() == MatchStatus.SCHEDULED) start(m);
         if (m.getWalkoverWinner() != null) throw ApiException.conflict("Match was a walkover");
@@ -167,7 +168,7 @@ public class MatchService {
         e.setSide(in.side());
         e.setType(in.type());
         e.setPeriod(in.period());
-        e.setClock(in.clock());
+        e.setClock(in.clock() != null ? in.clock() : clockText(remainingMs(m)));
         e.setNote(in.note());
         e.setCreatedBy(me.id());
         if (in.playerId() != null && in.type() != EventType.TIMEOUT) {
@@ -181,7 +182,6 @@ public class MatchService {
 
         m.addPoints(in.side(), in.type().points(m.getTournament().getGameType()));
         m.setPeriod(Math.max(m.getPeriod(), in.period()));
-        if (in.clock() != null) m.setClock(in.clock());
         MatchEvent saved = events.save(e);
         afterCommit(() -> live.publish(matchId, "score"));
         return eventDto(saved);
@@ -195,7 +195,8 @@ public class MatchService {
                 .filter(x -> x.getMatch().getId().equals(matchId))
                 .orElseThrow(() -> ApiException.notFound("Event"));
         Match m = e.getMatch();
-        requireCanScore(me, m);
+        if (m.getStatus() == MatchStatus.FINAL) requireCanScore(me, m); // Admin corrections after the final whistle
+        else requireIsScorer(me, m);
         if (m.getStatus() == MatchStatus.FINAL && !me.isAdmin()) throw ApiException.conflict("Match is final; ask the Admin to correct it");
         m.addPoints(e.getSide(), -e.getType().points(m.getTournament().getGameType()));
         events.delete(e);
@@ -209,6 +210,7 @@ public class MatchService {
         if (m.getStatus() == MatchStatus.FINAL) return toDto(m);
         if (m.getHomeScore() == m.getAwayScore()) throw ApiException.conflict("Scores are tied: play overtime before finalising");
         m.setStatus(MatchStatus.FINAL);
+        pauseClock(m);
         m.setClock(null);
         Tournament t = m.getTournament();
         // Every competition ends with a final; the tournament completes once all of them have.
@@ -225,6 +227,19 @@ public class MatchService {
             t.setStatus(TournamentStatus.IN_PROGRESS);
             t.setRegistrationOpen(false);
         }
+    }
+
+    /**
+     * One scorer per match: only the assigned scorer records events, so two devices never score the same game.
+     * A match with no scorer assigned can be scored by an Admin.
+     */
+    private void requireIsScorer(AuthUser me, Match m) {
+        if (m.getScorer() == null) {
+            if (me.isAdmin()) return;
+            throw ApiException.forbidden("No scorer is assigned to this match");
+        }
+        if (!m.getScorer().getId().equals(me.id()))
+            throw ApiException.forbidden("Only " + m.getScorer().getName() + " can score this match");
     }
 
     private void requireCanScore(AuthUser me, Match m) {
@@ -659,6 +674,7 @@ public class MatchService {
         m.setHomeScore(0);
         m.setAwayScore(0);
         m.setStatus(MatchStatus.FINAL);
+        pauseClock(m);
         m.setClock(null);
         if (m.getStage() == Stage.KNOCKOUT && "Final".equals(m.getRound())) maybeComplete(m.getTournament());
         afterCommit(() -> live.publish(matchId, "score"));
@@ -762,13 +778,80 @@ public class MatchService {
         }
         AppUser scorer = m.getScorer();
         return new MatchDto(m.getId().toString(), m.getTournament().getId().toString(), m.getTournament().getName(),
-                m.getRound(), m.getStage(), m.getPool(), m.getBracketRound(), m.getCourt(), m.getScheduledAt(), m.getStatus(), m.getPeriod(), m.getClock(),
+                m.getRound(), m.getStage(), m.getPool(), m.getBracketRound(), m.getCourt(), m.getScheduledAt(), m.getStatus(), m.getPeriod(),
+                m.getStatus() == MatchStatus.LIVE ? clockText(remainingMs(m)) : m.getClock(),
                 RegistrationService.ref(m.getHomeTeam()), RegistrationService.ref(m.getAwayTeam()), m.getHomeScore(),
                 m.getAwayScore(), homeFouls, awayFouls, new PeriodScores(home, away),
                 scorer == null ? null : scorer.getId().toString(), scorer == null ? null : scorer.getName(), m.getVersion(),
                 m.getWalkoverWinner(),
                 m.getAgeGroup() == null ? null : m.getAgeGroup().getId().toString(),
-                m.getAgeGroup() == null ? null : m.getAgeGroup().getName(), m.isPublished());
+                m.getAgeGroup() == null ? null : m.getAgeGroup().getName(), m.isPublished(),
+                m.getClockStartedAt() != null, remainingMs(m), periodMs(m, m.getPeriod()));
+    }
+
+    // ---------- Game clock ----------
+
+    /** Overtime periods are 5 minutes. */
+    static final long OVERTIME_MS = 5 * 60_000L;
+
+    static long periodMs(Match m, int period) {
+        int periods = m.getTournament().getRules().getPeriods();
+        if (period > periods) return OVERTIME_MS;
+        return m.getTournament().getRules().getPeriodMinutes() * 60_000L;
+    }
+
+    /** Time left right now: the stored value, minus the time it has been running. */
+    static long remainingMs(Match m) {
+        long left = m.getClockRemainingMs() == null ? periodMs(m, Math.max(1, m.getPeriod())) : m.getClockRemainingMs();
+        if (m.getClockStartedAt() != null) left -= java.time.Duration.between(m.getClockStartedAt(), java.time.Instant.now()).toMillis();
+        return Math.max(0, left);
+    }
+
+    static String clockText(long ms) {
+        long secs = (ms + 999) / 1000;
+        return String.format("%d:%02d", secs / 60, secs % 60);
+    }
+
+    private static void pauseClock(Match m) {
+        if (m.getClockStartedAt() == null) return;
+        m.setClockRemainingMs(remainingMs(m));
+        m.setClockStartedAt(null);
+    }
+
+    /** The assigned scorer or an Admin runs the clock; every screen follows it. */
+    @Transactional
+    public MatchDto clock(AuthUser me, UUID matchId, ClockRequest in) {
+        Match m = require(matchId);
+        if (!m.isPublished()) throw ApiException.conflict("Publish the fixtures before scoring this match");
+        requireCanScore(me, m);
+        if (m.getStatus() == MatchStatus.FINAL) throw ApiException.conflict("Match is already final");
+        if (m.getWalkoverWinner() != null) throw ApiException.conflict("Match was a walkover");
+        switch (in.action()) {
+            case START -> {
+                if (m.getStatus() == MatchStatus.SCHEDULED) start(m);
+                if (m.getClockStartedAt() == null) {
+                    m.setClockRemainingMs(remainingMs(m));
+                    if (m.getClockRemainingMs() > 0) m.setClockStartedAt(java.time.Instant.now());
+                }
+            }
+            case PAUSE -> pauseClock(m);
+            case SET -> {
+                if (in.remainingMs() == null) throw ApiException.badRequest("remainingMs is required");
+                boolean running = m.getClockStartedAt() != null;
+                m.setClockRemainingMs(Math.min(in.remainingMs(), periodMs(m, Math.max(1, m.getPeriod()))));
+                m.setClockStartedAt(running ? java.time.Instant.now() : null);
+            }
+            case PERIOD -> {
+                if (in.period() == null) throw ApiException.badRequest("period is required");
+                if (m.getStatus() == MatchStatus.SCHEDULED) start(m);
+                m.setPeriod(in.period());
+                m.setClockStartedAt(null);
+                m.setClockRemainingMs(periodMs(m, in.period()));
+            }
+        }
+        m.setClock(clockText(remainingMs(m)));
+        afterCommit(() -> live.publish(matchId, "clock"));
+        return toDto(m);
     }
 
     static MatchEventDto eventDto(MatchEvent e) {

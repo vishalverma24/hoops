@@ -60,6 +60,12 @@ public class Match {
     private int period;
     private String clock;
 
+    /** Game clock: ms left when last paused or set; null means a full period. */
+    private Long clockRemainingMs;
+
+    /** When the clock was last started; null while paused. */
+    private java.time.Instant clockStartedAt;
+
     @ManyToOne(optional = false)
     private Team homeTeam;
 
