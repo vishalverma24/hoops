@@ -137,7 +137,21 @@ public final class Dto {
                            OffsetDateTime scheduledAt, MatchStatus status, int period, String clock, TeamRef home,
                            TeamRef away, int homeScore, int awayScore, int homeFouls, int awayFouls,
                            PeriodScores periodScores, String scorerId, String scorerName, int version,
-                           Side walkoverWinner, String ageGroupId, String ageGroupName) {}
+                           Side walkoverWinner, String ageGroupId, String ageGroupName) {
+
+        /** For public pages: who scores a match is visible to Admins only. */
+        public MatchDto withoutScorerName() {
+            return new MatchDto(id, tournamentId, tournamentName, round, stage, pool, bracketRound, court, scheduledAt, status,
+                    period, clock, home, away, homeScore, awayScore, homeFouls, awayFouls, periodScores, scorerId, null,
+                    version, walkoverWinner, ageGroupId, ageGroupName);
+        }
+    }
+
+    /** A roster entry as the Admin sees it. hasAccount: the player has a Hoops login (captains, or registered users). */
+    public record AdminPlayerDto(String id, String name, String phone, LocalDate dob, Integer age, Integer jerseyNo,
+                                 String position, boolean captain, boolean hasAccount, String email, String teamId,
+                                 String teamName, RegistrationStatus teamStatus, String tournamentId, String tournamentName,
+                                 String ageGroupName) {}
 
     /** The side that turned up. */
     public record Walkover(@NotNull Side winner) {}

@@ -21,5 +21,8 @@ public interface TeamMemberRepository extends JpaRepository<TeamMember, UUID> {
 
     long countByTeamIdAndStatus(UUID teamId, RegistrationStatus status);
 
+    /** Everyone in the tournament with this phone number (to stop one player joining two teams). */
+    List<TeamMember> findByTeamTournamentIdAndPhone(UUID tournamentId, String phone);
+
     List<TeamMember> findByTeamIdIn(Collection<UUID> teamIds);
 }

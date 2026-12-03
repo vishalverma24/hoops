@@ -345,6 +345,26 @@ export interface AdminUser {
   scorer: boolean;
 }
 
+/** A roster entry as the Admin sees it. hasAccount: the player has a Hoops login (they're also under Users). */
+export interface AdminPlayer {
+  id: string;
+  name: string;
+  phone?: string | null;
+  dob?: string | null;
+  age?: number | null;
+  jerseyNo?: number | null;
+  position?: string | null;
+  captain: boolean;
+  hasAccount: boolean;
+  email?: string | null;
+  teamId: string;
+  teamName: string;
+  teamStatus: RegistrationStatus;
+  tournamentId: string;
+  tournamentName: string;
+  ageGroupName?: string | null;
+}
+
 export interface NewUser {
   name: string;
   email: string;

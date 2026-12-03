@@ -139,4 +139,5 @@ GET|POST /admin/scorers
   Tournaments | Users tabs (`?tab=users`); registrations on the admin tournament page are grouped by age group.
 - Draw: `DivisionFixtures` → `DrawSetupPanel` (settings, live sum check, preview with move-team selects, confirm).
   Matches are edited inline in the admin table (`MatchEditRow`). All Admin-only.
+- Admin home tabs: Tournaments | Players (`AdminPlayers`, every roster entry) | Users. Scorer lists/names show to Admins only.
 

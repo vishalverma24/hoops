@@ -72,7 +72,8 @@ export default function TournamentOverviewPage() {
         ))}
       </dl>
 
-      <SectionTitle>Scorers</SectionTitle>
+      {role === 'ADMIN' && (<>
+      <SectionTitle>Scorers · admin only</SectionTitle>
       <div className="card mx-5 mb-6 p-4">
         {scorers.data && scorers.data.length === 0 ? (
           <p className="text-sm text-muted">No scorers added yet.</p>
@@ -98,6 +99,7 @@ export default function TournamentOverviewPage() {
           </ul>
         )}
       </div>
+      </>)}
     </div>
   );
 }

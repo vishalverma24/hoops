@@ -74,4 +74,8 @@ mvn -q package        # build the jar
 - `app_user` has `phone` (10 digits), `captain`, `scorer` flags (V8): set automatically on team registration / being
   added as a scorer; Admin can change them with `PATCH /admin/users/{uid}`. Phones are exactly 10 digits everywhere.
 - Registration can include `players` (added to the roster in the same request, same checks as `addPlayer`).
+- One player (by phone) per competition: `RegistrationService.requireNotOnAnotherTeam` blocks the same phone on two
+  teams in the same tournament/age group (captain registration and added players), with a message for the captain.
+- `GET /admin/players` lists every roster entry (captains included) for the Admin's Players tab.
+- Scorers are Admin-only: no public scorer list, and public match endpoints drop `scorerName` (`MatchDto.withoutScorerName`).
 

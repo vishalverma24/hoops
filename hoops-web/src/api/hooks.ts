@@ -29,6 +29,7 @@ import type {
   DrawRequest,
   DrawPreview,
   EditMatch,
+  AdminPlayer,
 } from './types';
 
 /** Query keys in one place so invalidation stays consistent. */
@@ -81,11 +82,27 @@ export function useTournamentMatches(tid: string) {
 }
 
 /** The tournament's scorers (names only). */
+/** The tournament's scorers. Admin only: scorers aren't shown to anyone else. */
 export function useTournamentScorers(tid: string) {
+  const { role } = useAuth();
   return useQuery({
     queryKey: [...qk.tournament(tid), 'scorers'],
-    queryFn: () => (USE_MOCKS ? mock.delay(mock.publicScorers(tid)) : api<Scorer[]>(`/public/tournaments/${tid}/scorers`)),
-    enabled: !!tid,
+    queryFn: () => (USE_MOCKS ? mock.delay(mock.publicScorers(tid)) : api<Scorer[]>(`/admin/tournaments/${tid}/scorers`)),
+    enabled: !!tid && role === 'ADMIN',
+  });
+}
+
+/** Every player on every roster (captains too). Admin only. */
+export function useAdminPlayers(q: string, tournamentId: string) {
+  return useQuery({
+    queryKey: ['admin', 'players', q, tournamentId],
+    queryFn: () => {
+      const params = new URLSearchParams();
+      if (q) params.set('q', q);
+      if (tournamentId) params.set('tournamentId', tournamentId);
+      const qs = params.toString();
+      return USE_MOCKS ? mock.delay(mock.adminPlayers(q, tournamentId)) : api<AdminPlayer[]>(`/admin/players${qs ? `?${qs}` : ''}`);
+    },
   });
 }
 

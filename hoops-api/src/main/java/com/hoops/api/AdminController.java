@@ -1,6 +1,7 @@
 package com.hoops.api;
 
 import com.hoops.api.Dto.AdminDashboardDto;
+import com.hoops.api.Dto.AdminPlayerDto;
 import com.hoops.api.Dto.AgeGroupDto;
 import com.hoops.api.Dto.AgeGroupInput;
 import com.hoops.api.Dto.AssignScorer;
@@ -80,6 +81,14 @@ public class AdminController {
     @PostMapping("/tournaments/{tid}/registration")
     public TournamentDto setRegistration(@PathVariable UUID tid, @RequestBody OpenRegistration body) {
         return tournaments.setRegistrationOpen(tid, body.open());
+    }
+
+    // ---------- Players (everyone on a roster) ----------
+
+    @GetMapping("/players")
+    public List<AdminPlayerDto> players(@RequestParam(name = "q", required = false) String q,
+                                        @RequestParam(name = "tournamentId", required = false) String tournamentId) {
+        return registrations.allPlayers(q, tournamentId);
     }
 
     // ---------- Users ----------

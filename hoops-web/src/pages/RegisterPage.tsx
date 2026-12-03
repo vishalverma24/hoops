@@ -35,7 +35,12 @@ export default function RegisterPage() {
   const ageError = group && dob && !fitsAgeGroup(group, dob) ? `${group.name} is for players ${ageGroupRule(group)}.` : null;
   const today = new Date().toISOString().slice(0, 10);
   const maxExtra = t ? t.rules.maxPlayers - 1 : 0; // the captain is one of the players
-  const playerErrors = players.map((p) => (group && p.dob && !fitsAgeGroup(group, p.dob) ? `${p.name || 'This player'} isn't eligible: ${group.name} is for players ${ageGroupRule(group)}.` : null));
+  const playerErrors = players.map((p, i) => {
+    if (group && p.dob && !fitsAgeGroup(group, p.dob)) return `${p.name || 'This player'} isn't eligible: ${group.name} is for players ${ageGroupRule(group)}.`;
+    if (p.phone.length === 10 && p.phone === phone) return `${p.name || 'This player'} has your phone number: each player needs their own.`;
+    if (p.phone.length === 10 && players.findIndex((x) => x.phone === p.phone) < i) return `${p.name || 'This player'} has the same phone number as another player above.`;
+    return null;
+  });
 
   function onSubmit(e: FormEvent) {
     e.preventDefault();

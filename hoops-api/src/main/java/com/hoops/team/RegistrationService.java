@@ -1,5 +1,6 @@
 package com.hoops.team;
 
+import com.hoops.api.Dto.AdminPlayerDto;
 import com.hoops.api.Dto.MyTeamDto;
 import com.hoops.api.Dto.NewPlayer;
 import com.hoops.api.Dto.NextMatchDto;
@@ -22,6 +23,8 @@ import com.hoops.tournament.TournamentStatus;
 import com.hoops.user.AppUser;
 import com.hoops.user.UserRepository;
 import java.util.List;
+import java.util.Comparator;
+import java.util.Objects;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
@@ -84,6 +87,7 @@ public class RegistrationService {
                     .toUpperCase(Locale.ROOT);
             Team created = new Team(t, name, code, RegistrationStatus.PENDING);
             created.setAgeGroup(group);
+            requireNotOnAnotherTeam(created, phone(req.phone()), "You");
             Team team = teams.save(created);
             member = new TeamMember(team, user, req.jerseyNo(), blankToNull(req.position()), true, RegistrationStatus.APPROVED);
             member.setPhone(phone(req.phone()));
@@ -166,7 +170,48 @@ public class RegistrationService {
         if (in.jerseyNo() != null && roster.stream().anyMatch(x -> in.jerseyNo().equals(x.getJerseyNo()))) {
             throw ApiException.conflict("Jersey #" + in.jerseyNo() + " is already taken on this team");
         }
+        requireNotOnAnotherTeam(team, phone(in.phone()), in.name().trim());
         return members.save(TeamMember.named(team, in.name().trim(), phone(in.phone()), in.dob(), in.jerseyNo(), blankToNull(in.position())));
+    }
+
+    /**
+     * A player (by phone number) can be on only one team per competition: the whole tournament, or one age group.
+     * Rejected entries and rejected teams don't count.
+     */
+    private void requireNotOnAnotherTeam(Team team, String phone, String who) {
+        if (phone == null || phone.isBlank()) return;
+        String where = team.getAgeGroup() == null ? "" : " in " + team.getAgeGroup().getName();
+        for (TeamMember x : members.findByTeamTournamentIdAndPhone(team.getTournament().getId(), phone)) {
+            if (x.getStatus() == RegistrationStatus.REJECTED || x.getTeam().getStatus() == RegistrationStatus.REJECTED) continue;
+            if (!StandingsService.inGroup(x.getTeam().getAgeGroup(), team.getAgeGroup())) continue;
+            if (Objects.equals(x.getTeam().getId(), team.getId())) {
+                throw ApiException.conflict(who + ": phone " + phone + " is already on your roster (" + x.getName() + ")");
+            }
+            throw ApiException.conflict(who + ": phone " + phone + " is already registered with " + x.getTeam().getName() + where
+                    + " (" + x.getName() + "). A player can play for only one team" + where + ".");
+        }
+    }
+
+    /** Admin: every player on every roster (captains too), newest first. Filter by name/phone/team and tournament. */
+    public List<AdminPlayerDto> allPlayers(String q, String tournamentId) {
+        String needle = q == null ? "" : q.trim().toLowerCase(Locale.ROOT);
+        return members.findAll().stream()
+                .filter(m -> m.getStatus() != RegistrationStatus.REJECTED)
+                .filter(m -> tournamentId == null || tournamentId.isBlank() || m.getTeam().getTournament().getId().toString().equals(tournamentId))
+                .filter(m -> needle.isEmpty() || m.getName().toLowerCase(Locale.ROOT).contains(needle)
+                        || (m.getPhone() != null && m.getPhone().contains(needle))
+                        || m.getTeam().getName().toLowerCase(Locale.ROOT).contains(needle))
+                .sorted(Comparator.comparing(TeamMember::getCreatedAt).reversed())
+                .map(m -> {
+                    Team team = m.getTeam();
+                    Tournament t = team.getTournament();
+                    return new AdminPlayerDto(m.getId().toString(), m.getName(), m.getPhone(), m.getDob(), m.currentAge(),
+                            m.getJerseyNo(), m.getPosition(), m.isCaptain(), m.getUser() != null,
+                            m.getUser() == null ? null : m.getUser().getEmail(), team.getId().toString(), team.getName(),
+                            team.getStatus(), t.getId().toString(), t.getName(),
+                            team.getAgeGroup() == null ? null : team.getAgeGroup().getName());
+                })
+                .toList();
     }
 
     /** Captain removes a player from their roster. Kept as REJECTED so past score sheets still show the name. */

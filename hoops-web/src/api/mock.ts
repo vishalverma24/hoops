@@ -29,6 +29,7 @@ import type {
   DrawRequest,
   DrawPreview,
   EditMatch,
+  AdminPlayer,
 } from './types';
 
 export const mockUsers: Record<string, User> = {
@@ -416,6 +417,22 @@ export function addUser(input: NewUser): AdminUser {
   const u: AdminUser = { id: `u-${Date.now()}`, name: input.name, email: input.email.toLowerCase(), role: input.role, createdAt: new Date().toISOString(), teams: 0, scorerIn: 0, phone: input.phone || null, captain: false, scorer: input.role === 'SCORER' };
   demoUsers.push(u);
   return u;
+}
+
+export function adminPlayers(q: string, tournamentId: string): AdminPlayer[] {
+  const out: AdminPlayer[] = [];
+  for (const t of db.tournaments) {
+    if (tournamentId && t.id !== tournamentId) continue;
+    for (const team of db.teams[t.id] ?? []) {
+      for (const p of mockRoster[team.id] ?? []) {
+        out.push({ id: `${team.id}-${p.id}`, name: p.name, phone: p.phone ?? null, dob: p.dob ?? null, age: p.age ?? null,
+          jerseyNo: p.jerseyNo ?? null, position: p.position ?? null, captain: !!p.isCaptain, hasAccount: !!p.isCaptain,
+          email: null, teamId: team.id, teamName: team.name, teamStatus: team.status, tournamentId: t.id, tournamentName: t.name });
+      }
+    }
+  }
+  const n = q.trim().toLowerCase();
+  return out.filter((p) => !n || p.name.toLowerCase().includes(n) || (p.phone ?? '').includes(n) || p.teamName.toLowerCase().includes(n));
 }
 
 export function updateUser(id: string, input: UpdateUser): AdminUser | undefined {
