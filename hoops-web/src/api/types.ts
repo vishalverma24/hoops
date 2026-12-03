@@ -487,3 +487,18 @@ export interface ScheduleState {
   label: string;
   hint: string;
 }
+
+/** Champion and runner-up of one competition (an age group, or the whole tournament). Nulls until decided. */
+export interface TournamentResult {
+  ageGroupId?: string | null;
+  ageGroupName?: string | null;
+  champion?: TeamRef | null;
+  runnerUp?: TeamRef | null;
+  finalMatchId?: string | null;
+  winnerScore?: number | null;
+  runnerUpScore?: number | null;
+  walkover: boolean;
+}
+
+/** The Final of a knockout gets a star. */
+export const isFinal = (m: { stage?: string; round: string }) => m.stage === 'KNOCKOUT' && m.round === 'Final';

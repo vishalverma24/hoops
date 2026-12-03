@@ -22,6 +22,10 @@
   --live-soft: 59 20 20;      /* #3B1414 */
   --success: 134 239 172;     /* #86EFAC */
   --success-soft: 18 38 26;   /* #12261A */
+  --gold: 250 204 21;         /* #FACC15 champion */
+  --gold-soft: 46 38 10;      /* #2E260A */
+  --silver: 203 213 225;      /* #CBD5E1 runner-up */
+  --silver-soft: 34 38 46;    /* #22262E */
   color-scheme: dark;
 }
 

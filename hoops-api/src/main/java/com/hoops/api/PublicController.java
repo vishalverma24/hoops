@@ -3,6 +3,7 @@ package com.hoops.api;
 import com.hoops.api.Dto.MatchDto;
 import com.hoops.api.Dto.MatchEventDto;
 import com.hoops.api.Dto.RostersDto;
+import com.hoops.api.Dto.ResultDto;
 import com.hoops.api.Dto.StandingDto;
 import com.hoops.api.Dto.TournamentDto;
 import com.hoops.api.Dto.TournamentTeamDto;
@@ -55,6 +56,12 @@ public class PublicController {
     @GetMapping("/tournaments/{tid}/teams")
     public List<TournamentTeamDto> teams(@PathVariable UUID tid) {
         return tournaments.teams(tid);
+    }
+
+    /** Champion and runner-up of each competition, once decided. */
+    @GetMapping("/tournaments/{tid}/results")
+    public List<ResultDto> results(@PathVariable UUID tid) {
+        return standings.results(tid);
     }
 
     @GetMapping("/tournaments/{tid}/standings")

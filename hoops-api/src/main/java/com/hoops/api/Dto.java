@@ -88,6 +88,13 @@ public final class Dto {
 
     public record TeamRef(String id, String name, String shortCode) {}
 
+    /**
+     * Result of one competition (an age group, or the whole tournament). champion and runnerUp are set once it is
+     * decided: by the Final, or for a League by the table once every game is played. finalMatchId: the Final, if any.
+     */
+    public record ResultDto(String ageGroupId, String ageGroupName, TeamRef champion, TeamRef runnerUp,
+                            String finalMatchId, Integer winnerScore, Integer runnerUpScore, boolean walkover) {}
+
     public record TournamentTeamDto(String id, String name, String shortCode, String captainName, long playerCount,
                                     RegistrationStatus status, String ageGroupId) {}
 

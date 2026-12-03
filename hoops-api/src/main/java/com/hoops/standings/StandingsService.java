@@ -1,6 +1,10 @@
 package com.hoops.standings;
 
+import com.hoops.api.Dto.ResultDto;
 import com.hoops.api.Dto.StandingDto;
+import com.hoops.api.Dto.TeamRef;
+import com.hoops.match.Side;
+import com.hoops.team.RegistrationService;
 import com.hoops.match.Match;
 import com.hoops.match.DrawSetupRepository;
 import com.hoops.match.MatchRepository;
@@ -92,6 +96,47 @@ public class StandingsService {
         List<StandingDto> out = new ArrayList<>();
         byPool.forEach((pool, list) -> out.addAll(StandingsCalculator.compute(infos(list), results, win, loss, perPool, pool)));
         return out;
+    }
+
+    /** Champion and runner-up of every competition in the tournament (undecided ones have nulls). */
+    public List<ResultDto> results(UUID tournamentId) {
+        Tournament t = tournaments.require(tournamentId);
+        List<Match> all = matches.findByTournamentIdOrderByScheduledAt(t.getId()).stream().filter(Match::isPublished).toList();
+        List<AgeGroup> groups = t.getAgeGroups().isEmpty() ? java.util.Collections.<AgeGroup>singletonList(null) : t.getAgeGroups();
+        List<ResultDto> out = new ArrayList<>();
+        for (AgeGroup g : groups) {
+            List<Match> games = all.stream().filter(m -> inGroup(m.getAgeGroup(), g)).toList();
+            String gid = g == null ? null : g.getId().toString();
+            String gname = g == null ? null : g.getName();
+            Match fin = games.stream()
+                    .filter(m -> m.getStage() == Stage.KNOCKOUT && "Final".equals(m.getRound()))
+                    .findFirst().orElse(null);
+            if (fin != null) {
+                if (fin.getStatus() != MatchStatus.FINAL) {
+                    out.add(new ResultDto(gid, gname, null, null, fin.getId().toString(), null, null, false));
+                    continue;
+                }
+                Side won = fin.getWalkoverWinner() != null ? fin.getWalkoverWinner()
+                        : fin.getHomeScore() > fin.getAwayScore() ? Side.home : Side.away;
+                Side lost = won == Side.home ? Side.away : Side.home;
+                boolean wo = fin.getWalkoverWinner() != null;
+                out.add(new ResultDto(gid, gname, RegistrationService.ref(fin.team(won)), RegistrationService.ref(fin.team(lost)),
+                        fin.getId().toString(), wo ? null : score(fin, won), wo ? null : score(fin, lost), wo));
+                continue;
+            }
+            // League only: the table decides once every game is played.
+            boolean done = t.getFormat() == TournamentFormat.LEAGUE && !games.isEmpty()
+                    && games.stream().allMatch(m -> m.getStatus() == MatchStatus.FINAL);
+            List<StandingDto> table = done ? standings(t, g) : List.of();
+            TeamRef first = table.size() > 0 ? new TeamRef(table.get(0).teamId(), table.get(0).teamName(), null) : null;
+            TeamRef second = table.size() > 1 ? new TeamRef(table.get(1).teamId(), table.get(1).teamName(), null) : null;
+            out.add(new ResultDto(gid, gname, first, second, null, null, null, false));
+        }
+        return out;
+    }
+
+    private static int score(Match m, Side s) {
+        return s == Side.home ? m.getHomeScore() : m.getAwayScore();
     }
 
     /** Final order of one pool, best first (used to seed the knockout). */

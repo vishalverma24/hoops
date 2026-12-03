@@ -31,6 +31,7 @@ export default function TournamentLayout() {
   const tabs = [
     { to: '', label: 'Overview', end: true },
     { to: 'matches', label: 'Matches' },
+    { to: 'results', label: 'Results' },
     { to: 'standings', label: 'Standings' },
     { to: 'teams', label: 'Teams' },
     ...((role === 'PLAYER' || role === 'SCORER') && myRegistration ? [{ to: 'team', label: myRegistrations.length > 1 ? 'My teams' : 'My team' }] : []),

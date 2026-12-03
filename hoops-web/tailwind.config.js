@@ -18,6 +18,8 @@ export default {
         away: { DEFAULT: v('away'), soft: v('away-soft') },
         live: { DEFAULT: v('live'), soft: v('live-soft') },
         success: { DEFAULT: v('success'), soft: v('success-soft') },
+        gold: { DEFAULT: v('gold'), soft: v('gold-soft') },
+        silver: { DEFAULT: v('silver'), soft: v('silver-soft') },
       },
       fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
       borderRadius: { card: '16px', control: '12px' },

@@ -2,7 +2,7 @@ import clsx from 'clsx';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useMatch, useMatchEvents, useMatchStream, useTournament } from '../api/hooks';
-import type { Side } from '../api/types';
+import { isFinal, type Side } from '../api/types';
 import { useAuth } from '../auth/AuthContext';
 import { BackHeader, QueryState, sideBar, sideText, StatusPill, TeamAvatar } from '../components/ui';
 import { formatClock, useClockMs } from '../lib/gameClock';
@@ -32,7 +32,7 @@ export default function MatchLivePage() {
             <BackHeader
               to={`/t/${tournamentId}/matches`}
               title={`${m.tournamentName}`}
-              subtitle={`${m.round} · ${m.court}`}
+              subtitle={`${isFinal(m) ? '★ Final' : m.round} · ${m.court}`}
               right={
                 (role === 'ADMIN' || (!!user && m.scorerId === user.id)) && m.status !== 'FINAL' ? (
                   <Link to={`/t/${tournamentId}/m/${m.id}/score`} className="btn-primary">Score</Link>
@@ -46,7 +46,7 @@ export default function MatchLivePage() {
                 return (
                   <div key={side} className={clsx('flex flex-col items-center gap-1.5', i === 1 && 'order-3')}>
                     <TeamAvatar team={team} side={side} />
-                    <span className="text-center text-[13px] font-bold">{team.name}</span>
+                    <span className={clsx('text-center text-[13px] font-bold', sideText[side])}>{team.name}</span>
                     <span className={clsx('text-[11px] font-semibold', fouls >= bonus ? 'text-accent' : 'text-muted')}>
                       Fouls {fouls}{fouls >= bonus ? ' · Bonus' : ''}
                     </span>
@@ -61,7 +61,7 @@ export default function MatchLivePage() {
                 </span>
                 <StatusPill status={m.status} label={m.status === 'LIVE' ? `Live · ${periodLabel(m.period, periods)}` : undefined} />
                 {clockMs != null && (
-                  <span className={clsx('num text-2xl font-extrabold', m.clockRunning ? 'text-text' : 'text-muted')}>
+                  <span className={clsx('num text-2xl font-extrabold', m.clockRunning ? 'text-ink' : 'text-muted')}>
                     {formatClock(clockMs)}
                     {!m.clockRunning && <span className="ml-1.5 align-middle text-[11px] font-bold">PAUSED</span>}
                   </span>

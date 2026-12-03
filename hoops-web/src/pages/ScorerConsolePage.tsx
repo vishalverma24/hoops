@@ -205,7 +205,7 @@ export default function ScorerConsolePage() {
             {/* Game clock: everyone watching sees it tick. The scorer or an Admin starts and pauses it. */}
             {!finalised && (
               <div className="mx-4 mt-3.5 flex items-center gap-3 rounded-card border border-line bg-surface px-4 py-2.5">
-                <span className={clsx('num flex-1 text-[40px] font-extrabold leading-none', running ? 'text-text' : 'text-muted')} aria-live="off">
+                <span className={clsx('num flex-1 text-[40px] font-extrabold leading-none', running ? 'text-ink' : 'text-muted')} aria-live="off">
                   {formatClock(clockMs ?? m.periodMs ?? (tournament.data?.rules.periodMinutes ?? 10) * 60_000)}
                 </span>
                 {canClock && (

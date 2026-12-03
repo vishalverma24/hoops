@@ -1,8 +1,9 @@
 import { Link } from 'react-router-dom';
-import { useTournamentMatches, useTournamentScorers } from '../api/hooks';
+import { useTournamentMatches, useTournamentResults, useTournamentScorers } from '../api/hooks';
 import { FORMAT_LABEL, GAME_TYPE_LABEL, ageGroupLabel } from '../api/types';
 import { useAuth } from '../auth/AuthContext';
 import MatchRow from '../components/MatchRow';
+import { Podium } from '../components/Podium';
 import { useTournamentContext } from '../components/TournamentLayout';
 import { SectionTitle, StatusPill } from '../components/ui';
 import { formatDate, formatDateRange } from '../lib/scoring';
@@ -13,6 +14,8 @@ export default function TournamentOverviewPage() {
   const { role } = useAuth();
   const matches = useTournamentMatches(t.id);
   const scorers = useTournamentScorers(t.id);
+  const results = useTournamentResults(t.id);
+  const decided = (results.data ?? []).filter((r) => r.champion);
   const live = matches.data?.filter((m) => m.status === 'LIVE') ?? [];
   const next = matches.data?.filter((m) => m.status === 'SCHEDULED').slice(0, 3) ?? [];
 
@@ -55,6 +58,13 @@ export default function TournamentOverviewPage() {
             <Link to="/login" state={{ from: `/t/${t.id}/register` }} className="btn-primary">Sign in to register</Link>
           ) : null}
         </div>
+      )}
+
+      {decided.length > 0 && (
+        <>
+          <SectionTitle action={<Link to="results" className="text-[13px] font-bold text-accent">All results</Link>}>Winners</SectionTitle>
+          <Podium results={decided} tournamentId={t.id} />
+        </>
       )}
 
       {live.length > 0 && (

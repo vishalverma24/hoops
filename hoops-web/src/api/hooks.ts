@@ -30,6 +30,7 @@ import type {
   DrawPreview,
   EditMatch,
   AdminPlayer,
+  TournamentResult,
 } from './types';
 
 /** Query keys in one place so invalidation stays consistent. */
@@ -39,6 +40,7 @@ export const qk = {
   tMatches: (tid: string) => ['tournament', tid, 'matches'] as const,
   tTeams: (tid: string) => ['tournament', tid, 'teams'] as const,
   standings: (tid: string) => ['tournament', tid, 'standings'] as const,
+  results: (tid: string) => ['tournament', tid, 'results'] as const,
   liveMatches: ['matches', 'live'] as const,
   match: (id: string) => ['match', id] as const,
   events: (id: string) => ['match', id, 'events'] as const,
@@ -78,6 +80,16 @@ export function useTournamentMatches(tid: string) {
       USE_MOCKS
         ? mock.delay(mock.db.matches.filter((m) => m.tournamentId === tid).sort((a, b) => a.scheduledAt.localeCompare(b.scheduledAt)))
         : api<Match[]>(`/public/tournaments/${tid}/matches`),
+    // Keep live scores moving on list pages, signed in or not.
+    refetchInterval: (q) => (q.state.data?.some((m) => m.status === 'LIVE') ? 10_000 : false),
+  });
+}
+
+/** Champion and runner-up of each competition, once decided. */
+export function useTournamentResults(tid: string) {
+  return useQuery({
+    queryKey: qk.results(tid),
+    queryFn: () => (USE_MOCKS ? mock.delay([] as TournamentResult[]) : api<TournamentResult[]>(`/public/tournaments/${tid}/results`)),
   });
 }
 
@@ -146,16 +158,20 @@ export function useMatch(matchId: string) {
       if (!m) throw new Error('Match not found');
       return mock.delay(m);
     },
+    // Live pushes come over SSE; this is the safety net if the stream drops (mobile data, proxies).
+    refetchInterval: (q) => (q.state.data?.status === 'LIVE' ? 5_000 : false),
   });
 }
 
 export function useMatchEvents(matchId: string) {
+  const qc = useQueryClient();
   return useQuery({
     queryKey: qk.events(matchId),
     queryFn: () =>
       USE_MOCKS
         ? mock.delay(matchId === 'm1' ? mock.mockEvents : [])
         : api<MatchEvent[]>(`/public/matches/${matchId}/events`),
+    refetchInterval: () => (qc.getQueryData<Match>(qk.match(matchId))?.status === 'LIVE' ? 5_000 : false),
   });
 }
 
@@ -180,6 +196,7 @@ export function useFinalizeMatch(matchId: string) {
       qc.invalidateQueries({ queryKey: qk.match(matchId) });
       qc.invalidateQueries({ queryKey: qk.scorerMatches });
       qc.invalidateQueries({ queryKey: qk.liveMatches });
+      qc.invalidateQueries({ queryKey: ['tournament'] }); // results, standings, match lists
     },
   });
 }
@@ -214,6 +231,7 @@ export function useMatchStream(matchId: string, enabled: boolean) {
       qc.invalidateQueries({ queryKey: qk.match(matchId) });
       qc.invalidateQueries({ queryKey: qk.events(matchId) });
     };
+    es.addEventListener('hello', refresh); // (re)connected: catch up on anything missed
     es.addEventListener('score', refresh);
     es.addEventListener('clock', () => qc.invalidateQueries({ queryKey: qk.match(matchId) }));
     es.addEventListener('event', refresh);

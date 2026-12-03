@@ -17,8 +17,8 @@ export default function TournamentMatchesPage() {
   const groups = [
     { title: 'Live', items: data?.filter((m) => m.status === 'LIVE') ?? [] },
     { title: 'Upcoming', items: data?.filter((m) => m.status === 'SCHEDULED') ?? [] },
-    { title: 'Results', items: [...(data?.filter((m) => m.status === 'FINAL') ?? [])].reverse() },
   ];
+  const played = data?.filter((m) => m.status === 'FINAL').length ?? 0;
 
   return (
     <QueryState isLoading={isLoading} error={error}>
@@ -43,6 +43,11 @@ export default function TournamentMatchesPage() {
             </div>
           </section>
         ),
+      )}
+      {played > 0 && (
+        <p className="px-5 pb-6 pt-5 text-sm text-muted">
+          {played} game{played === 1 ? '' : 's'} played. <Link to={`/t/${tournament.id}/results`} className="font-bold text-accent">See results</Link>
+        </p>
       )}
     </QueryState>
   );

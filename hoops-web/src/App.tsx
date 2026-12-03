@@ -7,6 +7,7 @@ import TournamentOverviewPage from './pages/TournamentOverviewPage';
 import TournamentMatchesPage from './pages/TournamentMatchesPage';
 import StandingsPage from './pages/StandingsPage';
 import TournamentTeamsPage from './pages/TournamentTeamsPage';
+import TournamentResultsPage from './pages/TournamentResultsPage';
 import MatchLivePage from './pages/MatchLivePage';
 import ScorerConsolePage from './pages/ScorerConsolePage';
 import RegisterPage from './pages/RegisterPage';
@@ -38,6 +39,7 @@ export default function App() {
           <Route path="matches" element={<TournamentMatchesPage />} />
           <Route path="standings" element={<StandingsPage />} />
           <Route path="teams" element={<TournamentTeamsPage />} />
+          <Route path="results" element={<TournamentResultsPage />} />
           <Route element={<RequireRole roles={['PLAYER', 'SCORER']} />}>
             <Route path="team" element={<MyTeamPage />} />
             <Route path="team/roster" element={<RosterManagerPage />} />
