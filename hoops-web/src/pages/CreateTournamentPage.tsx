@@ -29,6 +29,7 @@ const initial: NewTournament = {
   endDate: addDays(35),
   venue: '',
   maxTeams: 8,
+  courts: 2,
   registrationDeadline: addDays(14),
   rules: DEFAULT_RULES.FULL_COURT,
   ageGroups: defaultAgeGroups(addDays(21)),
@@ -62,7 +63,7 @@ export function EditTournamentPage() {
 function fromTournament(t: Tournament): NewTournament {
   return {
     name: t.name, gameType: t.gameType, format: t.format, startDate: t.startDate, endDate: t.endDate, venue: t.venue,
-    maxTeams: t.maxTeams, registrationDeadline: t.registrationDeadline ?? '', rules: { ...t.rules }, ageGroups: [],
+    maxTeams: t.maxTeams, courts: t.courts ?? 2, registrationDeadline: t.registrationDeadline ?? '', rules: { ...t.rules }, ageGroups: [],
   };
 }
 
@@ -158,6 +159,7 @@ function TournamentForm({ edit }: { edit?: { tournament: Tournament; drawn: bool
             <Field label="Start date"><DateInput required value={f.startDate} onChange={(v) => set('startDate', v)} aria-label="Start date" /></Field>
             <Field label="End date"><DateInput required value={f.endDate} onChange={(v) => set('endDate', v)} aria-label="End date" /></Field>
             <Field label={f.ageGroups.length ? 'Max teams per age group' : 'Max teams'} hint="At least 8: every competition has a quarter-final"><input className="input" type="number" min={8} max={64} required value={f.maxTeams} onChange={(e) => set('maxTeams', num(e.target.value))} /></Field>
+            <Field label="Courts" hint="How many courts the venue has; games run on them at the same time"><input className="input" type="number" min={1} max={8} required value={f.courts} onChange={(e) => set('courts', num(e.target.value))} /></Field>
             <Field label="Registration closes"><DateInput required={!edit} value={f.registrationDeadline} onChange={(v) => set('registrationDeadline', v)} aria-label="Registration closes" /></Field>
           </div>
         </section>

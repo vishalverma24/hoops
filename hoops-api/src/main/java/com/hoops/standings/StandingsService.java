@@ -2,6 +2,7 @@ package com.hoops.standings;
 
 import com.hoops.api.Dto.StandingDto;
 import com.hoops.match.Match;
+import com.hoops.match.DrawSetupRepository;
 import com.hoops.match.MatchRepository;
 import com.hoops.match.MatchStatus;
 import com.hoops.match.ScheduleGenerator;
@@ -36,11 +37,14 @@ public class StandingsService {
     private final TeamRepository teams;
     private final MatchRepository matches;
     private final TournamentService tournaments;
+    private final DrawSetupRepository drawSetups;
 
-    public StandingsService(TeamRepository teams, MatchRepository matches, TournamentService tournaments) {
+    public StandingsService(TeamRepository teams, MatchRepository matches, TournamentService tournaments,
+                            DrawSetupRepository drawSetups) {
         this.teams = teams;
         this.matches = matches;
         this.tournaments = tournaments;
+        this.drawSetups = drawSetups;
     }
 
     /** Public table: one age group (default: the first), or the whole tournament when it has none. */
@@ -63,16 +67,22 @@ public class StandingsService {
 
         List<Team> approved = teams.findByTournamentIdAndStatusOrderByCreatedAt(t.getId(), RegistrationStatus.APPROVED).stream()
                 .filter(x -> inGroup(x.getAgeGroup(), g)).toList();
-        List<StandingsCalculator.Result> results = matches.findByTournamentIdOrderByScheduledAt(t.getId()).stream()
-                .filter(m -> inGroup(m.getAgeGroup(), g))
+        List<Match> games = matches.findByTournamentIdOrderByScheduledAt(t.getId()).stream()
+                .filter(m -> inGroup(m.getAgeGroup(), g)).toList();
+        List<StandingsCalculator.Result> results = games.stream()
                 .filter(m -> m.getStatus() == MatchStatus.FINAL && m.getStage() == Stage.LEAGUE)
                 .map(StandingsService::result)
                 .toList();
         int win = t.getRules().getPointsWin();
         int loss = t.getRules().getPointsLoss();
 
-        int perPool = ScheduleGenerator.plan(t.getFormat(), approved.size()).qualifiersPerPool();
-        boolean pooled = t.getFormat() == TournamentFormat.LEAGUE_KNOCKOUT && approved.stream().anyMatch(x -> x.getPool() != null);
+        // Who qualifies comes from the Admin's draw settings (League: top N; pools: top N of each), else the suggestion.
+        var setup = drawSetups.findByTournamentId(t.getId()).stream().filter(x -> inGroup(x.getAgeGroup(), g)).findFirst();
+        int perPool = setup.map(x -> t.getFormat() == TournamentFormat.LEAGUE ? x.getKnockoutTeams() : x.getPerPool())
+                .orElse(ScheduleGenerator.plan(t.getFormat(), approved.size()).qualifiersPerPool());
+        // Pools show once the draw is published (a draft is for Admins only).
+        boolean published = games.stream().anyMatch(Match::isPublished);
+        boolean pooled = t.getFormat() == TournamentFormat.LEAGUE_KNOCKOUT && published && approved.stream().anyMatch(x -> x.getPool() != null);
         if (!pooled) return StandingsCalculator.compute(infos(approved), results, win, loss, perPool, null);
 
 

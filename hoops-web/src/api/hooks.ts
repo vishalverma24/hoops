@@ -409,6 +409,30 @@ export function useSetRegistrationOpen(tid: string) {
   });
 }
 
+/** Publish drafted fixtures so everyone can see them. */
+export function usePublishSchedule(tid: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (group?: string | null) =>
+      USE_MOCKS ? mock.delay([] as Match[]) : api<Match[]>(`/admin/tournaments/${tid}/schedule/publish${groupQuery(group)}`, { method: 'POST' }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: qk.adminTournament(tid) });
+      qc.invalidateQueries({ queryKey: qk.tMatches(tid) });
+      qc.invalidateQueries({ queryKey: qk.standings(tid) });
+    },
+  });
+}
+
+/** Throw away drafted fixtures to set up the draw again. */
+export function useDiscardDraft(tid: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (group?: string | null) =>
+      USE_MOCKS ? mock.delay(undefined) : api<void>(`/admin/tournaments/${tid}/schedule${groupQuery(group)}`, { method: 'DELETE' }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: qk.adminTournament(tid) }),
+  });
+}
+
 /** What the draw would look like (random pools unless poolOf is given). Saves nothing. */
 export function usePreviewDraw(tid: string) {
   return useMutation({

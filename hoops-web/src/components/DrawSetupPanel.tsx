@@ -21,7 +21,7 @@ export function DrawSetupPanel({ tournament, d, onClose }: { tournament: Tournam
     perPool: pooled ? d.plan.qualifiersPerPool || 2 : undefined,
     bestOthers: pooled ? 0 : undefined,
     knockoutTeams: format === 'KNOCKOUT' ? undefined : (format === 'LEAGUE' ? d.plan.qualifiersPerPool : d.plan.bracketSize) || 8,
-    courts: 2,
+    courts: tournament.courts ?? 2,
     firstGame: '10:00',
     slotMinutes: 90,
     roundGapDays: 7,

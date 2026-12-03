@@ -135,6 +135,9 @@ export default function AdminTournamentPage() {
                         <td className="px-3 py-3">{formatDay(m.scheduledAt)} · {formatTime(m.scheduledAt)}</td>
                         <td className="px-3 font-bold">
                           <span className="text-home">{m.home.name}</span> <span className="text-muted">vs</span> <span className="text-away">{m.away.name}</span>
+                          <span className="block text-xs font-semibold text-muted">
+                            {[m.ageGroupName, m.pool ? `Pool ${m.pool}` : null, m.round].filter(Boolean).join(' · ')}
+                          </span>
                         </td>
                         <td className="px-3">{m.court}</td>
                         <td className="px-3">
@@ -153,7 +156,11 @@ export default function AdminTournamentPage() {
                           )}
                         </td>
                         <td className="px-3">
-                          <StatusPill status={m.status} label={m.walkoverWinner ? 'Walkover' : m.status === 'LIVE' ? `Live · ${periodLabel(m.period)}` : undefined} />
+                          {m.published === false ? (
+                            <span className="rounded-full border border-dashed border-accent px-2.5 py-1 text-xs font-bold text-accent">Draft</span>
+                          ) : (
+                            <StatusPill status={m.status} label={m.walkoverWinner ? 'Walkover' : m.status === 'LIVE' ? `Live · ${periodLabel(m.period)}` : undefined} />
+                          )}
                         </td>
                         <td className="px-3 font-extrabold">
                           {m.walkoverWinner ? (
@@ -161,7 +168,7 @@ export default function AdminTournamentPage() {
                           ) : m.status === 'SCHEDULED' ? <span className="text-muted">–</span> : `${m.homeScore}–${m.awayScore}`}
                         </td>
                         <td className="px-3 text-[13px] font-bold">
-                          {m.status === 'SCHEDULED' && woFor?.id !== m.id && (
+                          {m.status === 'SCHEDULED' && m.published !== false && woFor?.id !== m.id && (
                             <select
                               aria-label={`Walkover for ${m.home.name} vs ${m.away.name}`}
                               className="input mr-3 min-h-[36px] w-36 py-1 text-sm"

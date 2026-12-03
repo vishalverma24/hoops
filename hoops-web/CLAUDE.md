@@ -143,4 +143,8 @@ GET|POST /admin/scorers
 - Scorer console: team-only scoring (no player picker, no per-player stats on screen). Finalise confirms on the page.
 - A player can have teams in 2 age groups: `TournamentContext.myRegistrations`; My team switches with `?team=`,
   roster page uses `?team=`. Password fields use `PasswordInput` (Show / Hide).
+- Draw flow: Set up draw → Confirm (draft, Admin-only, "Draft" pills in the matches table) → edit matches → Publish fixtures
+  (or Discard draft). Tournament has `courts` (create/edit form; draw default).
+- Scorer console keeps the server score from when it opened (`base`) and adds this session's events; after finalising
+  it uses the server's final match and clears local events (no double counting). Free throw button reads "+1".
 

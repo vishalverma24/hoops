@@ -163,6 +163,19 @@ public class AdminController {
         return matches.generateSchedule(tid, group, in);
     }
 
+    /** Publish the drafted fixtures: everyone can see them from now on. */
+    @PostMapping("/tournaments/{tid}/schedule/publish")
+    public List<MatchDto> publishSchedule(@PathVariable UUID tid, @RequestParam(name = "group", required = false) String group) {
+        return matches.publishSchedule(tid, group);
+    }
+
+    /** Throw away drafted fixtures (before publishing) to set up the draw again. */
+    @DeleteMapping("/tournaments/{tid}/schedule")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void discardDraft(@PathVariable UUID tid, @RequestParam(name = "group", required = false) String group) {
+        matches.discardDraft(tid, group);
+    }
+
     /** Change a match that hasn't started: date, time, court, teams. */
     @PutMapping("/matches/{mid}")
     public MatchDto editMatch(@PathVariable UUID mid, @Valid @RequestBody EditMatch in) {

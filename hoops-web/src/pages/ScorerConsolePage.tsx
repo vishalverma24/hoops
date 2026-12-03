@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { qk, useFinalizeMatch, useMatch, useMatchEvents, useTournament } from '../api/hooks';
-import type { EventType, MatchEvent, Side } from '../api/types';
+import type { EventType, Match, MatchEvent, Side } from '../api/types';
 import { BackIcon, UndoIcon } from '../components/Icons';
 import { QueryState, sideSoftBg, sideText } from '../components/ui';
 import { enqueue, flush, pendingCount } from '../lib/eventQueue';
@@ -13,7 +13,7 @@ import { deriveFromEvents, eventLabel, periodLabel, pointsFor } from '../lib/sco
 const BIG: { type: EventType; label: string }[] = [
   { type: 'FG2', label: '+2' },
   { type: 'FG3', label: '+3' },
-  { type: 'FT_MADE', label: 'FT ✓' },
+  { type: 'FT_MADE', label: '+1' },
 ];
 const SMALL: { type: EventType; label: string; danger?: boolean }[] = [
   { type: 'MISS', label: 'Miss' },
@@ -45,6 +45,12 @@ export default function ScorerConsolePage() {
   const [local, setLocal] = useState<MatchEvent[]>([]);
   const [side, setSide] = useState<Side>('home');
   const [confirmFinal, setConfirmFinal] = useState(false);
+  // The server's score when the console opened (or when the match was finalised). Events tapped here are added on top.
+  // Not updated by later refetches: those already include this session's events, which would count them twice.
+  const [base, setBase] = useState<Match | null>(null);
+  useEffect(() => {
+    if (match.data && !base) setBase(match.data);
+  }, [match.data, base]);
   const [period, setPeriod] = useState<number>(0);
   const [pending, setPending] = useState(pendingCount());
   const [finalised, setFinalised] = useState(false);
@@ -58,7 +64,7 @@ export default function ScorerConsolePage() {
     return () => clearInterval(id);
   }, []);
 
-  const m = match.data;
+  const m = base;
   const derived = useMemo(() => deriveFromEvents(local, period, gameType), [local, period, gameType]);
   const homeScore = (m?.homeScore ?? 0) + derived.score.home;
   const awayScore = (m?.awayScore ?? 0) + derived.score.away;
@@ -108,7 +114,10 @@ export default function ScorerConsolePage() {
       return;
     }
     finalizeMatch.mutate(m.version, {
-      onSuccess: () => {
+      onSuccess: (finalMatch) => {
+        // The final score from the server already includes every event: stop adding this session's on top.
+        setLocal([]);
+        if (finalMatch) setBase(finalMatch);
         setFinalised(true);
         qc.invalidateQueries({ queryKey: qk.events(m.id) });
       },

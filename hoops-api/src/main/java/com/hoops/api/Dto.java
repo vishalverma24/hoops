@@ -39,7 +39,7 @@ public final class Dto {
                                 TournamentStatus status,
                                 LocalDate startDate, LocalDate endDate, String venue, long teamCount, int maxTeams,
                                 boolean registrationOpen, LocalDate registrationDeadline, TournamentRules rules,
-                                String progressLabel, List<AgeGroupDto> ageGroups) {}
+                                String progressLabel, List<AgeGroupDto> ageGroups, int courts) {}
 
     public record AgeGroupDto(String id, String name, LocalDate bornOnOrAfter) {}
 
@@ -51,7 +51,7 @@ public final class Dto {
                                 @NotNull LocalDate startDate, @NotNull LocalDate endDate,
                                 @NotBlank @Size(max = 120) String venue, @Min(8) @Max(64) int maxTeams,
                                 LocalDate registrationDeadline, @Valid @NotNull TournamentRules rules,
-                                @Valid @Size(max = 8) List<AgeGroupInput> ageGroups) {}
+                                @Valid @Size(max = 8) List<AgeGroupInput> ageGroups, @Min(1) @Max(8) Integer courts) {}
 
     /**
      * Admin's draw settings for one competition. League + Knockout: pools, perPool qualifiers from each pool and
@@ -79,7 +79,8 @@ public final class Dto {
                                    @NotNull TournamentFormat format,
                                    @NotNull LocalDate startDate, @NotNull LocalDate endDate,
                                    @NotBlank @Size(max = 120) String venue, @Min(8) @Max(64) int maxTeams,
-                                   LocalDate registrationDeadline, @Valid @NotNull TournamentRules rules) {}
+                                   LocalDate registrationDeadline, @Valid @NotNull TournamentRules rules,
+                                   @Min(1) @Max(8) Integer courts) {}
 
     public record OpenRegistration(boolean open) {}
 
@@ -137,13 +138,13 @@ public final class Dto {
                            OffsetDateTime scheduledAt, MatchStatus status, int period, String clock, TeamRef home,
                            TeamRef away, int homeScore, int awayScore, int homeFouls, int awayFouls,
                            PeriodScores periodScores, String scorerId, String scorerName, int version,
-                           Side walkoverWinner, String ageGroupId, String ageGroupName) {
+                           Side walkoverWinner, String ageGroupId, String ageGroupName, boolean published) {
 
         /** For public pages: who scores a match is visible to Admins only. */
         public MatchDto withoutScorerName() {
             return new MatchDto(id, tournamentId, tournamentName, round, stage, pool, bracketRound, court, scheduledAt, status,
                     period, clock, home, away, homeScore, awayScore, homeFouls, awayFouls, periodScores, scorerId, null,
-                    version, walkoverWinner, ageGroupId, ageGroupName);
+                    version, walkoverWinner, ageGroupId, ageGroupName, published);
         }
     }
 

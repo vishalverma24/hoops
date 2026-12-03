@@ -52,6 +52,9 @@ public class Tournament {
     private LocalDate endDate;
     private String venue;
     private int maxTeams;
+
+    /** Courts the venue has: the default when drawing fixtures. */
+    private int courts = 2;
     private boolean registrationOpen = true;
     private LocalDate registrationDeadline;
 

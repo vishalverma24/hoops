@@ -21,6 +21,7 @@ export default function TournamentOverviewPage() {
     ['Format', FORMAT_LABEL[t.format]],
     ['Dates', formatDateRange(t.startDate, t.endDate)],
     ['Venue', t.venue],
+    ['Courts', String(t.courts ?? 2)],
     ...(t.ageGroups.length
       ? ([['Age groups', t.ageGroups.map((g) => ageGroupLabel(g)).join(' · ')]] as [string, string][])
       : []),

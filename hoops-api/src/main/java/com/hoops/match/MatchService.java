@@ -98,17 +98,20 @@ public class MatchService {
 
     // ---------- Reads ----------
 
+    /** Public: draft fixtures (not published yet) don't exist for anyone but Admins. */
     public MatchDto get(UUID id) {
-        return toDto(require(id));
+        Match m = require(id);
+        if (!m.isPublished()) throw ApiException.notFound("Match");
+        return toDto(m);
     }
 
     public List<MatchDto> forTournament(UUID tournamentId) {
         tournaments.require(tournamentId);
-        return matches.findByTournamentIdOrderByScheduledAt(tournamentId).stream().map(this::toDto).toList();
+        return matches.findByTournamentIdOrderByScheduledAt(tournamentId).stream().filter(Match::isPublished).map(this::toDto).toList();
     }
 
     public List<MatchDto> byStatus(MatchStatus status) {
-        return matches.findByStatusOrderByScheduledAt(status).stream().map(this::toDto).toList();
+        return matches.findByStatusOrderByScheduledAt(status).stream().filter(Match::isPublished).map(this::toDto).toList();
     }
 
     /** Scorer: assigned matches in every tournament. Admin: every unfinished match. */
@@ -116,7 +119,7 @@ public class MatchService {
         List<Match> list = me.isAdmin()
                 ? matches.findByStatusNotOrderByScheduledAt(MatchStatus.FINAL)
                 : matches.findByScorerIdAndStatusNotOrderByScheduledAt(me.id(), MatchStatus.FINAL);
-        return list.stream().map(this::toDto).toList();
+        return list.stream().filter(Match::isPublished).map(this::toDto).toList();
     }
 
     public List<MatchEventDto> events(UUID matchId) {
@@ -144,6 +147,7 @@ public class MatchService {
 
     @Transactional
     public MatchEventDto addEvent(AuthUser me, UUID matchId, NewEvent in, String headerKey) {
+        if (!require(matchId).isPublished()) throw ApiException.conflict("Publish the fixtures before scoring this match");
         String key = firstNonBlank(headerKey, in.idempotencyKey()).orElse(UUID.randomUUID().toString());
         Optional<MatchEvent> existing = events.findByIdempotencyKey(key);
         if (existing.isPresent()) {
@@ -258,6 +262,30 @@ public class MatchService {
                 p.leagueMatches(), p.knockoutMatches(), p.summary());
     }
 
+    /** Makes the drafted fixtures of one competition visible to everyone. */
+    @Transactional
+    public List<MatchDto> publishSchedule(UUID tournamentId, String ageGroupId) {
+        Tournament t = tournaments.require(tournamentId);
+        AgeGroup g = TournamentService.resolveGroup(t, ageGroupId);
+        List<Match> drafts = matchesIn(t, g).stream().filter(m -> !m.isPublished()).toList();
+        if (drafts.isEmpty()) throw ApiException.conflict("There's no draft to publish");
+        drafts.forEach(m -> m.setPublished(true));
+        return drafts.stream().map(this::toDto).toList();
+    }
+
+    /** Throws away drafted fixtures (nothing published yet) so the Admin can set up the draw again. */
+    @Transactional
+    public void discardDraft(UUID tournamentId, String ageGroupId) {
+        Tournament t = tournaments.require(tournamentId);
+        AgeGroup g = TournamentService.resolveGroup(t, ageGroupId);
+        List<Match> all = matchesIn(t, g);
+        if (all.isEmpty()) throw ApiException.conflict("There's no draft to discard");
+        if (all.stream().anyMatch(Match::isPublished)) throw ApiException.conflict("These fixtures are published: edit matches instead");
+        matches.deleteAll(all);
+        approvedIn(t, g).forEach(x -> { x.setPool(null); x.setSeed(null); });
+        setupOf(t, g).ifPresent(drawSetups::delete);
+    }
+
     /**
      * The draw, set up by the Admin (DrawRequest): LEAGUE: one round robin, then the top N. KNOCKOUT: random seeds,
      * first round with byes for the top seeds. LEAGUE_KNOCKOUT: round robin inside each pool; the knockout is drawn
@@ -325,7 +353,7 @@ public class MatchService {
                 created.addAll(leagueGames(t, inPool, name, r.startDate(), r.roundGapDays()));
             });
         }
-        created.forEach(m -> m.setAgeGroup(g));
+        created.forEach(m -> { m.setAgeGroup(g); m.setPublished(false); }); // a draft until the Admin publishes it
 
         DrawSetup setup = setupOf(t, g).orElseGet(DrawSetup::new);
         setup.setTournament(t);
@@ -450,6 +478,7 @@ public class MatchService {
         AgeGroup g = TournamentService.resolveGroup(t, ageGroupId);
         List<Match> all = matchesIn(t, g);
         if (all.isEmpty()) throw ApiException.conflict("Draw the schedule first");
+        if (all.stream().anyMatch(m -> !m.isPublished())) throw ApiException.conflict("Publish the fixtures first");
         List<Match> knockout = all.stream().filter(m -> m.getStage() == Stage.KNOCKOUT).toList();
         DrawSetup setup = setupOrDefault(t, g, approvedIn(t, g).size());
         LocalDate lastDay = all.stream().map(m -> m.getScheduledAt().atZoneSameInstant(zone).toLocalDate())
@@ -625,6 +654,7 @@ public class MatchService {
         Match m = require(matchId);
         if (m.getStatus() == MatchStatus.FINAL) throw ApiException.conflict("Match is already final");
         if (m.getStatus() == MatchStatus.LIVE) throw ApiException.conflict("Match has started: finalise it instead");
+        if (!m.isPublished()) throw ApiException.conflict("Publish the fixtures first");
         m.setWalkoverWinner(winner);
         m.setHomeScore(0);
         m.setAwayScore(0);
@@ -645,6 +675,11 @@ public class MatchService {
             return new ScheduleStateDto("DRAW", "Draw fixtures", g == null
                     ? "Closes registration and draws the fixtures from the approved teams."
                     : "Closes registration for the whole tournament and draws " + g.getName() + " from its approved teams.");
+        }
+        if (list.stream().anyMatch(m -> !m.isPublished())) {
+            return new ScheduleStateDto("PUBLISH", "Publish fixtures",
+                    "Draft: only Admins can see these fixtures. Check the pools and matches below, edit any match, then publish. "
+                            + "Or discard the draft and set up the draw again.");
         }
         List<Match> knockout = list.stream().filter(m -> m.getStage() == Stage.KNOCKOUT).toList();
         if (knockout.isEmpty()) {
@@ -733,7 +768,7 @@ public class MatchService {
                 scorer == null ? null : scorer.getId().toString(), scorer == null ? null : scorer.getName(), m.getVersion(),
                 m.getWalkoverWinner(),
                 m.getAgeGroup() == null ? null : m.getAgeGroup().getId().toString(),
-                m.getAgeGroup() == null ? null : m.getAgeGroup().getName());
+                m.getAgeGroup() == null ? null : m.getAgeGroup().getName(), m.isPublished());
     }
 
     static MatchEventDto eventDto(MatchEvent e) {

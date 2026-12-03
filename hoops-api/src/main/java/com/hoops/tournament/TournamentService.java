@@ -59,7 +59,7 @@ public class TournamentService {
         return new TournamentDto(t.getId().toString(), t.getName(), t.getShortCode(), t.getGameType(), t.getFormat(), t.getStatus(),
                 t.getStartDate(), t.getEndDate(), t.getVenue(), teamCount, t.getMaxTeams(), t.isRegistrationOpen(),
                 t.getRegistrationDeadline(), t.getRules(), progressLabel(t),
-                t.getAgeGroups().stream().map(TournamentService::ageGroupDto).toList());
+                t.getAgeGroups().stream().map(TournamentService::ageGroupDto).toList(), t.getCourts());
     }
 
     public static AgeGroupDto ageGroupDto(AgeGroup g) {
@@ -121,6 +121,7 @@ public class TournamentService {
         rules.setPointsWin(3);  // table points are fixed: win 3, loss 0
         rules.setPointsLoss(0);
         t.setRules(rules);
+        t.setCourts(in.courts() == null ? 2 : in.courts());
         List<AgeGroupInput> groups = in.ageGroups() == null ? List.of() : in.ageGroups();
         java.util.Set<String> names = new java.util.HashSet<>();
         for (int i = 0; i < groups.size(); i++) {
@@ -176,6 +177,7 @@ public class TournamentService {
         t.setVenue(in.venue().trim());
         t.setMaxTeams(in.maxTeams());
         t.setRegistrationDeadline(in.registrationDeadline());
+        if (in.courts() != null) t.setCourts(in.courts());
         TournamentRules rules = in.rules();
         rules.setPointsWin(3);  // table points stay fixed
         rules.setPointsLoss(0);

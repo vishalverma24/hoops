@@ -72,6 +72,9 @@ public class Match {
     @ManyToOne
     private AppUser scorer;
 
+    /** False while the drawn fixtures are a draft that only Admins can see. */
+    private boolean published = true;
+
     @Version
     private int version;
 

@@ -60,6 +60,8 @@ export interface Tournament {
   registrationDeadline?: string;
   rules: TournamentRules;
   progressLabel: string;
+  /** Courts the venue has (default for the draw). */
+  courts: number;
   /** Each age group is its own competition. Empty = one competition for everyone. */
   ageGroups: AgeGroup[];
 }
@@ -121,6 +123,8 @@ export interface NewTournament {
   registrationDeadline: string;
   rules: TournamentRules;
   ageGroups: AgeGroupInput[];
+  /** Courts the venue has, 1–8. */
+  courts: number;
 }
 
 /** Admin edits a tournament's details; age groups are edited separately. */
@@ -227,6 +231,8 @@ export interface Match {
   version: number; // optimistic locking (@Version on Match)
   /** Walkover: the side that turned up. Final at 0-0, not counted as played. */
   walkoverWinner?: Side;
+  /** False while it's a drafted fixture only Admins can see. */
+  published?: boolean;
   ageGroupId?: string | null;
   ageGroupName?: string | null;
 }
@@ -471,7 +477,8 @@ export interface SchedulePlan {
 
 /** DRAW: first draw. NEXT_ROUND: draw the knockout / next knockout round. WAIT: games still to finish. NONE: nothing to do. */
 export interface ScheduleState {
-  action: 'DRAW' | 'NEXT_ROUND' | 'WAIT' | 'NONE';
+  /** PUBLISH: drafted fixtures waiting for the Admin to check and publish. */
+  action: 'DRAW' | 'PUBLISH' | 'NEXT_ROUND' | 'WAIT' | 'NONE';
   label: string;
   hint: string;
 }

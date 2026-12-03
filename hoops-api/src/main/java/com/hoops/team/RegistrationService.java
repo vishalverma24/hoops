@@ -165,7 +165,7 @@ public class RegistrationService {
         else if (m.getStatus() == RegistrationStatus.PENDING) label = "Waiting for captain approval";
         else label = standing(t, team);
 
-        NextMatchDto next = matches.upcomingForTeam(team.getId()).stream().findFirst().map(x -> nextMatch(x, team.getId())).orElse(null);
+        NextMatchDto next = matches.upcomingForTeam(team.getId()).stream().filter(Match::isPublished).findFirst().map(x -> nextMatch(x, team.getId())).orElse(null);
 
         return Optional.of(new MyTeamDto(tournamentId.toString(), ref(team), m.isCaptain(), label, next, players, requests,
                 t.getStatus() == TournamentStatus.IN_PROGRESS, t.getRules().getMaxPlayers(),

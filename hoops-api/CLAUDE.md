@@ -80,4 +80,8 @@ mvn -q package        # build the jar
 - `GET /admin/players` lists every roster entry (captains included) for the Admin's Players tab.
 - Scorers are Admin-only: no public scorer list, and public match endpoints drop `scorerName` (`MatchDto.withoutScorerName`).
 - Scoring is by team; `NewEvent.playerId/playerName/jerseyNo` stay optional on the API for per-player stats later.
+- Draws are drafts first (`Match.published = false`, V10): hidden from public reads, scorers and players; no scoring,
+  walkovers or next round until `POST .../schedule/publish`. `DELETE .../schedule` discards a draft (and its setup).
+  Standings show pools only once published, and mark qualifiers from the `DrawSetup`.
+- `Tournament.courts` (V10): courts the venue has; the draw setup's default.
 
