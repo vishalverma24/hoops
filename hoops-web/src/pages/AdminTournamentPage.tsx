@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useAdminTournament, useAssignScorer, useDecideRegistration, useSetRegistrationOpen, useWalkover } from '../api/hooks';
 import { FORMAT_LABEL, GAME_TYPE_LABEL, type Registration, type Tournament } from '../api/types';
 import { AgeGroupsEditor } from '../components/AgeGroupsEditor';
 import { DeleteTournament } from '../components/DeleteTournament';
 import { DivisionFixtures } from '../components/DivisionFixtures';
+import { MatchEditRow } from '../components/MatchEditRow';
 import { TournamentScorers } from '../components/TournamentScorers';
 import { BackHeader, Kpi, QueryState, StatusPill } from '../components/ui';
 import { formatDate, formatDay, formatStamp, formatTime, periodLabel } from '../lib/scoring';
@@ -18,6 +19,7 @@ export default function AdminTournamentPage() {
   const setOpen = useSetRegistrationOpen(tournamentId);
   const walkover = useWalkover(tournamentId);
   const [woFor, setWoFor] = useState<{ id: string; side: 'home' | 'away' } | null>(null);
+  const [editing, setEditing] = useState<string | null>(null);
   const actionError = (setOpen.error ?? decide.error ?? assign.error ?? walkover.error) as Error | null;
 
   const pending = data?.registrations.filter((r) => r.status === 'PENDING') ?? [];
@@ -57,7 +59,7 @@ export default function AdminTournamentPage() {
               </span>
             </div>
             {data.divisions.map((d) => (
-              <DivisionFixtures key={d.ageGroupId ?? 'all'} tournamentId={tournamentId} d={d} titled={data.tournament.ageGroups.length > 0} />
+              <DivisionFixtures key={d.ageGroupId ?? 'all'} tournament={data.tournament} d={d} titled={data.tournament.ageGroups.length > 0} />
             ))}
           </section>
 
@@ -128,7 +130,8 @@ export default function AdminTournamentPage() {
                   </thead>
                   <tbody>
                     {data.matches.map((m) => (
-                      <tr key={m.id} className="border-t border-line">
+                      <Fragment key={m.id}>
+                      <tr className="border-t border-line">
                         <td className="px-3 py-3">{formatDay(m.scheduledAt)} · {formatTime(m.scheduledAt)}</td>
                         <td className="px-3 font-bold">
                           <span className="text-home">{m.home.name}</span> <span className="text-muted">vs</span> <span className="text-away">{m.away.name}</span>
@@ -185,6 +188,9 @@ export default function AdminTournamentPage() {
                               <button type="button" className="text-muted" onClick={() => setWoFor(null)}>Cancel</button>
                             </span>
                           )}
+                          {m.status === 'SCHEDULED' && editing !== m.id && (
+                            <button type="button" className="mr-3 text-accent" onClick={() => setEditing(m.id)}>Edit</button>
+                          )}
                           {m.status === 'FINAL' ? (
                             <button className="text-accent">Correct result</button>
                           ) : (
@@ -192,6 +198,18 @@ export default function AdminTournamentPage() {
                           )}
                         </td>
                       </tr>
+                      {editing === m.id && (
+                        <MatchEditRow
+                          tournamentId={tournamentId}
+                          m={m}
+                          colSpan={7}
+                          teams={data.registrations
+                            .filter((r) => r.mode === 'CREATE_TEAM' && r.status === 'APPROVED' && (r.ageGroupName ?? null) === (m.ageGroupName ?? null))
+                            .flatMap((r) => (r.teamId ? [{ id: r.teamId, name: r.teamName }] : []))}
+                          onDone={() => setEditing(null)}
+                        />
+                      )}
+                      </Fragment>
                     ))}
                   </tbody>
                 </table>

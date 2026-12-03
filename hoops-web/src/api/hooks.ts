@@ -26,6 +26,9 @@ import type {
   AdminUser,
   NewUser,
   UpdateUser,
+  DrawRequest,
+  DrawPreview,
+  EditMatch,
 } from './types';
 
 /** Query keys in one place so invalidation stays consistent. */
@@ -383,11 +386,36 @@ export function useSetRegistrationOpen(tid: string) {
   });
 }
 
+/** What the draw would look like (random pools unless poolOf is given). Saves nothing. */
+export function usePreviewDraw(tid: string) {
+  return useMutation({
+    mutationFn: ({ group, draw }: { group?: string | null; draw: DrawRequest }) =>
+      USE_MOCKS
+        ? mock.delay(mock.previewDraw(tid, group, draw))
+        : api<DrawPreview>(`/admin/tournaments/${tid}/schedule/preview${groupQuery(group)}`, { method: 'POST', body: draw }),
+  });
+}
+
+/** Change a match that hasn't started: date, time, court, teams. */
+export function useEditMatch(tid: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, ...input }: EditMatch & { id: string }) =>
+      USE_MOCKS ? mock.delay(mock.editMatch(id, input)) : api<Match>(`/admin/matches/${id}`, { method: 'PUT', body: input }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: qk.adminTournament(tid) });
+      qc.invalidateQueries({ queryKey: qk.tMatches(tid) });
+    },
+  });
+}
+
 export function useGenerateSchedule(tid: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (group?: string | null) =>
-      USE_MOCKS ? mock.delay(mock.generateSchedule(tid, group)) : api<Match[]>(`/admin/tournaments/${tid}/schedule${groupQuery(group)}`, { method: 'POST' }),
+    mutationFn: ({ group, draw }: { group?: string | null; draw: DrawRequest }) =>
+      USE_MOCKS
+        ? mock.delay(mock.generateSchedule(tid, group, draw))
+        : api<Match[]>(`/admin/tournaments/${tid}/schedule${groupQuery(group)}`, { method: 'POST', body: draw }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: qk.adminTournament(tid) });
       qc.invalidateQueries({ queryKey: qk.tMatches(tid) });

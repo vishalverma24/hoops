@@ -34,8 +34,13 @@ mvn -q package        # build the jar
 
 - `Tournament.gameType`: `FULL_COURT` (5v5) or `HALF_COURT` (3x3). Baskets are 1/2/3 on both; points always come
   from `EventType.points(GameType)`, never a fixed value.
-- Every tournament ends with Quarter-final → Semi-final → Final, so the draw needs at least 8 approved teams
-  (`ScheduleGenerator.MIN_TEAMS`). `LEAGUE`: one table, top 8 to the QF. `KNOCKOUT`: bracket with byes for top seeds.
+- The Admin sets up each competition's draw (`DrawRequest`, saved as `DrawSetup`, V9): pools, qualifiers per pool,
+  best of the rest (from non-qualifiers, ranked by pool place, then points, PPG, +/- per game), knockout size
+  (4/8/16/32; pools × perPool + bestOthers must equal it), start date, first game, courts, minutes between games,
+  days between rounds. `POST .../schedule/preview` shows the draw (random pools, or the Admin's `poolOf`);
+  `POST .../schedule` confirms it. `PUT /admin/matches/{mid}` edits a scheduled match (date, time, court, teams).
+  Minimum 4 teams (`ScheduleGenerator.MIN_TEAMS`); `ScheduleGenerator.problems` holds the validation. Older notes
+  below about fixed 4 pools / always a quarter-final describe the suggested defaults only. `LEAGUE`: one table, top 8 to the QF. `KNOCKOUT`: bracket with byes for top seeds.
   `LEAGUE_KNOCKOUT`: 4 pools, top 2 each to the QF (8 pools, winners only, past 32 teams).
 - `POST /admin/tournaments/{tid}/schedule` draws; `POST .../schedule/next` seeds the QF from the table(s), then each
   next round from the winners. Only the Final completes a tournament.

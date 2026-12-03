@@ -5,6 +5,9 @@ import com.hoops.api.Dto.AgeGroupDto;
 import com.hoops.api.Dto.AgeGroupInput;
 import com.hoops.api.Dto.AssignScorer;
 import com.hoops.api.Dto.Decision;
+import com.hoops.api.Dto.DrawPreviewDto;
+import com.hoops.api.Dto.DrawRequest;
+import com.hoops.api.Dto.EditMatch;
 import com.hoops.api.Dto.MatchDto;
 import com.hoops.api.Dto.NewScorer;
 import com.hoops.api.Dto.NewTournament;
@@ -136,10 +139,25 @@ public class AdminController {
         tournaments.delete(tid);
     }
 
+    /** What the draw would look like with these settings (random pools unless poolOf is given). Saves nothing. */
+    @PostMapping("/tournaments/{tid}/schedule/preview")
+    public DrawPreviewDto previewDraw(@PathVariable UUID tid, @RequestParam(name = "group", required = false) String group,
+                                      @Valid @RequestBody DrawRequest in) {
+        return matches.previewDraw(tid, group, in);
+    }
+
+    /** Draw the fixtures with the Admin's settings and pools (from the preview). Closes registration. */
     @PostMapping("/tournaments/{tid}/schedule")
     @ResponseStatus(HttpStatus.CREATED)
-    public List<MatchDto> schedule(@PathVariable UUID tid, @RequestParam(name = "group", required = false) String group) {
-        return matches.generateSchedule(tid, group);
+    public List<MatchDto> schedule(@PathVariable UUID tid, @RequestParam(name = "group", required = false) String group,
+                                   @Valid @RequestBody DrawRequest in) {
+        return matches.generateSchedule(tid, group, in);
+    }
+
+    /** Change a match that hasn't started: date, time, court, teams. */
+    @PutMapping("/matches/{mid}")
+    public MatchDto editMatch(@PathVariable UUID mid, @Valid @RequestBody EditMatch in) {
+        return matches.editMatch(mid, in);
     }
 
     /** Draw the quarter-final from the table(s), or pair the winners of the last round. ?group= for one age group. */

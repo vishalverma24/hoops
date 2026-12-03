@@ -51,10 +51,53 @@ public final class ScheduleGenerator {
     public record Plan(TournamentFormat format, int teams, int pools, List<Integer> poolSizes, int qualifiersPerPool,
                        int bracketSize, int leagueMatches, int knockoutMatches, String summary) {}
 
-    /** Every tournament ends with a quarter-final, semi-final and final, so it needs 8 teams. */
-    public static final int MIN_TEAMS = 8;
+    /** The smallest competition: a semi-final and final. */
+    public static final int MIN_TEAMS = 4;
 
-    /** League + Knockout: always 4 pools (top 2 each make the 8 quarter-finalists); 8 pools past 32 teams (winners only). */
+    /** Knockout sizes the Admin can pick: semi-final, quarter-final, round of 16, round of 32. */
+    public static final List<Integer> BRACKET_SIZES = List.of(4, 8, 16, 32);
+
+    public static String poolName(int index) {
+        return String.valueOf((char) ('A' + index));
+    }
+
+    /**
+     * Everything wrong with these draw settings (empty = fine). knockoutTeams must equal
+     * pools × perPool + bestOthers for League + Knockout; poolSizes are the actual pool sizes.
+     */
+    public static List<String> problems(TournamentFormat format, int teams, int pools, int perPool, int bestOthers,
+                                        int knockoutTeams, List<Integer> poolSizes) {
+        List<String> out = new ArrayList<>();
+        if (teams < MIN_TEAMS) {
+            out.add("Approve at least " + MIN_TEAMS + " teams first (" + teams + " approved)");
+            return out;
+        }
+        if (format == TournamentFormat.KNOCKOUT) return out;
+        if (!BRACKET_SIZES.contains(knockoutTeams)) {
+            out.add("The knockout must have 4, 8, 16 or 32 teams");
+        } else if (knockoutTeams > teams) {
+            out.add("A knockout of " + knockoutTeams + " needs at least " + knockoutTeams + " teams (" + teams + " approved)");
+        }
+        if (format == TournamentFormat.LEAGUE) return out;
+        if (pools < 1) out.add("Have at least 1 pool");
+        if (perPool < 1) out.add("At least 1 team must qualify from each pool");
+        if (bestOthers < 0) out.add("Best of the rest can't be negative");
+        int total = pools * perPool + bestOthers;
+        if (pools >= 1 && perPool >= 1 && total != knockoutTeams) {
+            out.add(pools + " pool" + (pools == 1 ? "" : "s") + " × " + perPool + " + " + bestOthers + " best of the rest = " + total
+                    + ", but the knockout has " + knockoutTeams + " teams");
+        }
+        for (int i = 0; i < poolSizes.size(); i++) {
+            int size = poolSizes.get(i);
+            if (size < 2) out.add("Pool " + poolName(i) + " needs at least 2 teams");
+            else if (size < perPool) out.add("Pool " + poolName(i) + " has " + size + " teams but " + perPool + " qualify from each pool");
+        }
+        int rest = teams - poolSizes.stream().mapToInt(x -> Math.min(x, Math.max(perPool, 0))).sum();
+        if (bestOthers > rest) out.add("Only " + rest + " teams are left for best of the rest (asked for " + bestOthers + ")");
+        return out;
+    }
+
+    /** League + Knockout default: 4 pools (8 past 32 teams); 2 pools for fewer than 8 teams. */
     public static int poolCount(int teams) {
         return teams <= 32 ? 4 : 8;
     }
@@ -79,18 +122,22 @@ public final class ScheduleGenerator {
      * qualifiersPerPool: how many of each table go to the quarter-final (LEAGUE: 8 from the one table;
      * LEAGUE_KNOCKOUT: 2 per pool, or 1 with 8 pools; KNOCKOUT: 0, there is no table).
      */
+    /**
+     * The suggested draw for this many teams (the Admin can change it): knockout of 8, or 4 below 8 teams.
+     * qualifiersPerPool: LEAGUE = the top N of the table; LEAGUE_KNOCKOUT = per pool; KNOCKOUT = 0.
+     */
     public static Plan plan(TournamentFormat format, int teams) {
         if (teams < MIN_TEAMS) {
             return new Plan(format, teams, 0, List.of(), 0, 0, 0, 0,
-                    "Needs at least " + MIN_TEAMS + " approved teams: every tournament has a quarter-final, semi-final and final ("
-                            + teams + " approved so far)");
+                    "Needs at least " + MIN_TEAMS + " approved teams (" + teams + " approved so far)");
         }
+        int k = teams >= 8 ? 8 : 4;
         switch (format) {
             case LEAGUE -> {
                 int games = teams * (teams - 1) / 2;
-                return new Plan(format, teams, 1, List.of(teams), 8, 8, games, 7,
-                        teams + " teams, one table: everyone plays everyone once (" + plural(games, "game") + "). Top 8 go to the "
-                                + "Quarter-final, then Semi-final and Final (7 knockout games)");
+                return new Plan(format, teams, 1, List.of(teams), k, k, games, k - 1,
+                        teams + " teams, one table: everyone plays everyone once (" + plural(games, "game") + "). Top " + k
+                                + " go to the " + roundName(k) + " (" + plural(k - 1, "knockout game") + ")");
             }
             case KNOCKOUT -> {
                 int size = nextPowerOfTwo(teams);
@@ -101,16 +148,16 @@ public final class ScheduleGenerator {
                                 + ", from the " + roundName(size) + " through to the Final (" + plural(teams - 1, "game") + ")");
             }
             default -> {
-                int pools = poolCount(teams);
+                int pools = teams >= 8 ? poolCount(teams) : 2;
                 List<Integer> sizes = poolSizes(teams, pools);
-                int perPool = 8 / pools;
+                int perPool = k / pools;
                 int leagueGames = sizes.stream().mapToInt(n -> n * (n - 1) / 2).sum();
                 String poolText = pools + " pools of " + sizes.stream().sorted().map(String::valueOf).distinct()
                         .reduce((a, b) -> a + "–" + b).orElse("");
-                return new Plan(format, teams, pools, sizes, perPool, 8, leagueGames, 7,
+                return new Plan(format, teams, pools, sizes, perPool, k, leagueGames, k - 1,
                         teams + " teams, random draw into " + poolText + " (" + plural(leagueGames, "pool game") + "). "
                                 + (perPool == 1 ? "Each pool winner goes" : "Top " + perPool + " of each pool go")
-                                + " to the Quarter-final, then Semi-final and Final (7 knockout games)");
+                                + " to the " + roundName(k) + " (" + plural(k - 1, "knockout game") + ")");
             }
         }
     }

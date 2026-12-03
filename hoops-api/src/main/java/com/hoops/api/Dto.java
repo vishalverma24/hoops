@@ -21,6 +21,8 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Map;
+import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.util.List;
 
@@ -50,6 +52,27 @@ public final class Dto {
                                 @NotBlank @Size(max = 120) String venue, @Min(8) @Max(64) int maxTeams,
                                 LocalDate registrationDeadline, @Valid @NotNull TournamentRules rules,
                                 @Valid @Size(max = 8) List<AgeGroupInput> ageGroups) {}
+
+    /**
+     * Admin's draw settings for one competition. League + Knockout: pools, perPool qualifiers from each pool and
+     * bestOthers from the combined standings must add up to knockoutTeams (4, 8, 16 or 32). League: the top
+     * knockoutTeams of the table. Knockout: every team, byes as needed. poolOf: teamId → pool letter from the preview
+     * (leave it out for a random draw).
+     */
+    public record DrawRequest(@Min(0) @Max(8) Integer pools, @Min(0) @Max(8) Integer perPool, @Min(0) @Max(16) Integer bestOthers,
+                              Integer knockoutTeams, @Min(1) @Max(8) int courts, @NotNull LocalTime firstGame,
+                              @Min(15) @Max(300) int slotMinutes, @Min(1) @Max(30) int roundGapDays,
+                              @NotNull LocalDate startDate, Map<String, String> poolOf) {}
+
+    public record PoolDto(String name, List<TeamRef> teams) {}
+
+    /** What the draw would look like. problems: why it can't be confirmed yet (empty = ready). */
+    public record DrawPreviewDto(List<PoolDto> pools, Map<String, String> poolOf, int teams, int knockoutTeams,
+                                 int leagueGames, int knockoutGames, String summary, List<String> problems) {}
+
+    /** Admin changes a match that hasn't started: when, where, and (optionally) who plays. */
+    public record EditMatch(@NotNull LocalDate date, @NotNull LocalTime time, @NotBlank @Size(max = 40) String court,
+                            String homeTeamId, String awayTeamId) {}
 
     /** Admin edits a tournament's details. Age groups are edited separately. */
     public record UpdateTournament(@NotBlank @Size(min = 3, max = 80) String name, GameType gameType,

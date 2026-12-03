@@ -26,6 +26,9 @@ import type {
   AdminUser,
   NewUser,
   UpdateUser,
+  DrawRequest,
+  DrawPreview,
+  EditMatch,
 } from './types';
 
 export const mockUsers: Record<string, User> = {
@@ -345,7 +348,41 @@ export function setRegistrationOpen(tid: string, open: boolean): Tournament | un
 }
 
 /** Same idea as the backend: single round robin, one round a week, two courts. */
-export function generateSchedule(tid: string, _group?: string | null): Match[] {
+export function previewDraw(tid: string, _group: string | null | undefined, d: DrawRequest): DrawPreview {
+  const teams = (db.teams[tid] ?? []).filter((x) => x.status === 'APPROVED');
+  const n = teams.length;
+  const t = db.tournaments.find((x) => x.id === tid);
+  const pools: DrawPreview['pools'] = [];
+  const poolOf: Record<string, string> = {};
+  if (t?.format === 'LEAGUE_KNOCKOUT' && (d.pools ?? 0) > 0) {
+    for (let i = 0; i < (d.pools ?? 0); i++) pools.push({ name: String.fromCharCode(65 + i), teams: [] });
+    const given = d.poolOf && teams.every((x) => pools.some((p) => p.name === d.poolOf![x.id]));
+    const order = given ? teams : [...teams].sort(() => Math.random() - 0.5);
+    order.forEach((x, i) => {
+      const name = given ? d.poolOf![x.id] : pools[i % pools.length].name;
+      pools.find((p) => p.name === name)!.teams.push({ id: x.id, name: x.name, shortCode: x.shortCode });
+      poolOf[x.id] = name;
+    });
+  }
+  const k = d.knockoutTeams ?? 0;
+  const problems: string[] = [];
+  if (n < 4) problems.push(`Approve at least 4 teams first (${n} approved)`);
+  if (t?.format === 'LEAGUE_KNOCKOUT' && (d.pools ?? 0) * (d.perPool ?? 0) + (d.bestOthers ?? 0) !== k) {
+    problems.push(`${d.pools} pools × ${d.perPool} + ${d.bestOthers} best of the rest doesn't make ${k}`);
+  }
+  return { pools, poolOf, teams: n, knockoutTeams: k, leagueGames: 0, knockoutGames: Math.max(k - 1, 0), summary: `${n} teams (demo preview)`, problems };
+}
+
+export function editMatch(id: string, input: EditMatch): Match | undefined {
+  const m = db.matches.find((x) => x.id === id);
+  if (m) {
+    m.scheduledAt = new Date(`${input.date}T${input.time}:00+05:30`).toISOString();
+    m.court = input.court;
+  }
+  return m;
+}
+
+export function generateSchedule(tid: string, _group?: string | null, _draw?: DrawRequest): Match[] {
   const t = db.tournaments.find((x) => x.id === tid);
   const teams = (db.teams[tid] ?? []).filter((x) => x.status === 'APPROVED');
   if (!t || teams.length < 2) throw new Error('Approve at least 2 teams first');

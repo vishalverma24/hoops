@@ -386,6 +386,49 @@ export interface AdminTournamentDashboard {
   divisions: Division[];
 }
 
+/**
+ * The Admin's draw settings for one competition. League + Knockout: pools × perPool + bestOthers must equal
+ * knockoutTeams (4, 8, 16 or 32). League: the top knockoutTeams of the table. Knockout: every team.
+ */
+export interface DrawRequest {
+  pools?: number;
+  perPool?: number;
+  bestOthers?: number;
+  knockoutTeams?: number;
+  courts: number;
+  /** "HH:mm" */
+  firstGame: string;
+  slotMinutes: number;
+  roundGapDays: number;
+  /** YYYY-MM-DD */
+  startDate: string;
+  /** teamId → pool letter, from the preview (omit for a random draw). */
+  poolOf?: Record<string, string>;
+}
+
+export interface DrawPreview {
+  pools: { name: string; teams: TeamRef[] }[];
+  poolOf: Record<string, string>;
+  teams: number;
+  knockoutTeams: number;
+  leagueGames: number;
+  knockoutGames: number;
+  summary: string;
+  /** Why it can't be drawn yet; empty = ready. */
+  problems: string[];
+}
+
+/** Admin changes a match that hasn't started. */
+export interface EditMatch {
+  date: string;
+  time: string;
+  court: string;
+  homeTeamId?: string;
+  awayTeamId?: string;
+}
+
+export const KNOCKOUT_SIZES = [4, 8, 16, 32] as const;
+
 /** One competition's draw: how it works out now, and what its schedule button does next. */
 export interface Division {
   ageGroupId?: string | null;

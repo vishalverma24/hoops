@@ -67,17 +67,34 @@ class ScheduleGeneratorTest {
     }
 
     @Test
-    void everyTournamentNeedsEightTeams() {
+    void everyTournamentNeedsFourTeams() {
         for (var f : com.hoops.tournament.TournamentFormat.values()) {
-            assertThat(ScheduleGenerator.plan(f, 7).pools()).isZero();
-            assertThat(ScheduleGenerator.plan(f, 8).summary()).contains("Final");
+            assertThat(ScheduleGenerator.plan(f, 3).pools()).isZero();
+            assertThat(ScheduleGenerator.plan(f, 4).bracketSize()).isEqualTo(4); // a semi-final
         }
+    }
+
+    @Test
+    void drawSettingsMustAddUpToTheKnockout() {
+        var lk = com.hoops.tournament.TournamentFormat.LEAGUE_KNOCKOUT;
+        // 3 pools of 4: top 2 each + 2 best third-placed = quarter-final of 8
+        assertThat(ScheduleGenerator.problems(lk, 12, 3, 2, 2, 8, java.util.List.of(4, 4, 4))).isEmpty();
+        assertThat(ScheduleGenerator.problems(lk, 12, 3, 2, 0, 8, java.util.List.of(4, 4, 4)))
+                .anyMatch(p -> p.contains("= 6"));
+        assertThat(ScheduleGenerator.problems(lk, 6, 2, 2, 0, 8, java.util.List.of(3, 3)))
+                .anyMatch(p -> p.contains("needs at least 8 teams"));
+        assertThat(ScheduleGenerator.problems(lk, 9, 2, 2, 0, 4, java.util.List.of(8, 1)))
+                .anyMatch(p -> p.contains("Pool B needs at least 2"));
+        assertThat(ScheduleGenerator.problems(com.hoops.tournament.TournamentFormat.LEAGUE, 10, 0, 0, 0, 6, java.util.List.of()))
+                .anyMatch(p -> p.contains("4, 8, 16 or 32"));
     }
 
     @Test
     void leagueKnockoutAlwaysHasFourPoolsAndAQuarterFinal() {
         var f = com.hoops.tournament.TournamentFormat.LEAGUE_KNOCKOUT;
         var ten = ScheduleGenerator.plan(f, 10);
+        assertThat(ScheduleGenerator.plan(f, 6).pools()).isEqualTo(2);
+        assertThat(ScheduleGenerator.plan(f, 6).bracketSize()).isEqualTo(4);
         assertThat(ten.pools()).isEqualTo(4);
         assertThat(ten.poolSizes()).containsExactly(3, 3, 2, 2);
         assertThat(ten.qualifiersPerPool()).isEqualTo(2);

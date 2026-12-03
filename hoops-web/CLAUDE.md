@@ -137,4 +137,6 @@ GET|POST /admin/scorers
   in `ErrorBoundary` so a crash shows a message, not a blank screen.
 - Player fields live in `components/PlayerFields.tsx` (register page rows + roster page). Admin home has
   Tournaments | Users tabs (`?tab=users`); registrations on the admin tournament page are grouped by age group.
+- Draw: `DivisionFixtures` → `DrawSetupPanel` (settings, live sum check, preview with move-team selects, confirm).
+  Matches are edited inline in the admin table (`MatchEditRow`). All Admin-only.
 
