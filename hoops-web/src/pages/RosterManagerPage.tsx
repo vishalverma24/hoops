@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Navigate } from 'react-router-dom';
+import { Navigate, useSearchParams } from 'react-router-dom';
 import { useAddPlayer, useMyTeam, useRemovePlayer } from '../api/hooks';
 import { useTournamentContext } from '../components/TournamentLayout';
 import { QueryState, SectionTitle } from '../components/ui';
@@ -10,8 +10,10 @@ import { ageGroupLabel, ageGroupRule, fitsAgeGroup } from '../api/types';
 /** Captain's roster: add players by name and phone (no account needed), remove before the tournament starts. */
 export default function RosterManagerPage() {
   const { tournament } = useTournamentContext();
-  const { data, isLoading, error } = useMyTeam(tournament.id);
-  const add = useAddPlayer(tournament.id);
+  const [params] = useSearchParams();
+  const teamId = params.get('team');
+  const { data, isLoading, error } = useMyTeam(tournament.id, teamId);
+  const add = useAddPlayer(tournament.id, data?.team.id ?? teamId);
   const remove = useRemovePlayer(tournament.id);
   const [f, setF] = useState<PlayerDraft>({ ...EMPTY_PLAYER });
   const [confirming, setConfirming] = useState<string | null>(null);

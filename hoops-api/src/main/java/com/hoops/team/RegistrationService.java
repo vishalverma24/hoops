@@ -63,9 +63,8 @@ public class RegistrationService {
     public RegistrationDto register(AuthUser me, UUID tournamentId, RegistrationRequest req) {
         Tournament t = tournaments.require(tournamentId);
         if (!t.isRegistrationOpen()) throw ApiException.conflict("Registration for this tournament is closed");
-        if (members.findFirstByUserIdAndTeamTournamentIdAndStatusNot(me.id(), tournamentId, RegistrationStatus.REJECTED).isPresent()) {
-            throw ApiException.conflict("You are already registered in this tournament");
-        }
+        List<TeamMember> already = myEntries(me.id(), tournamentId);
+        if (!already.isEmpty() && t.getAgeGroups().isEmpty()) throw ApiException.conflict("You are already registered in this tournament");
         AppUser user = users.findById(me.id()).orElseThrow(() -> ApiException.notFound("User"));
 
         if (req.mode() != RegistrationMode.CREATE_TEAM) {
@@ -77,6 +76,13 @@ public class RegistrationService {
             if (name.length() < 3) throw ApiException.badRequest("Team name needs at least 3 characters");
             if (teams.existsByTournamentIdAndNameIgnoreCase(tournamentId, name)) throw ApiException.conflict("A team with that name already exists");
             AgeGroup group = TournamentService.resolveGroup(t, req.ageGroupId());
+            // One team per age group, and at most MAX_AGE_GROUPS age groups per person.
+            if (already.stream().anyMatch(x -> StandingsService.inGroup(x.getTeam().getAgeGroup(), group))) {
+                throw ApiException.conflict("You already have a team in " + group.getName() + ": pick another age group");
+            }
+            if (already.stream().map(x -> x.getTeam().getAgeGroup().getId()).distinct().count() >= MAX_AGE_GROUPS) {
+                throw ApiException.conflict("You're already in " + MAX_AGE_GROUPS + " age groups in this tournament, the most allowed");
+            }
             if (group != null && !group.allows(req.dob())) {
                 throw ApiException.badRequest("You can't play in " + group.getName() + ": it's " + group.ruleText());
             }
@@ -116,9 +122,28 @@ public class RegistrationService {
         return members.findByUserIdOrderByCreatedAtDesc(me.id()).stream().map(this::toDto).toList();
     }
 
-    public Optional<MyTeamDto> myTeam(AuthUser me, UUID tournamentId) {
+    /** A person can be on teams in up to this many age groups of one tournament. */
+    public static final int MAX_AGE_GROUPS = 2;
+
+    /** This person's own entries (as captain) in the tournament, oldest first, not rejected. */
+    private List<TeamMember> myEntries(UUID userId, UUID tournamentId) {
+        return members.findByUserIdOrderByCreatedAtDesc(userId).stream()
+                .filter(x -> x.getTeam().getTournament().getId().equals(tournamentId))
+                .filter(x -> x.registrationStatus() != RegistrationStatus.REJECTED)
+                .sorted(Comparator.comparing(TeamMember::getCreatedAt))
+                .toList();
+    }
+
+    /** teamId picks one of their teams (they can have one per age group); without it, their first team. */
+    private Optional<TeamMember> myEntry(AuthUser me, UUID tournamentId, String teamId) {
+        List<TeamMember> mine = myEntries(me.id(), tournamentId);
+        if (teamId == null || teamId.isBlank()) return mine.stream().findFirst();
+        return mine.stream().filter(x -> x.getTeam().getId().toString().equals(teamId)).findFirst();
+    }
+
+    public Optional<MyTeamDto> myTeam(AuthUser me, UUID tournamentId, String teamId) {
         Tournament t = tournaments.require(tournamentId);
-        Optional<TeamMember> mine = members.findFirstByUserIdAndTeamTournamentIdAndStatusNot(me.id(), tournamentId, RegistrationStatus.REJECTED);
+        Optional<TeamMember> mine = myEntry(me, tournamentId, teamId);
         if (mine.isEmpty()) return Optional.empty();
         TeamMember m = mine.get();
         Team team = m.getTeam();
@@ -149,8 +174,8 @@ public class RegistrationService {
 
     /** Captain adds a player to their roster by name. No account needed; position is optional. */
     @Transactional
-    public PlayerDto addPlayer(AuthUser me, UUID tournamentId, NewPlayer in) {
-        Team team = captainTeam(me, tournamentId);
+    public PlayerDto addPlayer(AuthUser me, UUID tournamentId, String teamId, NewPlayer in) {
+        Team team = captainTeam(me, tournamentId, teamId);
         requireRosterOpen(team.getTournament());
         return player(addTo(team, in), null, false, true);
     }
@@ -175,14 +200,23 @@ public class RegistrationService {
     }
 
     /**
-     * A player (by phone number) can be on only one team per competition: the whole tournament, or one age group.
-     * Rejected entries and rejected teams don't count.
+     * A player (by phone number) can be on only one team per competition (the whole tournament, or one age group),
+     * and in at most MAX_AGE_GROUPS age groups of a tournament. Rejected entries and rejected teams don't count.
      */
     private void requireNotOnAnotherTeam(Team team, String phone, String who) {
         if (phone == null || phone.isBlank()) return;
         String where = team.getAgeGroup() == null ? "" : " in " + team.getAgeGroup().getName();
-        for (TeamMember x : members.findByTeamTournamentIdAndPhone(team.getTournament().getId(), phone)) {
-            if (x.getStatus() == RegistrationStatus.REJECTED || x.getTeam().getStatus() == RegistrationStatus.REJECTED) continue;
+        List<TeamMember> same = members.findByTeamTournamentIdAndPhone(team.getTournament().getId(), phone).stream()
+                .filter(x -> x.getStatus() != RegistrationStatus.REJECTED && x.getTeam().getStatus() != RegistrationStatus.REJECTED)
+                .toList();
+        List<String> otherGroups = same.stream()
+                .filter(x -> !StandingsService.inGroup(x.getTeam().getAgeGroup(), team.getAgeGroup()) && x.getTeam().getAgeGroup() != null)
+                .map(x -> x.getTeam().getAgeGroup().getName()).distinct().toList();
+        if (otherGroups.size() >= MAX_AGE_GROUPS) {
+            throw ApiException.conflict(who + ": phone " + phone + " already plays in " + String.join(" and ", otherGroups)
+                    + ". A player can be in at most " + MAX_AGE_GROUPS + " age groups.");
+        }
+        for (TeamMember x : same) {
             if (!StandingsService.inGroup(x.getTeam().getAgeGroup(), team.getAgeGroup())) continue;
             if (Objects.equals(x.getTeam().getId(), team.getId())) {
                 throw ApiException.conflict(who + ": phone " + phone + " is already on your roster (" + x.getName() + ")");
@@ -217,11 +251,11 @@ public class RegistrationService {
     /** Captain removes a player from their roster. Kept as REJECTED so past score sheets still show the name. */
     @Transactional
     public void removePlayer(AuthUser me, UUID tournamentId, UUID memberId) {
-        Team team = captainTeam(me, tournamentId);
-        requireRosterOpen(team.getTournament());
         TeamMember m = members.findById(memberId)
-                .filter(x -> x.getTeam().getId().equals(team.getId()))
+                .filter(x -> x.getTeam().getTournament().getId().equals(tournamentId))
                 .orElseThrow(() -> ApiException.notFound("Player"));
+        Team team = captainTeam(me, tournamentId, m.getTeam().getId().toString());
+        requireRosterOpen(team.getTournament());
         if (m.isCaptain()) throw ApiException.conflict("The captain can't be removed from the team");
         m.setStatus(RegistrationStatus.REJECTED);
     }
@@ -232,8 +266,8 @@ public class RegistrationService {
                 .filter(x -> StandingsService.inGroup(x.getAgeGroup(), g)).count();
     }
 
-    private Team captainTeam(AuthUser me, UUID tournamentId) {
-        return members.findFirstByUserIdAndTeamTournamentIdAndStatusNot(me.id(), tournamentId, RegistrationStatus.REJECTED)
+    private Team captainTeam(AuthUser me, UUID tournamentId, String teamId) {
+        return myEntry(me, tournamentId, teamId)
                 .filter(TeamMember::isCaptain)
                 .map(TeamMember::getTeam)
                 .orElseThrow(() -> ApiException.forbidden("Only the team captain can change the roster"));

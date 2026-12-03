@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { PasswordInput } from './PasswordInput';
 import { useAddScorer, useRemoveScorer } from '../api/hooks';
 import type { Scorer } from '../api/types';
 
@@ -78,7 +79,7 @@ export function TournamentScorers({ tournamentId, scorers }: { tournamentId: str
       <form onSubmit={onSubmit} className="grid gap-3 sm:grid-cols-[1fr_1fr_1fr_auto]">
         <input className="input" required placeholder="Name" aria-label="Scorer name" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
         <input className="input" required type="email" placeholder="Email" aria-label="Scorer email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} />
-        <input className="input" minLength={8} type="text" placeholder="Password (new scorer only)" aria-label="Temporary password for a new scorer" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} />
+        <PasswordInput minLength={8} autoComplete="new-password" placeholder="Password (new scorer only)" aria-label="Temporary password for a new scorer" value={f.password} onChange={(password) => setF({ ...f, password })} />
         <button className="btn-primary" disabled={add.isPending}>{add.isPending ? 'Adding…' : 'Add scorer'}</button>
       </form>
       <p className="-mt-2 text-xs text-muted">

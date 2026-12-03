@@ -140,4 +140,7 @@ GET|POST /admin/scorers
 - Draw: `DivisionFixtures` → `DrawSetupPanel` (settings, live sum check, preview with move-team selects, confirm).
   Matches are edited inline in the admin table (`MatchEditRow`). All Admin-only.
 - Admin home tabs: Tournaments | Players (`AdminPlayers`, every roster entry) | Users. Scorer lists/names show to Admins only.
+- Scorer console: team-only scoring (no player picker, no per-player stats on screen). Finalise confirms on the page.
+- A player can have teams in 2 age groups: `TournamentContext.myRegistrations`; My team switches with `?team=`,
+  roster page uses `?team=`. Password fields use `PasswordInput` (Show / Hide).
 

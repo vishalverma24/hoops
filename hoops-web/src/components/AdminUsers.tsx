@@ -1,6 +1,7 @@
 import clsx from 'clsx';
 import { useState, type FormEvent } from 'react';
 import { useAddUser, useAdminUsers, useRemoveUser, useUpdateUser } from '../api/hooks';
+import { PasswordInput } from './PasswordInput';
 import { PhoneInput } from './PlayerFields';
 import { ROLE_LABEL, type AdminUser, type NewUser } from '../api/types';
 import { useAuth } from '../auth/AuthContext';
@@ -125,8 +126,8 @@ function AddUserForm({ onDone }: { onDone: () => void }) {
           value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
         <input className="input" required type="email" placeholder="Email" aria-label="Email"
           value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} />
-        <input className="input" required minLength={8} maxLength={72} type="text" placeholder="Temporary password (8+)" aria-label="Temporary password"
-          value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} />
+        <PasswordInput required minLength={8} maxLength={72} autoComplete="new-password" placeholder="Temporary password (8+)"
+          aria-label="Temporary password" value={f.password} onChange={(password) => setF({ ...f, password })} />
         <PhoneInput required={false} label="Phone number (optional)" value={f.phone ?? ''} onChange={(phone) => setF({ ...f, phone })} />
         <select className="input" aria-label="Role" value={f.role} onChange={(e) => setF({ ...f, role: e.target.value as NewUser['role'] })}>
           {ROLES.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}

@@ -8,7 +8,8 @@ import { SectionTitle, StatusPill } from '../components/ui';
 import { formatDate, formatDateRange } from '../lib/scoring';
 
 export default function TournamentOverviewPage() {
-  const { tournament: t, myRegistration } = useTournamentContext();
+  const { tournament: t, myRegistrations } = useTournamentContext();
+  const canAddGroup = t.ageGroups.length > 0 && myRegistrations.length > 0 && myRegistrations.length < 2;
   const { role } = useAuth();
   const matches = useTournamentMatches(t.id);
   const scorers = useTournamentScorers(t.id);
@@ -39,8 +40,14 @@ export default function TournamentOverviewPage() {
             <span className="text-base font-extrabold">Registration is open</span>
             <span className="text-[13px] text-muted">{t.ageGroups.length ? `${t.ageGroups.length} age groups` : `${t.maxTeams - t.teamCount} team spots left`}{t.registrationDeadline ? ` · closes ${formatDate(t.registrationDeadline)}` : ''}</span>
           </div>
-          {(role === 'PLAYER' || role === 'SCORER') && myRegistration ? (
-            <StatusPill status={myRegistration.status} label={`${myRegistration.teamName} · ${myRegistration.status.toLowerCase()}`} />
+          {(role === 'PLAYER' || role === 'SCORER') && myRegistrations.length > 0 ? (
+            <div className="flex flex-wrap items-center gap-2">
+              {myRegistrations.map((r) => (
+                <StatusPill key={r.id} status={r.status}
+                  label={`${r.teamName}${r.ageGroupName ? ` · ${r.ageGroupName}` : ''} · ${r.status.toLowerCase()}`} />
+              ))}
+              {canAddGroup && <Link to={`/t/${t.id}/register`} className="btn-ghost">Register in another age group</Link>}
+            </div>
           ) : role === 'PLAYER' || role === 'SCORER' ? (
             <Link to={`/t/${t.id}/register`} className="btn-primary">Register</Link>
           ) : role === 'VIEWER' ? (

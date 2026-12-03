@@ -26,7 +26,10 @@ export default function RegisterPage() {
   const [players, setPlayers] = useState<PlayerDraft[]>([]);
 
   const t = tournament.data;
-  const existing = regs.data?.find((r) => r.tournamentId === tournamentId && r.status !== 'REJECTED');
+  // A person can register one team per age group, in up to 2 age groups.
+  const mine = (regs.data ?? []).filter((r) => r.tournamentId === tournamentId && r.status !== 'REJECTED');
+  const usedGroups = new Set(mine.map((r) => r.ageGroupName));
+  const canRegisterMore = !!t && t.ageGroups.length > 0 && mine.length > 0 && mine.length < 2;
   const hasGroups = !!t && t.ageGroups.length > 0;
   const group = t?.ageGroups.find((g) => g.id === groupId);
   const approvedIn = (id: string | null) =>
@@ -57,7 +60,7 @@ export default function RegisterPage() {
     });
   }
 
-  const done = register.data ?? existing;
+  const done = register.data ?? (mine.length > 0 && !canRegisterMore ? mine[0] : undefined);
 
   return (
     <QueryState isLoading={tournament.isLoading || regs.isLoading} error={tournament.error}>
@@ -87,6 +90,12 @@ export default function RegisterPage() {
             <p className="card m-5 p-5 text-sm font-semibold">Registration for this tournament is closed.</p>
           ) : (
             <form onSubmit={onSubmit} className="flex flex-col gap-5 p-5">
+              {canRegisterMore && (
+                <p className="rounded-[10px] bg-accent-soft px-3.5 py-2.5 text-sm font-semibold text-accent">
+                  You're registered with {mine[0].teamName}{mine[0].ageGroupName ? ` in ${mine[0].ageGroupName}` : ''}. You can
+                  register one more team in another age group.
+                </p>
+              )}
               <div>
                 <h2 className="text-lg font-extrabold">Create a team</h2>
                 <p className="text-sm text-muted">
@@ -102,8 +111,8 @@ export default function RegisterPage() {
                   <select className="input" required value={groupId} onChange={(e) => setGroupId(e.target.value)}>
                     <option value="" disabled>Pick an age group</option>
                     {t.ageGroups.map((g) => (
-                      <option key={g.id} value={g.id}>
-                        {ageGroupLabel(g)}{approvedIn(g.id) >= t.maxTeams ? ' · full' : ''}
+                      <option key={g.id} value={g.id} disabled={usedGroups.has(g.name)}>
+                        {ageGroupLabel(g)}{usedGroups.has(g.name) ? ' · already registered' : approvedIn(g.id) >= t.maxTeams ? ' · full' : ''}
                       </option>
                     ))}
                   </select>

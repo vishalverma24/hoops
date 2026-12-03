@@ -232,21 +232,27 @@ export function useRegister(tid: string) {
   });
 }
 
-export function useMyTeam(tid: string) {
+/** teamId picks one of the player's teams (they can have one per age group, up to 2); without it, their first. */
+export function useMyTeam(tid: string, teamId?: string | null) {
   const { user } = useAuth();
   return useQuery({
-    queryKey: [...qk.myTeam(tid), user?.id],
+    queryKey: [...qk.myTeam(tid), user?.id, teamId ?? ''],
     enabled: !!user,
-    queryFn: () => (USE_MOCKS ? mock.delay(mock.myTeamFor(user, tid)) : api<MyTeam | null>(`/me/tournaments/${tid}/team`)),
+    queryFn: () =>
+      USE_MOCKS
+        ? mock.delay(mock.myTeamFor(user, tid))
+        : api<MyTeam | null>(`/me/tournaments/${tid}/team${teamId ? `?teamId=${encodeURIComponent(teamId)}` : ''}`),
   });
 }
 
 /** Captain adds a player by name (no account needed). */
-export function useAddPlayer(tid: string) {
+export function useAddPlayer(tid: string, teamId?: string | null) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (input: NewPlayer) =>
-      USE_MOCKS ? mock.delay(mock.addPlayer(tid, input)) : api<Player>(`/me/tournaments/${tid}/team/players`, { method: 'POST', body: input }),
+      USE_MOCKS
+        ? mock.delay(mock.addPlayer(tid, input))
+        : api<Player>(`/me/tournaments/${tid}/team/players${teamId ? `?teamId=${encodeURIComponent(teamId)}` : ''}`, { method: 'POST', body: input }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: qk.myTeam(tid) });
       qc.invalidateQueries({ queryKey: qk.tTeams(tid) });

@@ -109,7 +109,7 @@ export default function MatchLivePage() {
                     <span className={clsx('h-7 w-1.5 rounded-full', e.type === 'TIMEOUT' ? 'bg-muted' : sideBar[e.side])} aria-hidden="true" />
                     <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                       <span className="text-sm font-bold">
-                        {eventLabel(e.type, gameType)}{e.playerName ? ` · #${e.jerseyNo} ${e.playerName}` : ''}
+                        {eventLabel(e.type, gameType)}
                       </span>
                       <span className="text-xs text-muted">{m[e.side].name}{e.note ? ` · ${e.note}` : ''}</span>
                     </div>

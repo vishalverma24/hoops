@@ -2,12 +2,12 @@ import clsx from 'clsx';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { qk, useFinalizeMatch, useMatch, useMatchEvents, useMatchRosters, useTournament } from '../api/hooks';
-import type { EventType, MatchEvent, Player, Side } from '../api/types';
+import { qk, useFinalizeMatch, useMatch, useMatchEvents, useTournament } from '../api/hooks';
+import type { EventType, MatchEvent, Side } from '../api/types';
 import { BackIcon, UndoIcon } from '../components/Icons';
 import { QueryState, sideSoftBg, sideText } from '../components/ui';
 import { enqueue, flush, pendingCount } from '../lib/eventQueue';
-import { deriveFromEvents, eventLabel, FOUL_OUT_LIMIT, periodLabel, pointsFor } from '../lib/scoring';
+import { deriveFromEvents, eventLabel, periodLabel, pointsFor } from '../lib/scoring';
 
 /** Baskets are 2 and 3, free throws 1, on both courts. */
 const BIG: { type: EventType; label: string }[] = [
@@ -37,7 +37,6 @@ export default function ScorerConsolePage() {
   const periods = tournament.data?.rules.periods ?? 4;
   const bonus = tournament.data?.rules.teamFoulBonus ?? 5;
   const serverEvents = useMatchEvents(matchId);
-  const rosters = useMatchRosters(matchId);
   const finalizeMatch = useFinalizeMatch(matchId);
   const qc = useQueryClient();
   const [error, setError] = useState<string | null>(null);
@@ -45,7 +44,7 @@ export default function ScorerConsolePage() {
   // Events recorded in this session, newest last. The base score comes from the server snapshot.
   const [local, setLocal] = useState<MatchEvent[]>([]);
   const [side, setSide] = useState<Side>('home');
-  const [playerId, setPlayerId] = useState<string | null>(null);
+  const [confirmFinal, setConfirmFinal] = useState(false);
   const [period, setPeriod] = useState<number>(0);
   const [pending, setPending] = useState(pendingCount());
   const [finalised, setFinalised] = useState(false);
@@ -60,11 +59,6 @@ export default function ScorerConsolePage() {
   }, []);
 
   const m = match.data;
-  const roster: Record<Side, Player[]> = useMemo(
-    () => ({ home: rosters.data?.home ?? [], away: rosters.data?.away ?? [] }),
-    [rosters.data],
-  );
-
   const derived = useMemo(() => deriveFromEvents(local, period, gameType), [local, period, gameType]);
   const homeScore = (m?.homeScore ?? 0) + derived.score.home;
   const awayScore = (m?.awayScore ?? 0) + derived.score.away;
@@ -72,15 +66,12 @@ export default function ScorerConsolePage() {
     home: (m && period === m.period ? m.homeFouls : 0) + derived.teamFoulsThisPeriod.home,
     away: (m && period === m.period ? m.awayFouls : 0) + derived.teamFoulsThisPeriod.away,
   };
-  const playerFouls = (p: Player) => (p.fouls ?? 0) + (derived.playerFouls[p.id] ?? 0);
 
   const last = local[local.length - 1] ?? serverEvents.data?.[0];
-  const selected = roster[side].find((p) => p.id === playerId);
-  const needsPlayer = (t: EventType) => t !== 'TIMEOUT';
-
+  // Scoring is by team only. Events can carry a player (the API keeps playerId/playerName/jerseyNo) for
+  // per-player stats later; the console doesn't ask for one.
   function record(type: EventType) {
     if (!m || finalised) return;
-    if (needsPlayer(type) && !selected) return;
     const key = uid();
     const e: MatchEvent = {
       id: key,
@@ -89,9 +80,6 @@ export default function ScorerConsolePage() {
       side,
       type,
       period,
-      playerId: needsPlayer(type) ? selected?.id : undefined,
-      playerName: needsPlayer(type) ? selected?.name : undefined,
-      jerseyNo: needsPlayer(type) ? (selected?.jerseyNo ?? undefined) : undefined,
       createdAt: new Date().toISOString(),
     };
     setLocal((xs) => [...xs, e]);
@@ -112,7 +100,7 @@ export default function ScorerConsolePage() {
       setError('Scores are tied: play overtime before finalising.');
       return;
     }
-    if (!window.confirm(`Finalise ${m.home.shortCode} ${homeScore} – ${awayScore} ${m.away.shortCode}? Only an Admin can change it after this.`)) return;
+    setConfirmFinal(false);
     setError(null);
     const left = await flush(); // make sure every event reached the server first
     if (left > 0) {
@@ -162,10 +150,7 @@ export default function ScorerConsolePage() {
               {(['home', 'away'] as Side[]).map((s) => (
                 <button
                   key={s}
-                  onClick={() => {
-                    setSide(s);
-                    setPlayerId(null);
-                  }}
+                  onClick={() => setSide(s)}
                   aria-pressed={side === s}
                   className={clsx(
                     'min-h-[48px] rounded-control border-2 text-[15px] font-extrabold',
@@ -177,44 +162,13 @@ export default function ScorerConsolePage() {
               ))}
             </div>
 
-            {/* Players on court */}
-            <p className="section-title px-4 pb-1.5 pt-3.5">On court · pick player</p>
-            <div className="grid grid-cols-5 gap-2 px-4">
-              {rosters.isLoading && <p className="col-span-5 text-sm text-muted">Loading players…</p>}
-              {rosters.data && roster[side].length === 0 && <p className="col-span-5 text-sm text-muted">No approved players on this team.</p>}
-              {roster[side].map((p) => {
-                const f = playerFouls(p);
-                const out = f >= FOUL_OUT_LIMIT;
-                const active = p.id === playerId;
-                return (
-                  <button
-                    key={p.id}
-                    disabled={out}
-                    onClick={() => setPlayerId(p.id)}
-                    aria-pressed={active}
-                    aria-label={`#${p.jerseyNo} ${p.name}, ${f} fouls${out ? ', fouled out' : ''}`}
-                    className={clsx(
-                      'flex h-16 flex-col items-center justify-center gap-0.5 rounded-control border-2',
-                      active ? (side === 'home' ? 'border-home bg-home text-accent-on' : 'border-away bg-away text-accent-on') : 'border-line bg-surface',
-                      f === FOUL_OUT_LIMIT - 1 && !active && 'border-live/60',
-                    )}
-                  >
-                    <span className="num text-xl font-extrabold leading-none">{p.jerseyNo}</span>
-                    <span className={clsx('text-[10px] font-semibold', active ? '' : f >= FOUL_OUT_LIMIT - 1 ? 'text-live' : 'text-muted')}>
-                      {p.name.split(' ').slice(-1)[0]} · {f}F
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-
             {/* Event buttons */}
             <div className="grid grid-cols-3 gap-2.5 px-4 pt-4">
               {BIG.map((b) => (
                 <button
                   key={b.type}
                   onClick={() => record(b.type)}
-                  disabled={!selected || finalised}
+                  disabled={finalised}
                   className={clsx(
                     'h-[84px] rounded-card text-[30px] font-extrabold text-accent-on transition active:scale-95 disabled:opacity-40',
                     side === 'home' ? 'bg-home' : 'bg-away',
@@ -227,7 +181,7 @@ export default function ScorerConsolePage() {
                 <button
                   key={b.type}
                   onClick={() => record(b.type)}
-                  disabled={(needsPlayer(b.type) && !selected) || finalised}
+                  disabled={finalised}
                   className={clsx(
                     'h-[60px] rounded-[14px] border text-[15px] font-bold transition active:scale-95 disabled:opacity-40',
                     b.danger ? 'border-live/50 bg-live-soft text-live' : 'border-line bg-surface',
@@ -237,7 +191,7 @@ export default function ScorerConsolePage() {
                 </button>
               ))}
             </div>
-            {!selected && !finalised && <p className="px-4 pt-2 text-center text-xs text-muted">Pick a player first (Timeout doesn't need one).</p>}
+            {!finalised && <p className="px-4 pt-2 text-center text-xs text-muted">Scoring for {m[side].name}. Tap a team above to switch.</p>}
 
             <div className="flex-1" />
 
@@ -248,7 +202,7 @@ export default function ScorerConsolePage() {
                   Last event · {pending > 0 ? `${pending} waiting to sync` : 'synced'}
                 </span>
                 <span className="truncate text-sm font-bold">
-                  {last ? `${eventLabel(last.type, gameType)}${last.jerseyNo ? ` · #${last.jerseyNo} ${last.playerName ?? ''}` : ''}${pointsFor(last.type, gameType) ? ` (+${pointsFor(last.type, gameType)})` : ''}` : 'No events yet'}
+                  {last ? `${m[last.side].shortCode} · ${eventLabel(last.type, gameType)}${pointsFor(last.type, gameType) ? ` (+${pointsFor(last.type, gameType)})` : ''}` : 'No events yet'}
                 </span>
               </div>
               <button onClick={undo} disabled={local.length === 0 || finalised} className="btn-ghost gap-1.5">
@@ -257,9 +211,21 @@ export default function ScorerConsolePage() {
             </div>
             {error && <p role="alert" className="px-4 pt-3 text-center text-sm font-semibold text-live">{error}</p>}
             <div className="px-4 pt-3">
-              <button onClick={finalise} disabled={finalised || finalizeMatch.isPending} className="btn-primary w-full">
-                {finalised ? 'Match finalised' : 'Finalise match'}
-              </button>
+              {confirmFinal && !finalised ? (
+                <div role="alertdialog" className="flex flex-col gap-2 rounded-[14px] border border-accent/40 bg-accent-soft p-3">
+                  <p className="text-sm font-bold">
+                    Finalise {m.home.shortCode} {homeScore} – {awayScore} {m.away.shortCode}? Only an Admin can change it after this.
+                  </p>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button onClick={() => setConfirmFinal(false)} className="btn-ghost">Cancel</button>
+                    <button onClick={finalise} disabled={finalizeMatch.isPending} className="btn-primary">Yes, finalise</button>
+                  </div>
+                </div>
+              ) : (
+                <button onClick={() => setConfirmFinal(true)} disabled={finalised || finalizeMatch.isPending} className="btn-primary w-full">
+                  {finalised ? 'Match finalised' : 'Finalise match'}
+                </button>
+              )}
             </div>
           </>
         )}

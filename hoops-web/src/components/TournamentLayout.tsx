@@ -9,8 +9,10 @@ import { QueryState, StatusPill, tournamentPill } from './ui';
 
 export interface TournamentContext {
   tournament: Tournament;
-  /** The signed-in player's registration in this tournament, if any. */
+  /** The signed-in player's (first) registration in this tournament, if any. */
   myRegistration?: Registration;
+  /** All of them: one team per age group, up to 2. */
+  myRegistrations: Registration[];
 }
 
 export function useTournamentContext() {
@@ -23,14 +25,15 @@ export default function TournamentLayout() {
   const { data: tournament, isLoading, error } = useTournament(tournamentId);
   const { role } = useAuth();
   const regs = useMyRegistrations();
-  const myRegistration = regs.data?.find((r) => r.tournamentId === tournamentId && r.status !== 'REJECTED');
+  const myRegistrations = (regs.data ?? []).filter((r) => r.tournamentId === tournamentId && r.status !== 'REJECTED');
+  const myRegistration = myRegistrations[0];
 
   const tabs = [
     { to: '', label: 'Overview', end: true },
     { to: 'matches', label: 'Matches' },
     { to: 'standings', label: 'Standings' },
     { to: 'teams', label: 'Teams' },
-    ...((role === 'PLAYER' || role === 'SCORER') && myRegistration ? [{ to: 'team', label: 'My team' }] : []),
+    ...((role === 'PLAYER' || role === 'SCORER') && myRegistration ? [{ to: 'team', label: myRegistrations.length > 1 ? 'My teams' : 'My team' }] : []),
   ];
 
   return (
@@ -75,7 +78,7 @@ export default function TournamentLayout() {
             </nav>
           </div>
 
-          <Outlet context={{ tournament, myRegistration } satisfies TournamentContext} />
+          <Outlet context={{ tournament, myRegistration, myRegistrations } satisfies TournamentContext} />
         </div>
       )}
     </QueryState>

@@ -20,6 +20,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -44,10 +45,10 @@ public class PlayerController {
         return registrations.myRegistrations(CurrentUser.get());
     }
 
-    /** 204 when the player is not on a team in this tournament. */
+    /** 204 when the player is not on a team in this tournament. teamId picks one when they have two (age groups). */
     @GetMapping("/me/tournaments/{tid}/team")
-    public ResponseEntity<MyTeamDto> myTeam(@PathVariable UUID tid) {
-        return registrations.myTeam(CurrentUser.get(), tid).map(ResponseEntity::ok).orElse(ResponseEntity.noContent().build());
+    public ResponseEntity<MyTeamDto> myTeam(@PathVariable UUID tid, @RequestParam(name = "teamId", required = false) String teamId) {
+        return registrations.myTeam(CurrentUser.get(), tid, teamId).map(ResponseEntity::ok).orElse(ResponseEntity.noContent().build());
     }
 
     /** Placeholder: email invites are not sent yet. Players join through the tournament page. */
@@ -60,8 +61,9 @@ public class PlayerController {
     /** Captain adds a player to their roster by name (no account needed). */
     @PostMapping("/me/tournaments/{tid}/team/players")
     @ResponseStatus(HttpStatus.CREATED)
-    public PlayerDto addPlayer(@PathVariable UUID tid, @Valid @RequestBody NewPlayer in) {
-        return registrations.addPlayer(CurrentUser.get(), tid, in);
+    public PlayerDto addPlayer(@PathVariable UUID tid, @RequestParam(name = "teamId", required = false) String teamId,
+                               @Valid @RequestBody NewPlayer in) {
+        return registrations.addPlayer(CurrentUser.get(), tid, teamId, in);
     }
 
     /** Captain removes a player from their roster. */

@@ -1,4 +1,5 @@
-import { Link } from 'react-router-dom';
+import clsx from 'clsx';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useMyTeam } from '../api/hooks';
 import { useTournamentContext } from '../components/TournamentLayout';
 import { QueryState, SectionTitle, TeamAvatar } from '../components/ui';
@@ -6,11 +7,31 @@ import { formatDay, formatTime } from '../lib/scoring';
 
 /** The player's team inside this tournament. */
 export default function MyTeamPage() {
-  const { tournament } = useTournamentContext();
-  const { data, isLoading, error } = useMyTeam(tournament.id);
+  const { tournament, myRegistrations } = useTournamentContext();
+  const [params, setParams] = useSearchParams();
+  const teamId = params.get('team') ?? myRegistrations[0]?.teamId ?? null;
+  const { data, isLoading, error } = useMyTeam(tournament.id, teamId);
+  const canAddGroup = tournament.registrationOpen && tournament.ageGroups.length > 0 && myRegistrations.length < 2;
 
   return (
     <QueryState isLoading={isLoading} error={error}>
+      {(myRegistrations.length > 1 || canAddGroup) && (
+        <div className="flex flex-wrap items-center gap-1.5 px-5 pt-4">
+          {myRegistrations.length > 1 && myRegistrations.map((r) => (
+            <button key={r.id} onClick={() => setParams(new URLSearchParams(`team=${r.teamId}`), { replace: true })}
+              aria-pressed={r.teamId === teamId}
+              className={clsx('rounded-full border px-3.5 py-2 text-[13px] font-bold',
+                r.teamId === teamId ? 'border-accent bg-accent-soft text-accent' : 'border-line text-muted hover:text-ink')}>
+              {r.teamName}{r.ageGroupName ? ` · ${r.ageGroupName}` : ''}
+            </button>
+          ))}
+          {canAddGroup && (
+            <Link to={`/t/${tournament.id}/register`} className="rounded-full border border-dashed border-line px-3.5 py-2 text-[13px] font-bold text-accent">
+              + Register in another age group
+            </Link>
+          )}
+        </div>
+      )}
       {!data ? (
         <div className="card m-5 flex flex-col items-start gap-3 p-5">
           <p className="text-sm font-semibold">You're not on a team in this tournament.</p>
@@ -37,7 +58,7 @@ export default function MyTeamPage() {
                   {data.rosterLocked ? 'The roster is locked now the tournament has started.' : 'As captain you add and remove your players. They don\'t need an account.'}
                 </span>
               </div>
-              {!data.rosterLocked && <Link to="roster" className="btn-primary">Add / remove players</Link>}
+              {!data.rosterLocked && <Link to={`roster?team=${data.team.id}`} className="btn-primary">Add / remove players</Link>}
             </div>
           )}
 

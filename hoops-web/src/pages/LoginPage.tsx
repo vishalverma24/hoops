@@ -1,4 +1,5 @@
 import clsx from 'clsx';
+import { PasswordInput } from '../components/PasswordInput';
 import { useState, type FormEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { USE_MOCKS } from '../api/client';
@@ -69,14 +70,12 @@ export default function LoginPage() {
         </label>
         <label className="flex flex-col gap-1.5 text-[13px] font-bold text-muted">
           Password
-          <input
-            className="input"
-            type="password"
+          <PasswordInput
             autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
             required={!USE_MOCKS}
             minLength={mode === 'signup' ? 8 : undefined}
             value={password}
-            onChange={(e) => setPassword(e.target.value)}
+            onChange={setPassword}
           />
         </label>
         {error && <p role="alert" className="text-sm font-semibold text-live">{error}</p>}
