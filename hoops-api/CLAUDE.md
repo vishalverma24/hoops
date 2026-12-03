@@ -66,4 +66,7 @@ mvn -q package        # build the jar
   account from rosters (name stays) and unassigns their games; not yourself, not the last Admin.
 - Scoring is per tournament: any account on `Tournament.scorers` (scorer or player account) or an Admin can be assigned;
   never a match their own team plays in. Scorer accounts can register and play.
+- `app_user` has `phone` (10 digits), `captain`, `scorer` flags (V8): set automatically on team registration / being
+  added as a scorer; Admin can change them with `PATCH /admin/users/{uid}`. Phones are exactly 10 digits everywhere.
+- Registration can include `players` (added to the roster in the same request, same checks as `addPlayer`).
 

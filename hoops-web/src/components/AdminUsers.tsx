@@ -1,11 +1,12 @@
 import clsx from 'clsx';
 import { useState, type FormEvent } from 'react';
-import { useAddUser, useAdminUsers, useRemoveUser } from '../api/hooks';
+import { useAddUser, useAdminUsers, useRemoveUser, useUpdateUser } from '../api/hooks';
+import { PhoneInput } from './PlayerFields';
 import { ROLE_LABEL, type AdminUser, type NewUser } from '../api/types';
 import { useAuth } from '../auth/AuthContext';
 import { QueryState } from './ui';
 
-const EMPTY: NewUser = { name: '', email: '', password: '', role: 'PLAYER' };
+const EMPTY: NewUser = { name: '', email: '', password: '', role: 'PLAYER', phone: '' };
 const ROLES = Object.keys(ROLE_LABEL) as NewUser['role'][];
 
 /** Admin: every account, with add and remove (remove asks again on the page). */
@@ -49,6 +50,7 @@ export function AdminUsers() {
 function UserRow({ u }: { u: AdminUser }) {
   const { user } = useAuth();
   const remove = useRemoveUser();
+  const update = useUpdateUser();
   const [confirming, setConfirming] = useState(false);
   const isMe = user?.id === u.id;
   const ties = [u.teams ? `on ${u.teams} team${u.teams === 1 ? '' : 's'}` : null, u.scorerIn ? `scorer in ${u.scorerIn} tournament${u.scorerIn === 1 ? '' : 's'}` : null].filter(Boolean);
@@ -58,8 +60,20 @@ function UserRow({ u }: { u: AdminUser }) {
       <div className="flex flex-wrap items-center gap-3">
         <div className="flex min-w-0 flex-1 flex-col">
           <span className="truncate font-bold">{u.name}{isMe && <span className="ml-1.5 text-xs font-semibold text-muted">(you)</span>}</span>
-          <span className="truncate text-xs text-muted">{u.email}{ties.length ? ` · ${ties.join(' · ')}` : ''}</span>
+          <span className="truncate text-xs text-muted">
+            {u.email}{u.phone ? ` · ${u.phone}` : ''}{ties.length ? ` · ${ties.join(' · ')}` : ''}
+          </span>
         </div>
+        <label className="flex items-center gap-1.5 text-xs font-bold text-muted" title="Captains a team">
+          <input type="checkbox" className="h-4 w-4 accent-[rgb(var(--accent))]" checked={u.captain} disabled={update.isPending}
+            onChange={(e) => update.mutate({ id: u.id, captain: e.target.checked })} />
+          Captain
+        </label>
+        <label className="flex items-center gap-1.5 text-xs font-bold text-muted" title="Scores matches">
+          <input type="checkbox" className="h-4 w-4 accent-[rgb(var(--accent))]" checked={u.scorer} disabled={update.isPending}
+            onChange={(e) => update.mutate({ id: u.id, scorer: e.target.checked })} />
+          Scorer
+        </label>
         <span className={clsx('rounded-full px-2.5 py-1 text-xs font-bold',
           u.role === 'ADMIN' ? 'bg-accent-soft text-accent' : u.role === 'SCORER' ? 'bg-raised text-ink' : 'bg-raised text-muted')}>
           {ROLE_LABEL[u.role]}
@@ -81,7 +95,9 @@ function UserRow({ u }: { u: AdminUser }) {
           <button type="button" className="btn-ghost" disabled={remove.isPending} onClick={() => setConfirming(false)}>Cancel</button>
         </div>
       )}
-      {remove.error && <p role="alert" className="text-sm font-semibold text-live">{(remove.error as Error).message}</p>}
+      {(remove.error || update.error) && (
+        <p role="alert" className="text-sm font-semibold text-live">{((remove.error ?? update.error) as Error).message}</p>
+      )}
     </li>
   );
 }
@@ -94,7 +110,7 @@ function AddUserForm({ onDone }: { onDone: () => void }) {
   function onSubmit(e: FormEvent) {
     e.preventDefault();
     setDone(null);
-    add.mutate({ ...f, name: f.name.trim(), email: f.email.trim() }, {
+    add.mutate({ ...f, name: f.name.trim(), email: f.email.trim(), phone: f.phone || undefined }, {
       onSuccess: (u) => {
         setDone(`${u.name} can now sign in as ${ROLE_LABEL[u.role].toLowerCase()} with ${u.email} and the password you set.`);
         setF(EMPTY);
@@ -111,6 +127,7 @@ function AddUserForm({ onDone }: { onDone: () => void }) {
           value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} />
         <input className="input" required minLength={8} maxLength={72} type="text" placeholder="Temporary password (8+)" aria-label="Temporary password"
           value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} />
+        <PhoneInput required={false} label="Phone number (optional)" value={f.phone ?? ''} onChange={(phone) => setF({ ...f, phone })} />
         <select className="input" aria-label="Role" value={f.role} onChange={(e) => setF({ ...f, role: e.target.value as NewUser['role'] })}>
           {ROLES.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
         </select>

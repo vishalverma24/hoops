@@ -85,6 +85,7 @@ public class ScorerService {
             throw ApiException.conflict("Admins can already score every tournament");
         }
         // An existing player account is fine: they keep playing and can also score here.
+        u.setScorer(true);
         UUID uid = u.getId();
         if (t.getScorers().stream().anyMatch(x -> x.getId().equals(uid))) {
             throw ApiException.conflict(u.getName() + " is already a scorer here");

@@ -3,10 +3,9 @@ import { Navigate } from 'react-router-dom';
 import { useAddPlayer, useMyTeam, useRemovePlayer } from '../api/hooks';
 import { useTournamentContext } from '../components/TournamentLayout';
 import { QueryState, SectionTitle } from '../components/ui';
-import { PHONE_PATTERN, POSITIONS } from './RegisterPage';
+import { EMPTY_PLAYER, PlayerFields, toNewPlayer, type PlayerDraft } from '../components/PlayerFields';
 import { ageGroupLabel, ageGroupRule, fitsAgeGroup } from '../api/types';
 
-const EMPTY = { name: '', phone: '', dob: '', jerseyNo: '', position: '' };
 
 /** Captain's roster: add players by name and phone (no account needed), remove before the tournament starts. */
 export default function RosterManagerPage() {
@@ -14,20 +13,19 @@ export default function RosterManagerPage() {
   const { data, isLoading, error } = useMyTeam(tournament.id);
   const add = useAddPlayer(tournament.id);
   const remove = useRemovePlayer(tournament.id);
-  const [f, setF] = useState(EMPTY);
+  const [f, setF] = useState<PlayerDraft>({ ...EMPTY_PLAYER });
   const [confirming, setConfirming] = useState<string | null>(null);
 
   const full = !!data && data.players.length >= data.maxPlayers;
   const min = tournament.rules.minPlayers;
-  const today = new Date().toISOString().slice(0, 10);
   const dobError = f.dob && data?.ageGroup && !fitsAgeGroup(data.ageGroup, f.dob)
     ? `${data.ageGroup.name} is for players ${ageGroupRule(data.ageGroup)}.` : null;
 
   function onAdd(e: FormEvent) {
     e.preventDefault();
     add.mutate(
-      { name: f.name.trim(), phone: f.phone.trim(), dob: f.dob, jerseyNo: f.jerseyNo ? Number(f.jerseyNo) : undefined, position: f.position || undefined },
-      { onSuccess: () => setF(EMPTY) },
+      toNewPlayer(f),
+      { onSuccess: () => setF({ ...EMPTY_PLAYER }) },
     );
   }
 
@@ -50,23 +48,10 @@ export default function RosterManagerPage() {
           ) : (
             <form onSubmit={onAdd} className="card mx-5 mt-4 flex flex-col gap-3 p-4">
               <span className="text-[13px] font-bold text-muted">Add a player</span>
-              <input className="input" required maxLength={80} placeholder="Full name" aria-label="Player name" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
-              <div className="grid gap-3 sm:grid-cols-2">
-                <input className="input" required type="tel" inputMode="tel" pattern={PHONE_PATTERN} placeholder="Phone number" aria-label="Player phone number" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} />
-                <label className="flex items-center gap-2 text-[13px] font-bold text-muted">
-                  <span className="shrink-0">Born</span>
-                  <input className="input" required type="date" min={data.ageGroup?.bornOnOrAfter ?? undefined} max={today}
-                    aria-label="Player date of birth" value={f.dob} onChange={(e) => setF({ ...f, dob: e.target.value })} />
-                </label>
-              </div>
-              <div className="grid grid-cols-[1fr_1fr_auto] gap-3">
-                <input className="input" type="number" min={0} max={99} placeholder="Jersey #" aria-label="Jersey number (optional)" value={f.jerseyNo} onChange={(e) => setF({ ...f, jerseyNo: e.target.value })} />
-                <select className="input" aria-label="Position (optional)" value={f.position} onChange={(e) => setF({ ...f, position: e.target.value })}>
-                  <option value="">Position —</option>
-                  {POSITIONS.map((p) => <option key={p}>{p}</option>)}
-                </select>
-                <button type="submit" className="btn-primary" disabled={add.isPending || full || !!dobError}>{add.isPending ? 'Adding…' : 'Add'}</button>
-              </div>
+              <PlayerFields value={f} onChange={setF} minDob={data.ageGroup?.bornOnOrAfter} />
+              <button type="submit" className="btn-primary self-start" disabled={add.isPending || full || !!dobError}>
+                {add.isPending ? 'Adding…' : 'Add player'}
+              </button>
               {full && <p className="text-xs font-semibold text-muted">Roster is full.</p>}
               {dobError && <p role="alert" className="text-sm font-semibold text-live">{dobError}</p>}
               {(add.error || remove.error) && (

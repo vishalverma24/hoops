@@ -5,7 +5,7 @@ import { FORMAT_LABEL } from '../api/types';
 import { useAuth } from '../auth/AuthContext';
 import MatchRow from '../components/MatchRow';
 import { QueryState, SectionTitle, StatusPill, tournamentPill } from '../components/ui';
-import { formatDateRange } from '../lib/scoring';
+import { formatDate, formatDateRange } from '../lib/scoring';
 
 /** Entry point: every journey starts by picking a tournament. */
 export default function HomePage() {
@@ -74,7 +74,7 @@ function TournamentList({ items, showRegister }: { items: ReturnType<typeof useT
           </Link>
           {showRegister && (
             <Link to={`/t/${t.id}/register`} className="border-t border-line px-4 py-3 text-center text-sm font-extrabold text-accent hover:bg-raised/50">
-              Register{t.registrationDeadline ? ` · closes ${new Date(t.registrationDeadline).toLocaleDateString([], { day: 'numeric', month: 'short' })}` : ''}
+              Register{t.registrationDeadline ? ` · closes ${formatDate(t.registrationDeadline)}` : ''}
             </Link>
           )}
         </div>

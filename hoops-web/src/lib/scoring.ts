@@ -62,12 +62,42 @@ export function formatTime(iso: string): string {
   return new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 }
 
-export function formatDay(iso: string): string {
-  return new Date(iso).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' });
+/** Dates are shown as dd/mm/yyyy everywhere. */
+function dmy(d: Date): string {
+  const two = (n: number) => String(n).padStart(2, '0');
+  return `${two(d.getDate())}/${two(d.getMonth() + 1)}/${d.getFullYear()}`;
 }
 
+/** "Sat 06/12/2026" for a match time (in the viewer's time zone). */
+export function formatDay(iso: string): string {
+  const d = new Date(iso);
+  return `${d.toLocaleDateString('en-GB', { weekday: 'short' })} ${dmy(d)}`;
+}
+
+/** "06/12/2026" for a calendar date (YYYY-MM-DD). */
 export function formatDate(ymd: string): string {
-  return new Date(`${ymd}T00:00:00`).toLocaleDateString([], { day: 'numeric', month: 'short' });
+  return dmy(new Date(`${ymd}T00:00:00`));
+}
+
+/** "06/12/2026" for a timestamp. */
+export function formatStamp(iso: string): string {
+  return dmy(new Date(iso));
+}
+
+/** "06/12/2026" ↔ "2026-12-06". Returns null when the text isn't a real date. */
+export function dmyToIso(text: string): string | null {
+  const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(text.trim());
+  if (!m) return null;
+  const [, dd, mm, yyyy] = m;
+  const d = new Date(Number(yyyy), Number(mm) - 1, Number(dd));
+  if (d.getFullYear() !== Number(yyyy) || d.getMonth() !== Number(mm) - 1 || d.getDate() !== Number(dd)) return null;
+  return `${yyyy}-${mm}-${dd}`;
+}
+
+export function isoToDmy(iso: string | null | undefined): string {
+  if (!iso) return '';
+  const [y, m, d] = iso.slice(0, 10).split('-');
+  return y && m && d ? `${d}/${m}/${y}` : '';
 }
 
 export function formatDateRange(start: string, end: string): string {

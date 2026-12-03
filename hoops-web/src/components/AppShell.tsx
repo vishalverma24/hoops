@@ -1,7 +1,8 @@
 import { useScorerMatches } from '../api/hooks';
 import clsx from 'clsx';
 import type { ComponentType, SVGProps } from 'react';
-import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { ErrorBoundary } from './ErrorBoundary';
 import { useAuth } from '../auth/AuthContext';
 import { ShieldIcon, TeamIcon, TrophyIcon, UserIcon, WhistleIcon } from './Icons';
 
@@ -36,6 +37,7 @@ function useNavItems(): NavItem[] {
 }
 
 export default function AppShell() {
+  const location = useLocation();
   const items = useNavItems();
   const { user, logout } = useAuth();
   const navigate = useNavigate();
@@ -88,7 +90,9 @@ export default function AppShell() {
       </header>
 
       <main className="mx-auto w-full max-w-6xl flex-1 pb-28 md:pb-10">
-        <Outlet />
+        <ErrorBoundary resetKey={location.pathname}>
+          <Outlet />
+        </ErrorBoundary>
       </main>
 
       {/* Phone bottom tab bar */}

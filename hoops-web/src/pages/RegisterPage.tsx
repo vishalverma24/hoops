@@ -1,13 +1,13 @@
 import { useState, type FormEvent } from 'react';
+import { EMPTY_PLAYER, PhoneInput, PlayerFields, toNewPlayer, type PlayerDraft } from '../components/PlayerFields';
+import { DateInput } from '../components/DateInput';
 import { Link, useParams } from 'react-router-dom';
 import { useMyRegistrations, useRegister, useTournament, useTournamentTeams } from '../api/hooks';
 import { ageGroupLabel, ageGroupRule, fitsAgeGroup } from '../api/types';
 import { BackHeader, QueryState, StatusPill } from '../components/ui';
 import { formatDate } from '../lib/scoring';
 
-export const POSITIONS = ['PG', 'SG', 'SF', 'PF', 'C'];
-/** Same rule as the API: optional +, then 7–20 digits, spaces, dashes or brackets. */
-export const PHONE_PATTERN = '\\+?[0-9 ()\\-]{7,20}';
+import { POSITIONS } from '../components/PlayerFields';
 
 export default function RegisterPage() {
   const { tournamentId = '' } = useParams();
@@ -23,6 +23,7 @@ export default function RegisterPage() {
   const [jerseyNo, setJerseyNo] = useState('');
   const [position, setPosition] = useState('');
   const [groupId, setGroupId] = useState('');
+  const [players, setPlayers] = useState<PlayerDraft[]>([]);
 
   const t = tournament.data;
   const existing = regs.data?.find((r) => r.tournamentId === tournamentId && r.status !== 'REJECTED');
@@ -33,6 +34,8 @@ export default function RegisterPage() {
   const full = !!t && (hasGroups ? !!group && approvedIn(group.id) >= t.maxTeams : t.teamCount >= t.maxTeams);
   const ageError = group && dob && !fitsAgeGroup(group, dob) ? `${group.name} is for players ${ageGroupRule(group)}.` : null;
   const today = new Date().toISOString().slice(0, 10);
+  const maxExtra = t ? t.rules.maxPlayers - 1 : 0; // the captain is one of the players
+  const playerErrors = players.map((p) => (group && p.dob && !fitsAgeGroup(group, p.dob) ? `${p.name || 'This player'} isn't eligible: ${group.name} is for players ${ageGroupRule(group)}.` : null));
 
   function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -45,6 +48,7 @@ export default function RegisterPage() {
       dob,
       jerseyNo: jerseyNo ? Number(jerseyNo) : undefined,
       position: position || undefined,
+      players: players.map(toNewPlayer),
     });
   }
 
@@ -116,11 +120,11 @@ export default function RegisterPage() {
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className="flex flex-col gap-1.5 text-[13px] font-bold text-muted">
                   Your phone number
-                  <input className="input" type="tel" inputMode="tel" autoComplete="tel" required pattern={PHONE_PATTERN} value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+91 98765 43210" />
+                  <PhoneInput value={phone} onChange={setPhone} label="Your phone number" />
                 </label>
                 <label className="flex flex-col gap-1.5 text-[13px] font-bold text-muted">
                   Your date of birth
-                  <input className="input" type="date" required min={group?.bornOnOrAfter ?? undefined} max={today} value={dob} onChange={(e) => setDob(e.target.value)} />
+                  <DateInput required min={group?.bornOnOrAfter ?? undefined} max={today} value={dob} onChange={setDob} aria-label="Your date of birth" />
                 </label>
               </div>
               <span className="-mt-3 text-xs text-muted">Phone and date of birth are only shown to the Admin.</span>
@@ -140,9 +144,35 @@ export default function RegisterPage() {
                 </label>
               </div>
 
+              <section className="flex flex-col gap-3 border-t border-line pt-5">
+                <div>
+                  <h2 className="text-base font-extrabold">Your players</h2>
+                  <p className="text-sm text-muted">
+                    Teams play with {t.rules.minPlayers}–{t.rules.maxPlayers} players including you. Add them now, or later from your
+                    team page. Players don't need an account.
+                  </p>
+                </div>
+                {players.map((p, i) => (
+                  <div key={i} className="card flex flex-col gap-3 p-4">
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm font-extrabold">Player {i + 2}</span>
+                      <button type="button" className="text-[13px] font-bold text-live"
+                        onClick={() => setPlayers(players.filter((_, j) => j !== i))}>Remove</button>
+                    </div>
+                    <PlayerFields label={`Player ${i + 2}`} value={p} minDob={group?.bornOnOrAfter}
+                      onChange={(v) => setPlayers(players.map((x, j) => (j === i ? v : x)))} />
+                    {playerErrors[i] && <p role="alert" className="text-sm font-semibold text-live">{playerErrors[i]}</p>}
+                  </div>
+                ))}
+                <button type="button" className="btn-ghost self-start" disabled={players.length >= maxExtra}
+                  onClick={() => setPlayers([...players, { ...EMPTY_PLAYER }])}>
+                  {players.length >= maxExtra ? 'Roster is full' : `Add player (${players.length + 1} of ${t.rules.maxPlayers})`}
+                </button>
+              </section>
+
               {register.error && <p role="alert" className="text-sm font-semibold text-live">Couldn't register. {(register.error as Error).message}</p>}
-              <button className="btn-primary" disabled={register.isPending || full || !!ageError}>
-                {register.isPending ? 'Sending…' : 'Register team'}
+              <button className="btn-primary" disabled={register.isPending || full || !!ageError || playerErrors.some(Boolean)}>
+                {register.isPending ? 'Sending…' : players.length ? `Register team with ${players.length + 1} players` : 'Register team'}
               </button>
             </form>
           )}

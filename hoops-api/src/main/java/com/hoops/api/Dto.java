@@ -72,8 +72,9 @@ public final class Dto {
     public record RegistrationRequest(@NotNull RegistrationMode mode, @Size(max = 60) String teamName,
                                       @Size(max = 3) String shortCode, String teamId, String ageGroupId,
                                       @Min(0) @Max(99) Integer jerseyNo, @Size(max = 4) String position,
-                                      @NotBlank @Pattern(regexp = "^\\+?[0-9 ()-]{7,20}$", message = "Enter a valid phone number") String phone,
-                                      @NotNull @Past LocalDate dob) {}
+                                      @NotBlank @Pattern(regexp = "^[0-9]{10}$", message = "Phone number must be 10 digits") String phone,
+                                      @NotNull @Past LocalDate dob,
+                                      @Valid @Size(max = 20) List<NewPlayer> players) {}
 
     public record RegistrationDto(String id, String tournamentId, String tournamentName, String teamId, String teamName,
                                   String playerName, RegistrationMode mode, RegistrationStatus status, Instant createdAt,
@@ -85,7 +86,7 @@ public final class Dto {
 
     /** Captain adds a player by name; jersey and position are optional. */
     public record NewPlayer(@NotBlank @Size(max = 80) String name, @Min(0) @Max(99) Integer jerseyNo,
-                            @Size(max = 4) String position, @NotBlank @Pattern(regexp = "^\\+?[0-9 ()-]{7,20}$", message = "Enter a valid phone number") String phone,
+                            @Size(max = 4) String position, @NotBlank @Pattern(regexp = "^[0-9]{10}$", message = "Phone number must be 10 digits") String phone,
                             @NotNull @Past LocalDate dob) {}
 
     // ---------- Players ----------

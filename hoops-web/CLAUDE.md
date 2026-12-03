@@ -131,4 +131,10 @@ GET|POST /admin/scorers
   `AgeGroupsEditor` (rendered outside the details form: no nested forms). Confirmations are on-page, never window.confirm.
 - Admin home lists all users (`AdminUsers`: search, add with role + temporary password, remove with on-page confirm).
   Players see a Score tab only when they have matches assigned to score.
+- Dates show as dd/mm/yyyy (`formatDate`, `formatDay`, `formatStamp`); date fields use `DateInput` (dd/mm/yyyy text +
+  calendar button), never a bare `<input type="date">`. Phones use `PhoneInput` (10 digits).
+- `RequireRole` passes the parent outlet context through (child pages of TournamentLayout need it). Pages are wrapped
+  in `ErrorBoundary` so a crash shows a message, not a blank screen.
+- Player fields live in `components/PlayerFields.tsx` (register page rows + roster page). Admin home has
+  Tournaments | Users tabs (`?tab=users`); registrations on the admin tournament page are grouped by age group.
 

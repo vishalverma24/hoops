@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useAdminTournament, useAssignScorer, useDecideRegistration, useSetRegistrationOpen, useWalkover } from '../api/hooks';
-import { FORMAT_LABEL, GAME_TYPE_LABEL } from '../api/types';
+import { FORMAT_LABEL, GAME_TYPE_LABEL, type Registration, type Tournament } from '../api/types';
 import { AgeGroupsEditor } from '../components/AgeGroupsEditor';
 import { DeleteTournament } from '../components/DeleteTournament';
 import { DivisionFixtures } from '../components/DivisionFixtures';
 import { TournamentScorers } from '../components/TournamentScorers';
 import { BackHeader, Kpi, QueryState, StatusPill } from '../components/ui';
-import { formatDay, formatTime, periodLabel } from '../lib/scoring';
+import { formatDate, formatDay, formatStamp, formatTime, periodLabel } from '../lib/scoring';
 
 /** Admin view of one tournament: registrations to approve, matches, scorer assignments. */
 export default function AdminTournamentPage() {
@@ -75,24 +75,38 @@ export default function AdminTournamentPage() {
             </div>
             {actionError && <p role="alert" className="text-sm font-semibold text-live">{actionError.message}</p>}
             {data.registrations.length === 0 && <p className="text-sm text-muted">No registrations yet.</p>}
-            {data.registrations.map((r) => (
-              <div key={r.id} className="flex flex-wrap items-center gap-3 rounded-[10px] bg-raised px-3.5 py-3">
-                <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <span className="text-sm font-bold">{r.teamName}</span>
-                  <span className="text-xs text-muted">
-                    {r.ageGroupName ? `${r.ageGroupName} · ` : ''}{r.mode === 'CREATE_TEAM' ? `New team · captain ${r.playerName}` : `${r.playerName} joining`}{r.age != null ? ` · ${r.age} yrs` : ''}{r.dob ? ` (born ${r.dob})` : ''}{r.phone ? ` · ${r.phone}` : ''} · {formatDay(r.createdAt)}
-                  </span>
-                </div>
-                {r.status === 'PENDING' && r.mode === 'CREATE_TEAM' ? (
-                  <>
-                    <button onClick={() => decide.mutate({ id: r.id, approve: false })} className="btn-ghost">Reject</button>
-                    <button onClick={() => decide.mutate({ id: r.id, approve: true })} className="btn-primary">Approve</button>
-                  </>
-                ) : r.status === 'PENDING' ? (
-                  <span className="text-xs text-muted">Captain approves</span>
-                ) : (
-                  <StatusPill status={r.status} />
+            {registrationGroups(data.tournament, data.registrations).map(({ name, regs }) => (
+              <div key={name ?? 'all'} className="flex flex-col gap-2">
+                {name !== null && (
+                  <h3 className="flex items-baseline justify-between gap-2 pt-2 text-sm font-extrabold">
+                    {name}
+                    <span className="text-xs font-semibold text-muted">
+                      {regs.filter((r) => r.status === 'APPROVED').length}/{data.tournament.maxTeams} approved
+                      {regs.some((r) => r.status === 'PENDING') && ` · ${regs.filter((r) => r.status === 'PENDING').length} pending`}
+                    </span>
+                  </h3>
                 )}
+                {name !== null && regs.length === 0 && <p className="text-xs text-muted">No teams yet.</p>}
+                {regs.map((r) => (
+                  <div key={r.id} className="flex flex-wrap items-center gap-3 rounded-[10px] bg-raised px-3.5 py-3">
+                    <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                      <span className="text-sm font-bold">{r.teamName}</span>
+                      <span className="text-xs text-muted">
+                        {r.mode === 'CREATE_TEAM' ? `New team · captain ${r.playerName}` : `${r.playerName} joining`}{r.age != null ? ` · ${r.age} yrs` : ''}{r.dob ? ` (born ${formatDate(r.dob)})` : ''}{r.phone ? ` · ${r.phone}` : ''} · registered {formatStamp(r.createdAt)}
+                      </span>
+                    </div>
+                    {r.status === 'PENDING' && r.mode === 'CREATE_TEAM' ? (
+                      <>
+                        <button onClick={() => decide.mutate({ id: r.id, approve: false })} className="btn-ghost">Reject</button>
+                        <button onClick={() => decide.mutate({ id: r.id, approve: true })} className="btn-primary">Approve</button>
+                      </>
+                    ) : r.status === 'PENDING' ? (
+                      <span className="text-xs text-muted">Captain approves</span>
+                    ) : (
+                      <StatusPill status={r.status} />
+                    )}
+                  </div>
+                ))}
               </div>
             ))}
           </section>
@@ -195,4 +209,13 @@ export default function AdminTournamentPage() {
       )}
     </QueryState>
   );
+}
+
+/** Registrations split by age group (one unnamed group when the tournament has none). */
+function registrationGroups(t: Tournament, regs: Registration[]): { name: string | null; regs: Registration[] }[] {
+  if (t.ageGroups.length === 0) return [{ name: null, regs }];
+  const groups: { name: string | null; regs: Registration[] }[] = t.ageGroups.map((g) => ({ name: g.name, regs: regs.filter((r) => r.ageGroupName === g.name) }));
+  const other = regs.filter((r) => !t.ageGroups.some((g) => g.name === r.ageGroupName));
+  if (other.length) groups.push({ name: 'No age group', regs: other });
+  return groups;
 }

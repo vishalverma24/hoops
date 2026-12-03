@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { DateInput } from './DateInput';
 import { useAddAgeGroup, useRemoveAgeGroup, useUpdateAgeGroup } from '../api/hooks';
 import { ageGroupRule, type AgeGroup } from '../api/types';
 
@@ -48,8 +49,8 @@ function Row({ tournamentId, g, manage }: { tournamentId: string; g: AgeGroup; m
       >
         <input className="input" required maxLength={40} aria-label="Age group name" value={name}
           onChange={(e) => { setName(e.target.value); setSaved(false); }} />
-        <input className="input" type="date" aria-label={`${g.name}: born on or after`} title="Born on or after (empty = any age)"
-          value={date} onChange={(e) => { setDate(e.target.value); setSaved(false); }} />
+        <DateInput aria-label={`${g.name}: born on or after`} title="Born on or after (empty = any age)"
+          value={date} onChange={(v) => { setDate(v); setSaved(false); }} />
         <button className="btn-primary" disabled={!changed || update.isPending}>{update.isPending ? 'Saving…' : 'Save'}</button>
       </form>
       <div className="flex flex-wrap items-center gap-3 text-xs text-muted">
@@ -87,8 +88,8 @@ function AddRow({ tournamentId }: { tournamentId: string }) {
       >
         <input className="input" required maxLength={40} placeholder="New group, e.g. Under 12" aria-label="New age group name"
           value={name} onChange={(e) => setName(e.target.value)} />
-        <input className="input" type="date" aria-label="New age group: born on or after" title="Born on or after (empty = any age)"
-          value={date} onChange={(e) => setDate(e.target.value)} />
+        <DateInput aria-label="New age group: born on or after" title="Born on or after (empty = any age)"
+          value={date} onChange={setDate} />
         <button className="btn-ghost" disabled={add.isPending}>{add.isPending ? 'Adding…' : 'Add'}</button>
       </form>
       {add.error && <p role="alert" className="text-sm font-semibold text-live">{(add.error as Error).message}</p>}

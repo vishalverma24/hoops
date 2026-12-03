@@ -25,6 +25,7 @@ import type {
   UpdateTournament,
   AdminUser,
   NewUser,
+  UpdateUser,
 } from './types';
 
 /** Query keys in one place so invalidation stays consistent. */
@@ -452,6 +453,16 @@ export function useAddUser() {
     mutationFn: (input: NewUser) =>
       USE_MOCKS ? mock.delay(mock.addUser(input)) : api<AdminUser>('/admin/users', { method: 'POST', body: input }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['admin'] }),
+  });
+}
+
+/** Tick or untick captain / scorer, or change the phone number. */
+export function useUpdateUser() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, ...input }: UpdateUser & { id: string }) =>
+      USE_MOCKS ? mock.delay(mock.updateUser(id, input)) : api<AdminUser>(`/admin/users/${id}`, { method: 'PATCH', body: input }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin', 'users'] }),
   });
 }
 

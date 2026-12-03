@@ -91,9 +91,10 @@ export function defaultAgeGroups(startDate: string): AgeGroupInput[] {
   ];
 }
 
-/** "1 Jan 2013" */
+/** "01/01/2013" (dd/mm/yyyy) */
 export function formatFullDate(ymd: string): string {
-  return new Date(`${ymd}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  const [y, m, d] = ymd.slice(0, 10).split('-');
+  return `${d}/${m}/${y}`;
 }
 
 export function ageGroupRule(g: { bornOnOrAfter?: string | null }): string {
@@ -163,6 +164,8 @@ export interface RegistrationRequest {
   phone: string;
   /** Date of birth, YYYY-MM-DD. Decides age-group eligibility. */
   dob: string;
+  /** Players added while registering the team (more can be added later). */
+  players?: NewPlayer[];
 }
 
 /** Captain adds a player to the roster by name: no account needed, position optional. */
@@ -335,6 +338,11 @@ export interface AdminUser {
   createdAt: string;
   teams: number;
   scorerIn: number;
+  phone?: string | null;
+  /** Captains a team (set automatically when they register a team; Admin can change it). */
+  captain: boolean;
+  /** Scores matches (set automatically when added as a scorer; Admin can change it). */
+  scorer: boolean;
 }
 
 export interface NewUser {
@@ -342,6 +350,14 @@ export interface NewUser {
   email: string;
   password: string;
   role: Exclude<Role, 'VIEWER'>;
+  /** Optional, 10 digits. */
+  phone?: string;
+}
+
+export interface UpdateUser {
+  captain?: boolean;
+  scorer?: boolean;
+  phone?: string;
 }
 
 export interface Scorer {

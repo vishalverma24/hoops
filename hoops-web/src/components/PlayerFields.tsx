@@ -1,0 +1,83 @@
+import type { NewPlayer } from '../api/types';
+import { DateInput } from './DateInput';
+
+export const POSITIONS = ['PG', 'SG', 'SF', 'PF', 'C'];
+
+/** A player being typed in: everything as text until it's sent. */
+export interface PlayerDraft {
+  name: string;
+  phone: string;
+  dob: string;
+  jerseyNo: string;
+  position: string;
+}
+
+export const EMPTY_PLAYER: PlayerDraft = { name: '', phone: '', dob: '', jerseyNo: '', position: '' };
+
+export function toNewPlayer(d: PlayerDraft): NewPlayer {
+  return {
+    name: d.name.trim(),
+    phone: d.phone,
+    dob: d.dob,
+    jerseyNo: d.jerseyNo ? Number(d.jerseyNo) : undefined,
+    position: d.position || undefined,
+  };
+}
+
+/** 10-digit phone number: digits only, nothing else can be typed. */
+export function PhoneInput({ value, onChange, required = true, label = 'Phone number' }: {
+  value: string; onChange: (v: string) => void; required?: boolean; label?: string;
+}) {
+  return (
+    <input
+      className="input"
+      type="tel"
+      inputMode="numeric"
+      autoComplete="tel-national"
+      required={required}
+      pattern="[0-9]{10}"
+      maxLength={10}
+      title="10-digit phone number"
+      placeholder="10-digit phone"
+      aria-label={label}
+      value={value}
+      onChange={(e) => onChange(e.target.value.replace(/\D/g, '').slice(0, 10))}
+    />
+  );
+}
+
+/** Name, phone and date of birth (required), jersey and position (optional). */
+export function PlayerFields({ value, onChange, minDob, label = 'Player' }: {
+  value: PlayerDraft;
+  onChange: (v: PlayerDraft) => void;
+  /** The age group's "born on or after" date, if any. */
+  minDob?: string | null;
+  label?: string;
+}) {
+  const today = new Date().toISOString().slice(0, 10);
+  const set = (patch: Partial<PlayerDraft>) => onChange({ ...value, ...patch });
+  return (
+    <div className="flex flex-col gap-3">
+      <input className="input" required maxLength={80} placeholder="Full name" aria-label={`${label} name`}
+        value={value.name} onChange={(e) => set({ name: e.target.value })} />
+      <div className="grid gap-3 sm:grid-cols-2">
+        <PhoneInput value={value.phone} onChange={(phone) => set({ phone })} label={`${label} phone number`} />
+        <label className="flex items-center gap-2 text-[13px] font-bold text-muted">
+          <span className="shrink-0">Born</span>
+          <div className="min-w-0 flex-1">
+            <DateInput required min={minDob ?? undefined} max={today} aria-label={`${label} date of birth`}
+              value={value.dob} onChange={(dob) => set({ dob })} />
+          </div>
+        </label>
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <input className="input" type="number" min={0} max={99} placeholder="Jersey # (optional)" aria-label={`${label} jersey number (optional)`}
+          value={value.jerseyNo} onChange={(e) => set({ jerseyNo: e.target.value })} />
+        <select className="input" aria-label={`${label} position (optional)`} value={value.position} onChange={(e) => set({ position: e.target.value })}>
+          <option value="">Position (optional)</option>
+          {POSITIONS.map((p) => <option key={p}>{p}</option>)}
+        </select>
+      </div>
+    </div>
+  );
+}

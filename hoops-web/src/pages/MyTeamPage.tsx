@@ -24,8 +24,22 @@ export default function MyTeamPage() {
               <h2 className="truncate text-xl font-extrabold">{data.team.name}</h2>
               <span className="text-[13px] text-muted">{data.standingLabel}{data.youAreCaptain ? ' · you are captain' : ''}</span>
             </div>
-            {data.youAreCaptain && data.players.length > 0 && <Link to="roster" className="btn-ghost">Manage</Link>}
           </div>
+
+          {data.youAreCaptain && (
+            <div className="card mx-5 flex flex-wrap items-center justify-between gap-3 p-4">
+              <div className="flex flex-col gap-0.5">
+                <span className="text-sm font-extrabold">
+                  {data.players.length} of {data.maxPlayers} players
+                  {data.players.length < tournament.rules.minPlayers && ` · add ${tournament.rules.minPlayers - data.players.length} more to play`}
+                </span>
+                <span className="text-xs text-muted">
+                  {data.rosterLocked ? 'The roster is locked now the tournament has started.' : 'As captain you add and remove your players. They don\'t need an account.'}
+                </span>
+              </div>
+              {!data.rosterLocked && <Link to="roster" className="btn-primary">Add / remove players</Link>}
+            </div>
+          )}
 
           {data.nextMatch && (
             <>
@@ -49,7 +63,7 @@ export default function MyTeamPage() {
               <ul className="px-5">
                 {data.players.map((p) => (
                   <li key={p.id} className={`flex items-center gap-3 border-b border-line py-2.5 ${p.isYou ? '-mx-5 bg-surface px-5' : ''}`}>
-                    <span className="num w-9 text-lg font-extrabold text-home">{p.jerseyNo}</span>
+                    <span className="num w-9 text-lg font-extrabold text-home">{p.jerseyNo ?? '–'}</span>
                     <span className="flex-1 text-[15px] font-bold">
                       {p.name} {p.isYou && <span className="text-xs font-medium text-muted">(you)</span>}
                     </span>

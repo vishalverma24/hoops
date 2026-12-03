@@ -88,6 +88,12 @@ public class RegistrationService {
             member = new TeamMember(team, user, req.jerseyNo(), blankToNull(req.position()), true, RegistrationStatus.APPROVED);
             member.setPhone(phone(req.phone()));
             member.setDob(req.dob());
+            user.setCaptain(true);
+            user.setPhone(phone(req.phone()));
+            members.save(member);
+            // Players the captain listed while registering (they can add more later).
+            for (NewPlayer p : req.players() == null ? List.<NewPlayer>of() : req.players()) addTo(team, p);
+            return toDto(member);
         } else {
             if (req.teamId() == null) throw ApiException.badRequest("Pick a team to join");
             Team team = teams.findById(UUID.fromString(req.teamId()))
@@ -141,8 +147,13 @@ public class RegistrationService {
     @Transactional
     public PlayerDto addPlayer(AuthUser me, UUID tournamentId, NewPlayer in) {
         Team team = captainTeam(me, tournamentId);
+        requireRosterOpen(team.getTournament());
+        return player(addTo(team, in), null, false, true);
+    }
+
+    /** Adds one player by name to the team's roster: checks roster size, age group and jersey number. */
+    private TeamMember addTo(Team team, NewPlayer in) {
         Tournament t = team.getTournament();
-        requireRosterOpen(t);
         List<TeamMember> roster = members.findByTeamIdOrderByJerseyNo(team.getId()).stream()
                 .filter(x -> x.getStatus() == RegistrationStatus.APPROVED).toList();
         if (roster.size() >= t.getRules().getMaxPlayers()) {
@@ -155,8 +166,7 @@ public class RegistrationService {
         if (in.jerseyNo() != null && roster.stream().anyMatch(x -> in.jerseyNo().equals(x.getJerseyNo()))) {
             throw ApiException.conflict("Jersey #" + in.jerseyNo() + " is already taken on this team");
         }
-        TeamMember m = members.save(TeamMember.named(team, in.name().trim(), phone(in.phone()), in.dob(), in.jerseyNo(), blankToNull(in.position())));
-        return player(m, null, false, true);
+        return members.save(TeamMember.named(team, in.name().trim(), phone(in.phone()), in.dob(), in.jerseyNo(), blankToNull(in.position())));
     }
 
     /** Captain removes a player from their roster. Kept as REJECTED so past score sheets still show the name. */
@@ -190,10 +200,9 @@ public class RegistrationService {
         }
     }
 
-    /** Keeps a leading + and digits only: "+91 98765-43210" → "+919876543210". */
+    /** Digits only (validated as exactly 10 digits). */
     private static String phone(String s) {
-        String digits = s.replaceAll("[^0-9]", "");
-        return (s.trim().startsWith("+") ? "+" : "") + digits;
+        return s.replaceAll("[^0-9]", "");
     }
 
     private static String blankToNull(String s) {

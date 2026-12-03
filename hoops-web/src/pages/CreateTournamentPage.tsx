@@ -1,4 +1,5 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
+import { DateInput } from '../components/DateInput';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useAdminTournament, useCreateTournament, useUpdateTournament } from '../api/hooks';
 import { AgeGroupsEditor } from '../components/AgeGroupsEditor';
@@ -154,10 +155,10 @@ function TournamentForm({ edit }: { edit?: { tournament: Tournament; drawn: bool
             <Field label="Venue">
               <input className="input" required value={f.venue} onChange={(e) => set('venue', e.target.value)} placeholder="Andheri Sports Complex" />
             </Field>
-            <Field label="Start date"><input className="input" type="date" required value={f.startDate} onChange={(e) => set('startDate', e.target.value)} /></Field>
-            <Field label="End date"><input className="input" type="date" required value={f.endDate} onChange={(e) => set('endDate', e.target.value)} /></Field>
+            <Field label="Start date"><DateInput required value={f.startDate} onChange={(v) => set('startDate', v)} aria-label="Start date" /></Field>
+            <Field label="End date"><DateInput required value={f.endDate} onChange={(v) => set('endDate', v)} aria-label="End date" /></Field>
             <Field label={f.ageGroups.length ? 'Max teams per age group' : 'Max teams'} hint="At least 8: every competition has a quarter-final"><input className="input" type="number" min={8} max={64} required value={f.maxTeams} onChange={(e) => set('maxTeams', num(e.target.value))} /></Field>
-            <Field label="Registration closes"><input className="input" type="date" required={!edit} value={f.registrationDeadline} onChange={(e) => set('registrationDeadline', e.target.value)} /></Field>
+            <Field label="Registration closes"><DateInput required={!edit} value={f.registrationDeadline} onChange={(v) => set('registrationDeadline', v)} aria-label="Registration closes" /></Field>
           </div>
         </section>
 
@@ -176,8 +177,8 @@ function TournamentForm({ edit }: { edit?: { tournament: Tournament; drawn: bool
                   <li key={i} className="grid grid-cols-[1fr_160px_auto] items-center gap-2">
                     <input className="input" required maxLength={40} placeholder="Name, e.g. Under 16" aria-label={`Age group ${i + 1} name`}
                       value={g.name} onChange={(e) => setGroup(i, { name: e.target.value })} />
-                    <input className="input" type="date" aria-label={`Age group ${i + 1}: born on or after`} title="Born on or after (empty = any age)"
-                      value={g.bornOnOrAfter ?? ''} onChange={(e) => setGroup(i, { bornOnOrAfter: e.target.value || null })} />
+                    <DateInput aria-label={`Age group ${i + 1}: born on or after`} title="Born on or after (empty = any age)"
+                      value={g.bornOnOrAfter ?? ''} onChange={(v) => setGroup(i, { bornOnOrAfter: v || null })} />
                     <button type="button" className="min-h-tap px-2 text-[13px] font-bold text-live" onClick={() => removeGroup(i)}
                       aria-label={`Remove ${g.name || 'age group'}`}>
                       Remove

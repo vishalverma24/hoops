@@ -20,6 +20,7 @@ import com.hoops.tournament.ScorerService;
 import com.hoops.user.UserAdminService;
 import com.hoops.user.UserAdminService.AdminUserDto;
 import com.hoops.user.UserAdminService.NewUser;
+import com.hoops.user.UserAdminService.UpdateUser;
 import com.hoops.tournament.TournamentService;
 import jakarta.validation.Valid;
 import java.util.List;
@@ -27,6 +28,7 @@ import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -88,6 +90,12 @@ public class AdminController {
     @ResponseStatus(HttpStatus.CREATED)
     public AdminUserDto addUser(@Valid @RequestBody NewUser in) {
         return userAdmin.add(in);
+    }
+
+    /** Tick/untick captain and scorer, or change the phone number. */
+    @PatchMapping("/users/{uid}")
+    public AdminUserDto updateUser(@PathVariable UUID uid, @Valid @RequestBody UpdateUser in) {
+        return userAdmin.update(uid, in);
     }
 
     /** Deletes the account; their name stays on rosters and score sheets. Not yourself, not the last Admin. */
