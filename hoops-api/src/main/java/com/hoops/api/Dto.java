@@ -5,6 +5,7 @@ import com.hoops.match.MatchStatus;
 import com.hoops.match.Side;
 import com.hoops.match.Stage;
 import com.hoops.team.RegistrationStatus;
+import com.hoops.tournament.Gender;
 import com.hoops.tournament.GameType;
 import com.hoops.tournament.TournamentFormat;
 import com.hoops.tournament.TournamentRules;
@@ -39,19 +40,22 @@ public final class Dto {
                                 TournamentStatus status,
                                 LocalDate startDate, LocalDate endDate, String venue, long teamCount, int maxTeams,
                                 boolean registrationOpen, LocalDate registrationDeadline, TournamentRules rules,
-                                String progressLabel, List<AgeGroupDto> ageGroups, int courts) {}
+                                String progressLabel, List<AgeGroupDto> ageGroups, int courts, Long prizePool) {}
 
-    public record AgeGroupDto(String id, String name, LocalDate bornOnOrAfter) {}
+    /** maxTeams: this category's limit (null = the tournament's); teamCount: approved teams in it. */
+    public record AgeGroupDto(String id, String name, LocalDate bornOnOrAfter, Gender gender, Integer maxTeams, long teamCount) {}
 
     /** bornOnOrAfter: players must be born on or after this date; null = no limit, e.g. Senior. */
-    public record AgeGroupInput(@NotBlank @Size(max = 40) String name, LocalDate bornOnOrAfter) {}
+    public record AgeGroupInput(@NotBlank @Size(max = 40) String name, LocalDate bornOnOrAfter, Gender gender,
+                                @Min(2) @Max(64) Integer maxTeams) {}
 
     public record NewTournament(@NotBlank @Size(min = 3, max = 80) String name, GameType gameType,
                                 @NotNull TournamentFormat format,
                                 @NotNull LocalDate startDate, @NotNull LocalDate endDate,
                                 @NotBlank @Size(max = 120) String venue, @Min(8) @Max(64) int maxTeams,
                                 LocalDate registrationDeadline, @Valid @NotNull TournamentRules rules,
-                                @Valid @Size(max = 8) List<AgeGroupInput> ageGroups, @Min(1) @Max(8) Integer courts) {}
+                                @Valid @Size(max = 12) List<AgeGroupInput> ageGroups, @Min(1) @Max(8) Integer courts,
+                                @Min(0) Long prizePool) {}
 
     /**
      * Admin's draw settings for one competition. League + Knockout: pools, perPool qualifiers from each pool and
@@ -80,7 +84,7 @@ public final class Dto {
                                    @NotNull LocalDate startDate, @NotNull LocalDate endDate,
                                    @NotBlank @Size(max = 120) String venue, @Min(8) @Max(64) int maxTeams,
                                    LocalDate registrationDeadline, @Valid @NotNull TournamentRules rules,
-                                   @Min(1) @Max(8) Integer courts) {}
+                                   @Min(1) @Max(8) Integer courts, @Min(0) Long prizePool) {}
 
     public record OpenRegistration(boolean open) {}
 

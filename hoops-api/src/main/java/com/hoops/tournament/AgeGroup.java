@@ -33,6 +33,13 @@ public class AgeGroup {
 
     private int sort;
 
+    /** Boys and girls of the same age are separate categories, each with its own draw. */
+    @jakarta.persistence.Enumerated(jakarta.persistence.EnumType.STRING)
+    private Gender gender = Gender.OPEN;
+
+    /** Team limit for this category; null = the tournament's default. */
+    private Integer maxTeams;
+
     public AgeGroup(Tournament tournament, String name, LocalDate bornOnOrAfter, int sort) {
         this.tournament = tournament;
         this.name = name;

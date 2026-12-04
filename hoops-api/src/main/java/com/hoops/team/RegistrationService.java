@@ -86,7 +86,7 @@ public class RegistrationService {
             if (group != null && !group.allows(req.dob())) {
                 throw ApiException.badRequest("You can't play in " + group.getName() + ": it's " + group.ruleText());
             }
-            if (approvedTeams(t, group) >= t.getMaxTeams()) {
+            if (approvedTeams(t, group) >= t.maxTeams(group)) {
                 throw ApiException.conflict("No team spots left" + (group == null ? "" : " in " + group.getName()));
             }
             String code = (req.shortCode() == null || req.shortCode().isBlank() ? name.substring(0, 2) : req.shortCode().trim())
@@ -98,7 +98,6 @@ public class RegistrationService {
             member = new TeamMember(team, user, req.jerseyNo(), blankToNull(req.position()), true, RegistrationStatus.APPROVED);
             member.setPhone(phone(req.phone()));
             member.setDob(req.dob());
-            user.setCaptain(true);
             user.setPhone(phone(req.phone()));
             members.save(member);
             // Players the captain listed while registering (they can add more later).
@@ -323,7 +322,7 @@ public class RegistrationService {
         if (m.isCaptain()) {
             Team team = m.getTeam();
             if (approve && team.getStatus() != RegistrationStatus.APPROVED
-                    && approvedTeams(team.getTournament(), team.getAgeGroup()) >= team.getTournament().getMaxTeams()) {
+                    && approvedTeams(team.getTournament(), team.getAgeGroup()) >= team.getTournament().maxTeams(team.getAgeGroup())) {
                 throw ApiException.conflict(team.getAgeGroup() == null ? "Tournament is full" : team.getAgeGroup().getName() + " is full");
             }
             team.setStatus(next);

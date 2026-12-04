@@ -34,6 +34,9 @@ public interface UserRepository extends JpaRepository<AppUser, UUID> {
     @Query(value = "select count(*) from team_member where user_id = :uid and status <> 'REJECTED'", nativeQuery = true)
     long rosterCount(@Param("uid") UUID userId);
 
+    @Query(value = "select count(*) from team_member where user_id = :uid and captain and status <> 'REJECTED'", nativeQuery = true)
+    long captainCount(@Param("uid") UUID userId);
+
     @Query(value = "select count(*) from tournament_scorer where user_id = :uid", nativeQuery = true)
     long scorerInCount(@Param("uid") UUID userId);
 }

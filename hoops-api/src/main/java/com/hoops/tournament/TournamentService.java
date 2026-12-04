@@ -59,11 +59,29 @@ public class TournamentService {
         return new TournamentDto(t.getId().toString(), t.getName(), t.getShortCode(), t.getGameType(), t.getFormat(), t.getStatus(),
                 t.getStartDate(), t.getEndDate(), t.getVenue(), teamCount, t.getMaxTeams(), t.isRegistrationOpen(),
                 t.getRegistrationDeadline(), t.getRules(), progressLabel(t),
-                t.getAgeGroups().stream().map(TournamentService::ageGroupDto).toList(), t.getCourts());
+                t.getAgeGroups().stream().map(g -> ageGroupDto(g, approvedIn(t, g))).toList(), t.getCourts(), t.getPrizePool());
+    }
+
+    private long approvedIn(Tournament t, AgeGroup g) {
+        return teams.findByTournamentIdOrderByName(t.getId()).stream()
+                .filter(x -> x.getStatus() == RegistrationStatus.APPROVED && x.getAgeGroup() != null && x.getAgeGroup().getId().equals(g.getId()))
+                .count();
     }
 
     public static AgeGroupDto ageGroupDto(AgeGroup g) {
-        return g == null ? null : new AgeGroupDto(g.getId().toString(), g.getName(), g.getBornOnOrAfter());
+        return ageGroupDto(g, 0);
+    }
+
+    public static AgeGroupDto ageGroupDto(AgeGroup g, long teamCount) {
+        return g == null ? null : new AgeGroupDto(g.getId().toString(), g.getName(), g.getBornOnOrAfter(),
+                g.getGender(), g.getMaxTeams(), teamCount);
+    }
+
+    private static AgeGroup newGroup(Tournament t, AgeGroupInput in, int sort) {
+        AgeGroup g = new AgeGroup(t, in.name().trim(), in.bornOnOrAfter(), sort);
+        g.setGender(in.gender() == null ? Gender.OPEN : in.gender());
+        g.setMaxTeams(in.maxTeams());
+        return g;
     }
 
     /** The age group with this id in this tournament: required when the tournament has groups, null otherwise. */
@@ -122,12 +140,13 @@ public class TournamentService {
         rules.setPointsLoss(0);
         t.setRules(rules);
         t.setCourts(in.courts() == null ? 2 : in.courts());
+        t.setPrizePool(in.prizePool());
         List<AgeGroupInput> groups = in.ageGroups() == null ? List.of() : in.ageGroups();
         java.util.Set<String> names = new java.util.HashSet<>();
         for (int i = 0; i < groups.size(); i++) {
             String name = groups.get(i).name().trim();
             if (!names.add(name.toLowerCase(Locale.ROOT))) throw ApiException.badRequest("Age group \"" + name + "\" is listed twice");
-            t.getAgeGroups().add(new AgeGroup(t, name, groups.get(i).bornOnOrAfter(), i));
+            t.getAgeGroups().add(newGroup(t, groups.get(i), i));
         }
         return toDto(tournaments.save(t));
     }
@@ -157,7 +176,9 @@ public class TournamentService {
             throw ApiException.conflict("Court and format can't change once the fixtures are drawn");
         }
         List<Team> approved = teams.findByTournamentIdOrderByName(id).stream()
-                .filter(x -> x.getStatus() == RegistrationStatus.APPROVED).toList();
+                .filter(x -> x.getStatus() == RegistrationStatus.APPROVED)
+                .filter(x -> x.getAgeGroup() == null || x.getAgeGroup().getMaxTeams() == null) // own limit: checked per category
+                .toList();
         long most = approved.stream()
                 .collect(Collectors.groupingBy(x -> x.getAgeGroup() == null ? "" : x.getAgeGroup().getId().toString(), Collectors.counting()))
                 .values().stream().mapToLong(Long::longValue).max().orElse(0);
@@ -178,6 +199,7 @@ public class TournamentService {
         t.setMaxTeams(in.maxTeams());
         t.setRegistrationDeadline(in.registrationDeadline());
         if (in.courts() != null) t.setCourts(in.courts());
+        t.setPrizePool(in.prizePool());
         TournamentRules rules = in.rules();
         rules.setPointsWin(3);  // table points stay fixed
         rules.setPointsLoss(0);
@@ -197,7 +219,7 @@ public class TournamentService {
             throw ApiException.conflict("Another age group is already called \"" + name + "\"");
         }
         int sort = t.getAgeGroups().stream().mapToInt(AgeGroup::getSort).max().orElse(-1) + 1;
-        AgeGroup g = new AgeGroup(t, name, in.bornOnOrAfter(), sort);
+        AgeGroup g = newGroup(t, in, sort);
         t.getAgeGroups().add(g);
         tournaments.flush();
         return ageGroupDto(g);
@@ -224,9 +246,15 @@ public class TournamentService {
         String name = in.name().trim();
         boolean clash = t.getAgeGroups().stream().anyMatch(x -> x != g && x.getName().equalsIgnoreCase(name));
         if (clash) throw ApiException.conflict("Another age group is already called \"" + name + "\"");
+        long teamsIn = approvedIn(t, g);
+        if (in.maxTeams() != null && in.maxTeams() < teamsIn) {
+            throw ApiException.conflict(name + " already has " + teamsIn + " approved teams: the limit can't be lower");
+        }
         g.setName(name);
         g.setBornOnOrAfter(in.bornOnOrAfter());
-        return ageGroupDto(g);
+        if (in.gender() != null) g.setGender(in.gender());
+        g.setMaxTeams(in.maxTeams());
+        return ageGroupDto(g, teamsIn);
     }
 
     /** Permanently deletes the tournament and everything in it (teams, rosters, matches, scores). Accounts stay. */

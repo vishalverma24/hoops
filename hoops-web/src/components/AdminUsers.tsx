@@ -1,6 +1,6 @@
 import clsx from 'clsx';
 import { useState, type FormEvent } from 'react';
-import { useAddUser, useAdminUsers, useRemoveUser, useUpdateUser } from '../api/hooks';
+import { useAddUser, useAdminUsers, useRemoveUser } from '../api/hooks';
 import { PasswordInput } from './PasswordInput';
 import { PhoneInput } from './PlayerFields';
 import { ROLE_LABEL, type AdminUser, type NewUser } from '../api/types';
@@ -51,10 +51,9 @@ export function AdminUsers() {
 function UserRow({ u }: { u: AdminUser }) {
   const { user } = useAuth();
   const remove = useRemoveUser();
-  const update = useUpdateUser();
   const [confirming, setConfirming] = useState(false);
   const isMe = user?.id === u.id;
-  const ties = [u.teams ? `on ${u.teams} team${u.teams === 1 ? '' : 's'}` : null, u.scorerIn ? `scorer in ${u.scorerIn} tournament${u.scorerIn === 1 ? '' : 's'}` : null].filter(Boolean);
+  const ties = [u.captainOf ? `captain of ${u.captainOf} team${u.captainOf === 1 ? '' : 's'}` : null, u.teams > u.captainOf ? `on ${u.teams} team${u.teams === 1 ? '' : 's'}` : null, u.scorerIn ? `scorer in ${u.scorerIn} tournament${u.scorerIn === 1 ? '' : 's'}` : null].filter(Boolean);
 
   return (
     <li className="flex flex-col gap-2 px-4 py-3">
@@ -65,16 +64,8 @@ function UserRow({ u }: { u: AdminUser }) {
             {u.email}{u.phone ? ` · ${u.phone}` : ''}{ties.length ? ` · ${ties.join(' · ')}` : ''}
           </span>
         </div>
-        <label className="flex items-center gap-1.5 text-xs font-bold text-muted" title="Captains a team">
-          <input type="checkbox" className="h-4 w-4 accent-[rgb(var(--accent))]" checked={u.captain} disabled={update.isPending}
-            onChange={(e) => update.mutate({ id: u.id, captain: e.target.checked })} />
-          Captain
-        </label>
-        <label className="flex items-center gap-1.5 text-xs font-bold text-muted" title="Scores matches">
-          <input type="checkbox" className="h-4 w-4 accent-[rgb(var(--accent))]" checked={u.scorer} disabled={update.isPending}
-            onChange={(e) => update.mutate({ id: u.id, scorer: e.target.checked })} />
-          Scorer
-        </label>
+        {u.captainOf > 0 && <span className="rounded-full bg-accent-soft px-2.5 py-1 text-xs font-bold text-accent">Captain</span>}
+        {u.scorerIn > 0 && <span className="rounded-full bg-away-soft px-2.5 py-1 text-xs font-bold text-away">Scorer</span>}
         <span className={clsx('rounded-full px-2.5 py-1 text-xs font-bold',
           u.role === 'ADMIN' ? 'bg-accent-soft text-accent' : u.role === 'SCORER' ? 'bg-raised text-ink' : 'bg-raised text-muted')}>
           {ROLE_LABEL[u.role]}
@@ -96,8 +87,8 @@ function UserRow({ u }: { u: AdminUser }) {
           <button type="button" className="btn-ghost" disabled={remove.isPending} onClick={() => setConfirming(false)}>Cancel</button>
         </div>
       )}
-      {(remove.error || update.error) && (
-        <p role="alert" className="text-sm font-semibold text-live">{((remove.error ?? update.error) as Error).message}</p>
+      {remove.error && (
+        <p role="alert" className="text-sm font-semibold text-live">{(remove.error as Error).message}</p>
       )}
     </li>
   );

@@ -39,7 +39,7 @@ export default function MatchRow({ m, showTournament, action }: { m: Match; show
         </div>
         {(['home', 'away'] as const).map((s) => (
           <div key={s} className="flex items-center justify-between gap-2">
-            <span className={clsx('truncate text-[15px] font-bold', s === 'home' ? 'text-home' : 'text-away', winner && winner !== s && 'opacity-60')}>
+            <span className={clsx('truncate text-[15px]', s === 'home' ? 'text-home' : 'text-away', winner === s ? 'font-black' : winner ? 'font-medium' : 'font-bold')}>
               {final && winner === s && <span aria-label="Champion">🏆 </span>}
               {m[s].name}
             </span>

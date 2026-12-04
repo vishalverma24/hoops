@@ -405,7 +405,7 @@ export function generateSchedule(tid: string, _group?: string | null, _draw?: Dr
 
 const demoUsers: AdminUser[] = Object.values(mockUsers)
   .filter((u) => u.role !== 'VIEWER')
-  .map((u) => ({ id: u.id, name: u.name, email: u.email, role: u.role as AdminUser['role'], createdAt: '2026-10-01T10:00:00Z', teams: u.role === 'PLAYER' ? 1 : 0, scorerIn: u.role === 'SCORER' ? 2 : 0, phone: u.role === 'PLAYER' ? '9876543210' : null, captain: u.role === 'PLAYER', scorer: u.role === 'SCORER' }));
+  .map((u) => ({ id: u.id, name: u.name, email: u.email, role: u.role as AdminUser['role'], createdAt: '2026-10-01T10:00:00Z', teams: u.role === 'PLAYER' ? 1 : 0, scorerIn: u.role === 'SCORER' ? 2 : 0, phone: u.role === 'PLAYER' ? '9876543210' : null, captainOf: u.role === 'PLAYER' ? 1 : 0 }));
 
 export function adminUsers(q: string): AdminUser[] {
   const n = q.trim().toLowerCase();
@@ -414,7 +414,7 @@ export function adminUsers(q: string): AdminUser[] {
 
 export function addUser(input: NewUser): AdminUser {
   if (demoUsers.some((u) => u.email === input.email.toLowerCase())) throw new Error('That email already has an account');
-  const u: AdminUser = { id: `u-${Date.now()}`, name: input.name, email: input.email.toLowerCase(), role: input.role, createdAt: new Date().toISOString(), teams: 0, scorerIn: 0, phone: input.phone || null, captain: false, scorer: input.role === 'SCORER' };
+  const u: AdminUser = { id: `u-${Date.now()}`, name: input.name, email: input.email.toLowerCase(), role: input.role, createdAt: new Date().toISOString(), teams: 0, scorerIn: 0, phone: input.phone || null, captainOf: 0 };
   demoUsers.push(u);
   return u;
 }

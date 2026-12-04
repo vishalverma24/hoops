@@ -15,10 +15,19 @@ import { eventLabel, periodLabel, pointsFor } from '../lib/scoring';
 
 /** Baskets are 2 and 3, free throws 1, on both courts. */
 const BIG: { type: EventType; label: string }[] = [
+  { type: 'FT_MADE', label: '+1' },
   { type: 'FG2', label: '+2' },
   { type: 'FG3', label: '+3' },
-  { type: 'FT_MADE', label: '+1' },
 ];
+
+/** "Under 19 Team 07" → "Team 07" in the console: the category is already known. */
+function teamName(name: string, ageGroupName?: string | null): string {
+  if (!ageGroupName) return name;
+  const i = name.toLowerCase().indexOf(ageGroupName.toLowerCase());
+  if (i < 0) return name;
+  const stripped = (name.slice(0, i) + name.slice(i + ageGroupName.length)).replace(/\s{2,}/g, ' ').replace(/^[\s·-]+|[\s·-]+$/g, '');
+  return stripped || name;
+}
 const SMALL: { type: EventType; label: string; danger?: boolean }[] = [
   { type: 'MISS', label: 'Miss' },
   { type: 'FT_MISS', label: 'FT miss' },
@@ -256,7 +265,7 @@ export default function ScorerConsolePage() {
                     side === s ? clsx(sideSoftBg[s], sideText[s], s === 'home' ? 'border-home' : 'border-away') : 'border-line bg-surface text-muted',
                   )}
                 >
-                  {m[s].name}
+                  {teamName(m[s].name, m.ageGroupName)}
                 </button>
               ))}
             </div>
@@ -290,7 +299,7 @@ export default function ScorerConsolePage() {
                 </button>
               ))}
             </div>
-            {canScore && <p className="px-4 pt-2 text-center text-xs text-muted">Scoring for {m[side].name}. Tap a team above to switch.</p>}
+            {canScore && <p className="px-4 pt-2 text-center text-xs text-muted">Scoring for {teamName(m[side].name, m.ageGroupName)}. Tap a team above to switch.</p>}
 
             <div className="flex-1" />
 

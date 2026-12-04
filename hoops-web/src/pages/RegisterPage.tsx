@@ -34,7 +34,8 @@ export default function RegisterPage() {
   const group = t?.ageGroups.find((g) => g.id === groupId);
   const approvedIn = (id: string | null) =>
     (teams.data ?? []).filter((x) => x.status === 'APPROVED' && (x.ageGroupId ?? null) === id).length;
-  const full = !!t && (hasGroups ? !!group && approvedIn(group.id) >= t.maxTeams : t.teamCount >= t.maxTeams);
+  const limitOf = (g: { maxTeams?: number | null }) => g.maxTeams ?? t?.maxTeams ?? 0;
+  const full = !!t && (hasGroups ? !!group && approvedIn(group.id) >= limitOf(group) : t.teamCount >= t.maxTeams);
   const ageError = group && dob && !fitsAgeGroup(group, dob) ? `${group.name} is for players ${ageGroupRule(group)}.` : null;
   const today = new Date().toISOString().slice(0, 10);
   const maxExtra = t ? t.rules.maxPlayers - 1 : 0; // the captain is one of the players
@@ -112,7 +113,7 @@ export default function RegisterPage() {
                     <option value="" disabled>Pick an age group</option>
                     {t.ageGroups.map((g) => (
                       <option key={g.id} value={g.id} disabled={usedGroups.has(g.name)}>
-                        {ageGroupLabel(g)}{usedGroups.has(g.name) ? ' · already registered' : approvedIn(g.id) >= t.maxTeams ? ' · full' : ''}
+                        {ageGroupLabel(g)}{usedGroups.has(g.name) ? ' · already registered' : approvedIn(g.id) >= limitOf(g) ? ' · full' : ''}
                       </option>
                     ))}
                   </select>

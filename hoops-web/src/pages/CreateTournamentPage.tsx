@@ -4,7 +4,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { useAdminTournament, useCreateTournament, useUpdateTournament } from '../api/hooks';
 import { AgeGroupsEditor } from '../components/AgeGroupsEditor';
 import clsx from 'clsx';
-import { defaultAgeGroups, FORMAT_LABEL, GAME_TYPE_LABEL, type GameType, type NewTournament, type Tournament, type TournamentFormat } from '../api/types';
+import { categoryName, defaultAgeGroups, FORMAT_LABEL, GENDER_LABEL, type Gender, GAME_TYPE_LABEL, type GameType, type NewTournament, type Tournament, type TournamentFormat } from '../api/types';
 import { DEFAULT_RULES } from '../lib/scoring';
 import { BackHeader, QueryState } from '../components/ui';
 
@@ -64,6 +64,7 @@ function fromTournament(t: Tournament): NewTournament {
   return {
     name: t.name, gameType: t.gameType, format: t.format, startDate: t.startDate, endDate: t.endDate, venue: t.venue,
     maxTeams: t.maxTeams, courts: t.courts ?? 2, registrationDeadline: t.registrationDeadline ?? '', rules: { ...t.rules }, ageGroups: [],
+    prizePool: t.prizePool ?? null,
   };
 }
 
@@ -82,7 +83,7 @@ function TournamentForm({ edit }: { edit?: { tournament: Tournament; drawn: bool
   const setGroup = (i: number, patch: Partial<NewTournament['ageGroups'][number]>) =>
     setF((x) => ({ ...x, ageGroups: x.ageGroups.map((g, j) => (j === i ? { ...g, ...patch } : g)) }));
   const removeGroup = (i: number) => setF((x) => ({ ...x, ageGroups: x.ageGroups.filter((_, j) => j !== i) }));
-  const addGroup = () => setF((x) => ({ ...x, ageGroups: [...x.ageGroups, { name: '', bornOnOrAfter: null }] }));
+  const addGroup = () => setF((x) => ({ ...x, ageGroups: [...x.ageGroups, { name: '', bornOnOrAfter: null, gender: 'OPEN' as Gender, maxTeams: null }] }));
   const groupNames = f.ageGroups.map((g) => g.name.trim().toLowerCase());
   const groupError = groupNames.some((n, i) => n && groupNames.indexOf(n) !== i) ? 'Two age groups have the same name.' : null;
 
@@ -100,7 +101,9 @@ function TournamentForm({ edit }: { edit?: { tournament: Tournament; drawn: bool
       );
       return;
     }
-    const ageGroups = f.ageGroups.map((g) => ({ name: g.name.trim(), bornOnOrAfter: g.bornOnOrAfter || null })).filter((g) => g.name);
+    const ageGroups = f.ageGroups
+      .map((g) => ({ name: g.name.trim(), bornOnOrAfter: g.bornOnOrAfter || null, gender: g.gender ?? 'OPEN', maxTeams: g.maxTeams || null }))
+      .filter((g) => g.name);
     create.mutate({ ...f, name: f.name.trim(), venue: f.venue.trim(), ageGroups }, { onSuccess: (t) => navigate(`/admin/t/${t.id}`) });
   }
 
@@ -158,8 +161,12 @@ function TournamentForm({ edit }: { edit?: { tournament: Tournament; drawn: bool
             </Field>
             <Field label="Start date"><DateInput required value={f.startDate} onChange={(v) => set('startDate', v)} aria-label="Start date" /></Field>
             <Field label="End date"><DateInput required value={f.endDate} onChange={(v) => set('endDate', v)} aria-label="End date" /></Field>
-            <Field label={f.ageGroups.length ? 'Max teams per age group' : 'Max teams'} hint="At least 8: every competition has a quarter-final"><input className="input" type="number" min={8} max={64} required value={f.maxTeams} onChange={(e) => set('maxTeams', num(e.target.value))} /></Field>
+            <Field label={f.ageGroups.length ? 'Max teams per category (default)' : 'Max teams'} hint="At least 8: every competition has a quarter-final"><input className="input" type="number" min={8} max={64} required value={f.maxTeams} onChange={(e) => set('maxTeams', num(e.target.value))} /></Field>
             <Field label="Courts" hint="How many courts the venue has; games run on them at the same time"><input className="input" type="number" min={1} max={8} required value={f.courts} onChange={(e) => set('courts', num(e.target.value))} /></Field>
+            <Field label="Cash prize pool (₹)" hint="Shown on the tournament card. Leave empty if not announced.">
+              <input className="input" type="number" min={0} step={500} inputMode="numeric" placeholder="e.g. 50000"
+                value={f.prizePool ?? ''} onChange={(e) => set('prizePool', e.target.value === '' ? null : Math.max(0, Math.round(Number(e.target.value))))} />
+            </Field>
             <Field label="Registration closes"><DateInput required={!edit} value={f.registrationDeadline} onChange={(v) => set('registrationDeadline', v)} aria-label="Registration closes" /></Field>
           </div>
         </section>
@@ -169,18 +176,26 @@ function TournamentForm({ edit }: { edit?: { tournament: Tournament; drawn: bool
             <div>
               <h2 className="text-base font-extrabold">Age groups</h2>
               <p className="text-sm text-muted">
-                Each age group is its own competition with its own teams, fixtures, table and final. Players must be born on
-                or after the group's date. Remove them all for one open competition.
+                Each category is its own competition with its own teams, draw, table and final. Run the same age for boys and
+                girls by adding it twice with Boys and Girls; each can have its own team limit. Players must be born on or after
+                the date. Remove them all for one open competition.
               </p>
             </div>
             {f.ageGroups.length > 0 && (
               <ul className="flex flex-col gap-2">
                 {f.ageGroups.map((g, i) => (
-                  <li key={i} className="grid grid-cols-[1fr_160px_auto] items-center gap-2">
-                    <input className="input" required maxLength={40} placeholder="Name, e.g. Under 16" aria-label={`Age group ${i + 1} name`}
+                  <li key={i} className="grid grid-cols-2 items-center gap-2 md:grid-cols-[1fr_110px_150px_96px_auto]">
+                    <input className="input col-span-2 md:col-span-1" required maxLength={40} placeholder="Name, e.g. Under 16" aria-label={`Category ${i + 1} name`}
                       value={g.name} onChange={(e) => setGroup(i, { name: e.target.value })} />
-                    <DateInput aria-label={`Age group ${i + 1}: born on or after`} title="Born on or after (empty = any age)"
+                    <select className="input" aria-label={`Category ${i + 1}: boys or girls`} value={g.gender ?? 'OPEN'}
+                      onChange={(e) => { const gender = e.target.value as Gender; setGroup(i, { gender, name: g.name ? categoryName(g.name, gender) : g.name }); }}>
+                      {(Object.keys(GENDER_LABEL) as Gender[]).map((k) => <option key={k} value={k}>{GENDER_LABEL[k]}</option>)}
+                    </select>
+                    <DateInput aria-label={`Category ${i + 1}: born on or after`} title="Born on or after (empty = any age)"
                       value={g.bornOnOrAfter ?? ''} onChange={(v) => setGroup(i, { bornOnOrAfter: v || null })} />
+                    <input className="input" type="number" min={2} max={64} placeholder={`${f.maxTeams} teams`} title="Max teams in this category (empty = the default above)"
+                      aria-label={`Category ${i + 1}: max teams`} value={g.maxTeams ?? ''}
+                      onChange={(e) => setGroup(i, { maxTeams: e.target.value === '' ? null : num(e.target.value) })} />
                     <button type="button" className="min-h-tap px-2 text-[13px] font-bold text-live" onClick={() => removeGroup(i)}
                       aria-label={`Remove ${g.name || 'age group'}`}>
                       Remove
@@ -190,7 +205,7 @@ function TournamentForm({ edit }: { edit?: { tournament: Tournament; drawn: bool
               </ul>
             )}
             <div className="flex flex-wrap items-center gap-3">
-              <button type="button" className="btn-ghost" onClick={addGroup} disabled={f.ageGroups.length >= 8}>Add age group</button>
+              <button type="button" className="btn-ghost" onClick={addGroup} disabled={f.ageGroups.length >= 12}>Add category</button>
               <span className="text-xs text-muted">The date is "born on or after": a player born on that day can play. Leave it empty for any age. You can change dates later from the admin page.</span>
             </div>
             {groupError && <p role="alert" className="text-sm font-semibold text-live">{groupError}</p>}

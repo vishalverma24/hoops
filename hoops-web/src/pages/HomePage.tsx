@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useLiveMatches, useTournaments } from '../api/hooks';
-import { FORMAT_LABEL } from '../api/types';
+import { FORMAT_LABEL, formatPrize } from '../api/types';
 import { useAuth } from '../auth/AuthContext';
 import MatchRow from '../components/MatchRow';
 import { QueryState, SectionTitle, StatusPill, tournamentPill } from '../components/ui';
@@ -67,8 +67,18 @@ function TournamentList({ items, showRegister }: { items: ReturnType<typeof useT
             <div className="flex min-w-0 flex-1 flex-col gap-0.5">
               <span className="truncate text-[15px] font-bold">{t.name}</span>
               <span className="text-[13px] text-muted">
-                {t.gameType === 'HALF_COURT' ? '3x3 · ' : ''}{FORMAT_LABEL[t.format]} · {t.teamCount}/{t.maxTeams} teams · {formatDateRange(t.startDate, t.endDate)}
+                {t.gameType === 'HALF_COURT' ? '3x3 · ' : ''}{FORMAT_LABEL[t.format]} · {formatDateRange(t.startDate, t.endDate)}
               </span>
+              {(t.prizePool || t.ageGroups.length > 0) && (
+                <span className="mt-1 flex flex-wrap items-center gap-1.5">
+                  {!!t.prizePool && (
+                    <span className="rounded-full bg-gold-soft px-2 py-0.5 text-xs font-extrabold text-gold">🏆 {formatPrize(t.prizePool)} prize pool</span>
+                  )}
+                  {t.ageGroups.map((g) => (
+                    <span key={g.id} className="rounded-full bg-raised px-2 py-0.5 text-xs font-semibold text-ink">{g.name}</span>
+                  ))}
+                </span>
+              )}
             </div>
             <StatusPill status={tournamentPill(t)} label={t.registrationOpen ? 'Open' : undefined} />
           </Link>

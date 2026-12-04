@@ -61,6 +61,14 @@ public class Tournament {
     @Embedded
     private TournamentRules rules = new TournamentRules();
 
+    /** Cash prize pool in whole rupees; null = not announced. */
+    private Long prizePool;
+
+    /** Team limit of one category (its own, else the tournament's). */
+    public int maxTeams(AgeGroup g) {
+        return g != null && g.getMaxTeams() != null ? g.getMaxTeams() : maxTeams;
+    }
+
     private Instant createdAt = Instant.now();
 
     /** Scorers added to this tournament by the Admin; only they (or an Admin) can be assigned its matches. */

@@ -59,6 +59,8 @@ export interface Tournament {
   registrationOpen: boolean;
   registrationDeadline?: string;
   rules: TournamentRules;
+  /** Cash prize pool in rupees; absent = not announced. */
+  prizePool?: number | null;
   progressLabel: string;
   /** Courts the venue has (default for the draw). */
   courts: number;
@@ -66,16 +68,38 @@ export interface Tournament {
   ageGroups: AgeGroup[];
 }
 
+export type Gender = 'OPEN' | 'BOYS' | 'GIRLS';
+export const GENDER_LABEL: Record<Gender, string> = { OPEN: 'Open', BOYS: 'Boys', GIRLS: 'Girls' };
+
+/** One category: an age group, optionally boys or girls only, with its own teams, draw and team limit. */
 export interface AgeGroup {
   id: string;
   name: string;
   /** Players must be born on or after this date (YYYY-MM-DD). Absent = no limit (Senior). */
   bornOnOrAfter?: string | null;
+  gender?: Gender;
+  /** This category's team limit; absent = the tournament's. */
+  maxTeams?: number | null;
+  /** Approved teams in it. */
+  teamCount?: number;
 }
 
 export interface AgeGroupInput {
   name: string;
   bornOnOrAfter?: string | null;
+  gender?: Gender;
+  maxTeams?: number | null;
+}
+
+/** "Under 19" + Girls → "Under 19 Girls"; switching gender swaps the ending. */
+export function categoryName(name: string, gender: Gender = 'OPEN'): string {
+  const base = name.replace(/\s+(Boys|Girls)$/i, '').trim();
+  return gender === 'OPEN' ? base : `${base} ${GENDER_LABEL[gender]}`;
+}
+
+/** ₹1,00,000 */
+export function formatPrize(rupees: number): string {
+  return '₹' + rupees.toLocaleString('en-IN');
 }
 
 /**
@@ -125,6 +149,8 @@ export interface NewTournament {
   ageGroups: AgeGroupInput[];
   /** Courts the venue has, 1–8. */
   courts: number;
+  /** Cash prize pool in rupees; null = not announced. */
+  prizePool?: number | null;
 }
 
 /** Admin edits a tournament's details; age groups are edited separately. */
@@ -350,10 +376,8 @@ export interface AdminUser {
   teams: number;
   scorerIn: number;
   phone?: string | null;
-  /** Captains a team (set automatically when they register a team; Admin can change it). */
-  captain: boolean;
-  /** Scores matches (set automatically when added as a scorer; Admin can change it). */
-  scorer: boolean;
+  /** Teams they registered: whoever registers a team is its captain. */
+  captainOf: number;
 }
 
 /** A roster entry as the Admin sees it. hasAccount: the player has a Hoops login (they're also under Users). */
@@ -386,8 +410,6 @@ export interface NewUser {
 }
 
 export interface UpdateUser {
-  captain?: boolean;
-  scorer?: boolean;
   phone?: string;
 }
 

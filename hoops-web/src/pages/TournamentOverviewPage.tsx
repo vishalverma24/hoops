@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { useTournamentMatches, useTournamentResults, useTournamentScorers } from '../api/hooks';
-import { FORMAT_LABEL, GAME_TYPE_LABEL, ageGroupLabel } from '../api/types';
+import { FORMAT_LABEL, GAME_TYPE_LABEL, ageGroupLabel, formatPrize } from '../api/types';
 import { useAuth } from '../auth/AuthContext';
 import MatchRow from '../components/MatchRow';
 import { Podium } from '../components/Podium';
@@ -28,7 +28,10 @@ export default function TournamentOverviewPage() {
     ...(t.ageGroups.length
       ? ([['Age groups', t.ageGroups.map((g) => ageGroupLabel(g)).join(' · ')]] as [string, string][])
       : []),
-    ['Teams', t.ageGroups.length ? `${t.teamCount} · up to ${t.maxTeams} per age group` : `${t.teamCount} of ${t.maxTeams}`],
+    ...(t.prizePool ? ([['Prize pool', formatPrize(t.prizePool)]] as [string, string][]) : []),
+    ['Teams', t.ageGroups.length
+      ? t.ageGroups.map((g) => `${g.name} ${g.teamCount ?? 0}/${g.maxTeams ?? t.maxTeams}`).join(' · ')
+      : `${t.teamCount} of ${t.maxTeams}`],
     ['Game', t.rules.periods === 1 ? `${t.rules.periodMinutes} min` : `${t.rules.periods} × ${t.rules.periodMinutes} min`],
     ['Points', `Win ${t.rules.pointsWin} · Loss ${t.rules.pointsLoss}`],
     ['Roster', `${t.rules.minPlayers}–${t.rules.maxPlayers} players`],
