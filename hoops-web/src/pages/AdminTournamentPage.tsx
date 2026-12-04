@@ -198,7 +198,9 @@ export default function AdminTournamentPage() {
                           {m.status === 'SCHEDULED' && editing !== m.id && (
                             <button type="button" className="mr-3 text-accent" onClick={() => setEditing(m.id)}>Edit</button>
                           )}
-                          {m.status === 'FINAL' ? (
+                          {m.published === false ? (
+                            <span className="text-muted" title="Scorers see and score matches once the fixtures are published">Publish to score</span>
+                          ) : m.status === 'FINAL' ? (
                             <button className="text-accent">Correct result</button>
                           ) : (
                             <Link to={`/t/${m.tournamentId}/m/${m.id}/score`} className="text-accent">Open console</Link>

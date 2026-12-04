@@ -4,6 +4,7 @@ import { Link, useParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { qk, useFinalizeMatch, useGameClock, useMatch, useMatchEvents, useMatchStream, useTournament } from '../api/hooks';
 import type { ClockAction } from '../api/hooks';
+import { ApiError } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 import type { EventType, MatchEvent, Side } from '../api/types';
 import { BackIcon, UndoIcon } from '../components/Icons';
@@ -173,7 +174,14 @@ export default function ScorerConsolePage() {
 
   return (
     <div className="mx-auto flex min-h-screen max-w-xl flex-col bg-bg pb-4">
-      <QueryState isLoading={match.isLoading} error={match.error}>
+      {match.error instanceof ApiError && match.error.status === 404 && (
+        <div className="card m-5 flex flex-col gap-3 p-5 text-sm">
+          <p className="font-bold">This match can't be scored yet.</p>
+          <p className="text-muted">It's still a draft fixture. Publish the fixtures on the Admin page, then the console opens and the assigned scorer sees it under Score.</p>
+          <Link to={user?.role === 'ADMIN' ? `/admin/t/${tournamentId}` : '/scorer'} className="btn-ghost self-start">Back</Link>
+        </div>
+      )}
+      <QueryState isLoading={match.isLoading} error={match.error instanceof ApiError && match.error.status === 404 ? null : match.error}>
         {m && (
           <>
             {/* Score header */}

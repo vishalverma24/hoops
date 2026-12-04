@@ -24,7 +24,7 @@ export default function ScorerHomePage() {
         </p>
       </div>
       <QueryState isLoading={isLoading} error={error}>
-        {data?.length === 0 && <p className="card m-5 p-5 text-sm">No matches assigned to you yet. The Admin assigns scorers per match.</p>}
+        {data?.length === 0 && <p className="card m-5 p-5 text-sm">No matches to score right now. You'll see a match here once the Admin assigns you to it and publishes the fixtures.</p>}
         {[...byTournament.entries()].map(([tid, g]) => (
           <section key={tid}>
             <SectionTitle action={<Link to={`/t/${tid}`} className="text-[13px] font-bold text-accent">Open tournament</Link>}>{g.name}</SectionTitle>
