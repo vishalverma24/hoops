@@ -12,6 +12,8 @@ import com.hoops.api.Dto.KpisDto;
 import com.hoops.api.Dto.MatchDto;
 import com.hoops.api.Dto.MatchEventDto;
 import com.hoops.api.Dto.NewEvent;
+import com.hoops.api.Dto.QualifierRow;
+import com.hoops.api.Dto.QualifiersDto;
 import com.hoops.api.Dto.ClockRequest;
 import com.hoops.api.Dto.PeriodScores;
 import com.hoops.api.Dto.PlayerDto;
@@ -295,7 +297,13 @@ public class MatchService {
         AgeGroup g = TournamentService.resolveGroup(t, ageGroupId);
         List<Match> all = matchesIn(t, g);
         if (all.isEmpty()) throw ApiException.conflict("There's no draft to discard");
-        if (all.stream().anyMatch(Match::isPublished)) throw ApiException.conflict("These fixtures are published: edit matches instead");
+        if (all.stream().anyMatch(Match::isPublished)) {
+            // A drafted knockout round: drop just that round, so it can be drawn again.
+            List<Match> drafts = all.stream().filter(m -> !m.isPublished() && m.getStage() == Stage.KNOCKOUT).toList();
+            if (drafts.isEmpty()) throw ApiException.conflict("These fixtures are published: edit matches instead");
+            matches.deleteAll(drafts);
+            return;
+        }
         matches.deleteAll(all);
         approvedIn(t, g).forEach(x -> { x.setPool(null); x.setSeed(null); });
         setupOf(t, g).ifPresent(drawSetups::delete);
@@ -430,6 +438,64 @@ public class MatchService {
         return new TeamRef(x.getId().toString(), x.getName(), x.getShortCode());
     }
 
+    /**
+     * The combined qualifying leaderboard. Pools: every pool winner (ranked by points per game, then +/- per game),
+     * then every runner-up the same way, down to the places that qualify; then the best of the rest (pool place first,
+     * then points per game). League: the one table. Everyone else follows, so the cut line shows.
+     */
+    private List<QualifierRow> qualifyingRows(Tournament t, AgeGroup g, DrawSetup setup) {
+        List<StandingDto> table = standings.standings(t, g);
+        Comparator<StandingDto> byPpg = Comparator.comparingDouble(StandingDto::ppg).reversed()
+                .thenComparing(Comparator.comparingDouble(StandingDto::plusMinusPerGame).reversed())
+                .thenComparing(Comparator.comparingInt(StandingDto::points).reversed());
+        List<StandingDto> ordered = new ArrayList<>();
+        List<String> how = new ArrayList<>();
+        int qualify;
+        if (t.getFormat() == TournamentFormat.LEAGUE) {
+            qualify = setup.getKnockoutTeams();
+            for (StandingDto row : table) { ordered.add(row); how.add(ordered.size() <= qualify ? "Top " + qualify : null); }
+        } else {
+            int perPool = setup.getPerPool();
+            for (int place = 1; place <= perPool; place++) {
+                int p = place;
+                String label = place == 1 ? "Pool winner" : "Pool " + ordinal(place);
+                table.stream().filter(row -> row.rank() == p).sorted(byPpg).forEach(row -> { ordered.add(row); how.add(label); });
+            }
+            List<StandingDto> rest = table.stream().filter(row -> row.rank() > perPool)
+                    .sorted(Comparator.comparingInt(StandingDto::rank).thenComparing(byPpg)).toList();
+            for (int i = 0; i < rest.size(); i++) { ordered.add(rest.get(i)); how.add(i < setup.getBestOthers() ? "Best of rest" : null); }
+            qualify = (int) how.stream().filter(java.util.Objects::nonNull).count();
+        }
+        List<QualifierRow> out = new ArrayList<>();
+        int seed = 0;
+        for (int i = 0; i < ordered.size(); i++) {
+            StandingDto r = ordered.get(i);
+            Integer s = how.get(i) != null && seed < qualify ? ++seed : null;
+            out.add(new QualifierRow(s, r.teamId(), r.teamName(), r.pool(), r.rank(), r.played(), r.won(), r.lost(),
+                    r.pointsFor(), r.pointsAgainst(), r.ppg(), r.plusMinusPerGame(), s == null ? null : how.get(i)));
+        }
+        return out;
+    }
+
+    private static String ordinal(int n) {
+        return n + (n % 100 >= 11 && n % 100 <= 13 ? "th" : switch (n % 10) { case 1 -> "st"; case 2 -> "nd"; case 3 -> "rd"; default -> "th"; });
+    }
+
+    /** Public: who's on course for the knockout, across all pools. Empty until the draw is published. */
+    public QualifiersDto qualifiers(UUID tournamentId, String ageGroupId) {
+        Tournament t = tournaments.require(tournamentId);
+        AgeGroup g = TournamentService.resolveGroup(t, ageGroupId);
+        List<Match> league = matchesIn(t, g).stream().filter(m -> m.getStage() == Stage.LEAGUE).toList();
+        if (t.getFormat() == TournamentFormat.KNOCKOUT || league.isEmpty() || league.stream().anyMatch(m -> !m.isPublished())) {
+            return new QualifiersDto(false, 0, 0, 0, List.of());
+        }
+        DrawSetup setup = setupOrDefault(t, g, approvedIn(t, g).size());
+        boolean complete = league.stream().allMatch(m -> m.getStatus() == MatchStatus.FINAL);
+        List<QualifierRow> rows = qualifyingRows(t, g, setup);
+        int qualify = (int) rows.stream().filter(r -> r.seed() != null).count();
+        return new QualifiersDto(complete, qualify, setup.getPerPool(), setup.getBestOthers(), rows);
+    }
+
     private java.util.Optional<DrawSetup> setupOf(Tournament t, AgeGroup g) {
         return drawSetups.findByTournamentId(t.getId()).stream()
                 .filter(x -> StandingsService.inGroup(x.getAgeGroup(), g)).findFirst();
@@ -506,32 +572,11 @@ public class MatchService {
             List<Team> approved = approvedIn(t, g);
             Map<String, Team> byId = new HashMap<>();
             approved.forEach(x -> { byId.put(x.getId().toString(), x); x.setSeed(null); });
-            List<StandingDto> table = standings.standings(t, g);
-            // Better record first: points, then points per game, then +/- per game.
-            Comparator<StandingDto> byRecord = Comparator.comparingInt(StandingDto::points).reversed()
-                    .thenComparing(Comparator.comparingDouble(StandingDto::ppg).reversed())
-                    .thenComparing(Comparator.comparingDouble(StandingDto::plusMinusPerGame).reversed());
-            List<Team> seeded = new ArrayList<>();
-            if (t.getFormat() == TournamentFormat.LEAGUE) {
-                // Top N of the one table, seeded by finishing place.
-                table.stream().limit(setup.getKnockoutTeams()).forEach(row -> seeded.add(byId.get(row.teamId())));
-            } else {
-                // Seeds: all pool winners (best record first), then all runners-up, and so on; then the best of the
-                // rest, ranked by pool place first, then record. The bracket order keeps teams from the same pool
-                // apart until as late as possible.
-                int perPool = setup.getPerPool();
-                for (int place = 1; place <= perPool; place++) {
-                    int p = place;
-                    table.stream().filter(row -> row.rank() == p).sorted(byRecord).forEach(row -> seeded.add(byId.get(row.teamId())));
-                }
-                table.stream().filter(row -> row.rank() > perPool)
-                        .sorted(Comparator.comparingInt(StandingDto::rank).thenComparing(byRecord))
-                        .limit(setup.getBestOthers())
-                        .forEach(row -> seeded.add(byId.get(row.teamId())));
-            }
+            List<Team> seeded = qualifyingRows(t, g, setup).stream().filter(r -> r.seed() != null)
+                    .map(r -> byId.get(r.teamId())).toList();
             for (int i = 0; i < seeded.size(); i++) seeded.get(i).setSeed(i + 1);
             List<Match> first = firstKnockoutRound(t, seeded, lastDay.plusDays(setup.getRoundGapDays()));
-            first.forEach(m -> m.setAgeGroup(g));
+            first.forEach(m -> { m.setAgeGroup(g); m.setPublished(false); }); // a draft: the Admin can edit, then publish
             return saveScheduled(t, first, setup);
         }
 
@@ -571,6 +616,7 @@ public class MatchService {
             m.setBracketRound(round + 1);
             m.setBracketSlot(s);
             m.setAgeGroup(g);
+            m.setPublished(false); // a draft: the Admin can edit, then publish
             created.add(m);
         }
         return saveScheduled(t, created, setup);
@@ -638,12 +684,46 @@ public class MatchService {
         Team home = in.homeTeamId() == null || in.homeTeamId().isBlank() ? m.getHomeTeam() : teamFor(m, in.homeTeamId());
         Team away = in.awayTeamId() == null || in.awayTeamId().isBlank() ? m.getAwayTeam() : teamFor(m, in.awayTeamId());
         if (home.getId().equals(away.getId())) throw ApiException.badRequest("A team can't play itself");
+        if (m.getStage() == Stage.KNOCKOUT) {
+            swapIntoKnockout(m, Side.home, home);
+            swapIntoKnockout(m, Side.away, away);
+        }
         m.setHomeTeam(home);
         m.setAwayTeam(away);
         m.setScheduledAt(in.date().atTime(in.time()).atZone(zone).toOffsetDateTime());
         m.setCourt(in.court().trim());
         afterCommit(() -> live.publish(matchId, "score"));
         return toDto(m);
+    }
+
+    /**
+     * Editing the knockout draw: putting a team into this game moves the team it replaces into the new team's old
+     * place in the same round (another game, or its bye), so every team stays in the bracket once. A team from outside
+     * the round may only come into the first round: it takes over the replaced team's seed.
+     */
+    private void swapIntoKnockout(Match m, Side side, Team incoming) {
+        Team outgoing = m.team(side);
+        if (outgoing.getId().equals(incoming.getId())) return;
+        // Already in this game (home and away swapped round): nothing moves elsewhere.
+        if (m.getHomeTeam().getId().equals(incoming.getId()) || m.getAwayTeam().getId().equals(incoming.getId())) return;
+        List<Match> round = matchesIn(m.getTournament(), m.getAgeGroup()).stream()
+                .filter(x -> x.getStage() == Stage.KNOCKOUT && x.getBracketRound() == m.getBracketRound() && !x.getId().equals(m.getId()))
+                .toList();
+        for (Match other : round) {
+            if (other.getStatus() != MatchStatus.SCHEDULED && (other.getHomeTeam().getId().equals(incoming.getId())
+                    || other.getAwayTeam().getId().equals(incoming.getId()))) {
+                throw ApiException.conflict(incoming.getName() + "'s game has already started");
+            }
+            if (other.getHomeTeam().getId().equals(incoming.getId())) { other.setHomeTeam(outgoing); return; }
+            if (other.getAwayTeam().getId().equals(incoming.getId())) { other.setAwayTeam(outgoing); return; }
+        }
+        if (m.getBracketRound() != 1) {
+            throw ApiException.badRequest(incoming.getName() + " isn't in the " + m.getRound() + ": pick a team from this round");
+        }
+        // A bye, or a team that didn't qualify: swap seeds, so the bye (if any) goes to the replaced team.
+        Integer seed = incoming.getSeed();
+        incoming.setSeed(outgoing.getSeed());
+        outgoing.setSeed(seed);
     }
 
     private Team teamFor(Match m, String teamId) {
@@ -691,6 +771,13 @@ public class MatchService {
             return new ScheduleStateDto("DRAW", "Draw fixtures", g == null
                     ? "Closes registration and draws the fixtures from the approved teams."
                     : "Closes registration for the whole tournament and draws " + g.getName() + " from its approved teams.");
+        }
+        List<Match> draftKnockout = list.stream().filter(m -> !m.isPublished() && m.getStage() == Stage.KNOCKOUT).toList();
+        if (!draftKnockout.isEmpty() && list.stream().anyMatch(Match::isPublished)) {
+            String round = draftKnockout.get(0).getRound();
+            return new ScheduleStateDto("PUBLISH", "Publish " + round,
+                    "Draft " + round + ": only Admins can see it. Change any team below (the team it replaces swaps into its place), "
+                            + "then publish. Or discard it and draw the " + round + " again.");
         }
         if (list.stream().anyMatch(m -> !m.isPublished())) {
             return new ScheduleStateDto("PUBLISH", "Publish fixtures",

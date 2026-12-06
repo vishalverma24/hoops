@@ -524,3 +524,29 @@ export interface TournamentResult {
 
 /** The Final of a knockout gets a star. */
 export const isFinal = (m: { stage?: string; round: string }) => m.stage === 'KNOCKOUT' && m.round === 'Final';
+
+/** One team on the combined qualifying leaderboard. seed: its knockout seed if it qualifies; how: why. */
+export interface QualifierRow {
+  seed?: number | null;
+  teamId: string;
+  teamName: string;
+  pool?: string | null;
+  poolRank: number;
+  played: number;
+  won: number;
+  lost: number;
+  pointsFor: number;
+  pointsAgainst: number;
+  ppg: number;
+  plusMinusPerGame: number;
+  how?: string | null;
+}
+
+export interface Qualifiers {
+  /** Every pool game is final; until then the board is provisional. */
+  poolsComplete: boolean;
+  qualify: number;
+  perPool: number;
+  bestOthers: number;
+  rows: QualifierRow[];
+}

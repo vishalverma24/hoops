@@ -1,7 +1,7 @@
 import { Fragment, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useAdminTournament, useAssignScorer, useDecideRegistration, useSetRegistrationOpen, useWalkover } from '../api/hooks';
-import { FORMAT_LABEL, GAME_TYPE_LABEL, type Registration, type Tournament } from '../api/types';
+import { FORMAT_LABEL, GAME_TYPE_LABEL, type Match, type Registration, type Tournament } from '../api/types';
 import { AgeGroupsEditor } from '../components/AgeGroupsEditor';
 import { DeleteTournament } from '../components/DeleteTournament';
 import { DivisionFixtures } from '../components/DivisionFixtures';
@@ -212,7 +212,7 @@ export default function AdminTournamentPage() {
                           tournamentId={tournamentId}
                           m={m}
                           colSpan={7}
-                          teams={data.registrations
+                          teams={knockoutChoices(data.matches, m) ?? data.registrations
                             .filter((r) => r.mode === 'CREATE_TEAM' && r.status === 'APPROVED' && (r.ageGroupName ?? null) === (m.ageGroupName ?? null))
                             .flatMap((r) => (r.teamId ? [{ id: r.teamId, name: r.teamName }] : []))}
                           onDone={() => setEditing(null)}
@@ -245,4 +245,18 @@ function registrationGroups(t: Tournament, regs: Registration[]): { name: string
   const other = regs.filter((r) => !t.ageGroups.some((g) => g.name === r.ageGroupName));
   if (other.length) groups.push({ name: 'No age group', regs: other });
   return groups;
+}
+
+/**
+ * Editing a later knockout round (quarter-final on): only the teams already in that round can be swapped around.
+ * Null for pool games and the first knockout round, where any approved team of the competition can come in.
+ */
+function knockoutChoices(all: Match[], m: Match): { id: string; name: string }[] | null {
+  if (m.stage !== 'KNOCKOUT') return null;
+  const ko = all.filter((x) => x.stage === 'KNOCKOUT' && (x.ageGroupId ?? null) === (m.ageGroupId ?? null));
+  const first = [...ko].sort((a, b) => a.scheduledAt.localeCompare(b.scheduledAt))[0];
+  if (!first || first.round === m.round) return null;
+  const seen = new Map<string, string>();
+  ko.filter((x) => x.round === m.round).forEach((x) => { seen.set(x.home.id, x.home.name); seen.set(x.away.id, x.away.name); });
+  return [...seen].map(([id, name]) => ({ id, name }));
 }

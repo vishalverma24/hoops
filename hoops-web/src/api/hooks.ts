@@ -31,6 +31,7 @@ import type {
   EditMatch,
   AdminPlayer,
   TournamentResult,
+  Qualifiers,
 } from './types';
 
 /** Query keys in one place so invalidation stays consistent. */
@@ -126,6 +127,18 @@ export function useTournamentTeams(tid: string) {
 }
 
 /** Table of one competition: an age group (default: the first), or the whole tournament when it has none. */
+/** Combined qualifying leaderboard across pools. */
+export function useQualifiers(tid: string, group?: string | null, enabled = true) {
+  return useQuery({
+    queryKey: [...qk.standings(tid), 'qualifiers', group ?? ''],
+    enabled,
+    queryFn: () =>
+      USE_MOCKS
+        ? mock.delay<Qualifiers>({ poolsComplete: false, qualify: 0, perPool: 0, bestOthers: 0, rows: [] })
+        : api<Qualifiers>(`/public/tournaments/${tid}/qualifiers${groupQuery(group)}`),
+  });
+}
+
 export function useStandings(tid: string, group?: string | null) {
   return useQuery({
     queryKey: [...qk.standings(tid), group ?? ''],

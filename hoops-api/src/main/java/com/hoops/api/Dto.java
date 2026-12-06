@@ -191,6 +191,16 @@ public final class Dto {
                               int pointsAgainst, int diff, int points, boolean qualifies, String pool, int walkovers,
                               double ppg, double plusMinusPerGame) {}
 
+    /**
+     * One team on the combined qualifying leaderboard. seed: knockout seed if it qualifies (1 = best), else null.
+     * how: "Pool winner", "Pool 2nd", ..., "Best of rest", or null when out.
+     */
+    public record QualifierRow(Integer seed, String teamId, String teamName, String pool, int poolRank, int played, int won,
+                               int lost, int pointsFor, int pointsAgainst, double ppg, double plusMinusPerGame, String how) {}
+
+    /** poolsComplete: every pool game is final (until then the board is provisional). qualify: knockout places. */
+    public record QualifiersDto(boolean poolsComplete, int qualify, int perPool, int bestOthers, List<QualifierRow> rows) {}
+
     // ---------- Admin ----------
 
     public record ScorerDto(String id, String name, String email) {}

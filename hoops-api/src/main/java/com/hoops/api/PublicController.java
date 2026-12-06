@@ -3,6 +3,7 @@ package com.hoops.api;
 import com.hoops.api.Dto.MatchDto;
 import com.hoops.api.Dto.MatchEventDto;
 import com.hoops.api.Dto.RostersDto;
+import com.hoops.api.Dto.QualifiersDto;
 import com.hoops.api.Dto.ResultDto;
 import com.hoops.api.Dto.StandingDto;
 import com.hoops.api.Dto.TournamentDto;
@@ -62,6 +63,12 @@ public class PublicController {
     @GetMapping("/tournaments/{tid}/results")
     public List<ResultDto> results(@PathVariable UUID tid) {
         return standings.results(tid);
+    }
+
+    /** Combined qualifying leaderboard across pools: pool winners by points per game, then the best of the rest. */
+    @GetMapping("/tournaments/{tid}/qualifiers")
+    public QualifiersDto qualifiers(@PathVariable UUID tid, @RequestParam(name = "group", required = false) String group) {
+        return matches.qualifiers(tid, group);
     }
 
     @GetMapping("/tournaments/{tid}/standings")

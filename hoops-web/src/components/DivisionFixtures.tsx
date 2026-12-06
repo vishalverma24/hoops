@@ -12,6 +12,9 @@ export function DivisionFixtures({ tournament, d, titled }: { tournament: Tourna
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const group = d.ageGroupId ?? null;
   const error = (next.error ?? publish.error ?? discard.error) as Error | null;
+  // "Publish Quarter-final": a drafted knockout round, after the pools are published.
+  const knockoutDraft = d.next.action === 'PUBLISH' && d.next.label.startsWith('Publish ') && d.next.label !== 'Publish fixtures';
+  const round = knockoutDraft ? d.next.label.slice('Publish '.length) : '';
 
   return (
     <div className="flex flex-col gap-3 rounded-[12px] border border-line p-4">
@@ -34,7 +37,7 @@ export function DivisionFixtures({ tournament, d, titled }: { tournament: Tourna
               <button className="btn-ghost" disabled={discard.isPending} onClick={() => setConfirmDiscard(true)}>Discard draft</button>
             )}
             <button className="btn-primary" disabled={publish.isPending} onClick={() => publish.mutate(group)}>
-              {publish.isPending ? 'Publishing…' : 'Publish fixtures'}
+              {publish.isPending ? 'Publishing…' : d.next.label || 'Publish fixtures'}
             </button>
           </div>
         )}
@@ -57,9 +60,9 @@ export function DivisionFixtures({ tournament, d, titled }: { tournament: Tourna
           <span className="font-semibold">{d.next.hint}</span>
           {confirmDiscard && (
             <div className="flex flex-wrap items-center gap-3">
-              <span className="font-bold">Discard these draft fixtures and set up the draw again?</span>
+              <span className="font-bold">{knockoutDraft ? `Discard the draft ${round} and draw it again later?` : 'Discard these draft fixtures and set up the draw again?'}</span>
               <button className="btn-primary" disabled={discard.isPending}
-                onClick={() => discard.mutate(group, { onSuccess: () => { setConfirmDiscard(false); setSetup(true); } })}>
+                onClick={() => discard.mutate(group, { onSuccess: () => { setConfirmDiscard(false); if (!knockoutDraft) setSetup(true); } })}>
                 {discard.isPending ? 'Discarding…' : 'Yes, discard'}
               </button>
               <button className="btn-ghost" onClick={() => setConfirmDiscard(false)}>Cancel</button>

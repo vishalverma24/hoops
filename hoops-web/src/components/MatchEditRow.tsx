@@ -63,6 +63,11 @@ export function MatchEditRow({ tournamentId, m, teams, colSpan, onDone }: {
             </select>
           </label>
           <button className="btn-primary" disabled={edit.isPending || home === away}>{edit.isPending ? 'Saving…' : 'Save'}</button>
+          {m.stage === 'KNOCKOUT' && (
+            <p className="w-full text-xs text-muted">
+              Knockout draw: the team you replace swaps into the picked team's place (its game, or its bye), so every team stays in the bracket once.
+            </p>
+          )}
           <button type="button" className="btn-ghost" onClick={onDone}>Cancel</button>
           {home === away && <p className="w-full text-sm font-semibold text-live">A team can't play itself.</p>}
           {edit.error && <p role="alert" className="w-full text-sm font-semibold text-live">{(edit.error as Error).message}</p>}
