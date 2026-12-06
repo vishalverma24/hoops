@@ -19,7 +19,6 @@ export default function RosterManagerPage() {
   const [confirming, setConfirming] = useState<string | null>(null);
 
   const full = !!data && data.players.length >= data.maxPlayers;
-  const min = tournament.rules.minPlayers;
   const dobError = f.dob && data?.ageGroup && !fitsAgeGroup(data.ageGroup, f.dob)
     ? `${data.ageGroup.name} is for players ${ageGroupRule(data.ageGroup)}.` : null;
 
@@ -39,8 +38,7 @@ export default function RosterManagerPage() {
           <h2 className="px-5 pt-5 text-lg font-extrabold">Manage roster · {data.team.name}</h2>
           <p className="px-5 text-sm text-muted">
             {data.ageGroup ? `${ageGroupLabel(data.ageGroup)} · ` : ''}
-            {tournament.gameType === 'HALF_COURT' ? '3x3' : 'Full court'}: {min}–{data.maxPlayers} players including you.
-            {data.players.length < min && ` Add ${min - data.players.length} more to play.`}
+            {tournament.gameType === 'HALF_COURT' ? '3x3' : 'Full court'}: up to {data.maxPlayers} players including you. Add players any time before the tournament starts.
           </p>
 
           {data.rosterLocked ? (

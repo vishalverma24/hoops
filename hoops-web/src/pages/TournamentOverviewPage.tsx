@@ -34,7 +34,7 @@ export default function TournamentOverviewPage() {
       : `${t.teamCount} of ${t.maxTeams}`],
     ['Game', t.rules.periods === 1 ? `${t.rules.periodMinutes} min` : `${t.rules.periods} × ${t.rules.periodMinutes} min`],
     ['Points', `Win ${t.rules.pointsWin} · Loss ${t.rules.pointsLoss}`],
-    ['Roster', `${t.rules.minPlayers}–${t.rules.maxPlayers} players`],
+    ['Roster', `Up to ${t.rules.maxPlayers} players per team`],
     ...(t.registrationDeadline ? ([['Registration closes', formatDate(t.registrationDeadline)]] as [string, string][]) : []),
   ];
 

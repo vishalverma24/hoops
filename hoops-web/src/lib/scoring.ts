@@ -54,8 +54,8 @@ export function periodLabel(period: number, regulation = 4): string {
 
 /** Default rules for a new tournament of each court type. 3x3: one 10-minute period, 3–4 players, bonus after 6 team fouls. */
 export const DEFAULT_RULES: Record<GameType, { periods: number; periodMinutes: number; pointsWin: number; pointsLoss: number; teamFoulBonus: number; minPlayers: number; maxPlayers: number }> = {
-  FULL_COURT: { periods: 4, periodMinutes: 10, pointsWin: 3, pointsLoss: 0, teamFoulBonus: 5, minPlayers: 5, maxPlayers: 12 },
-  HALF_COURT: { periods: 1, periodMinutes: 10, pointsWin: 3, pointsLoss: 0, teamFoulBonus: 6, minPlayers: 3, maxPlayers: 4 },
+  FULL_COURT: { periods: 4, periodMinutes: 10, pointsWin: 3, pointsLoss: 0, teamFoulBonus: 5, minPlayers: 1, maxPlayers: 12 },
+  HALF_COURT: { periods: 1, periodMinutes: 10, pointsWin: 3, pointsLoss: 0, teamFoulBonus: 6, minPlayers: 1, maxPlayers: 4 },
 };
 
 export function formatTime(iso: string): string {

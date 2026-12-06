@@ -163,8 +163,8 @@ export default function RegisterPage() {
                 <div>
                   <h2 className="text-base font-extrabold">Your players</h2>
                   <p className="text-sm text-muted">
-                    Teams play with {t.rules.minPlayers}–{t.rules.maxPlayers} players including you. Add them now, or later from your
-                    team page. Players don't need an account.
+                    Optional: up to {t.rules.maxPlayers} players including you. You can register on your own and add players later from
+                    your team page. Players don't need an account.
                   </p>
                 </div>
                 {players.map((p, i) => (

@@ -157,10 +157,8 @@ public class TournamentService {
         if (deadline != null && deadline.isAfter(start)) {
             throw ApiException.badRequest("Registration must close before the tournament starts");
         }
-        if (rules.getMaxPlayers() < rules.getMinPlayers()) throw ApiException.badRequest("Max players is below min players");
-        if (gameType == GameType.HALF_COURT && rules.getMinPlayers() < 3) {
-            throw ApiException.badRequest("A 3x3 team needs at least 3 players");
-        }
+        // No roster minimum: a captain can register alone and add players later. Only the maximum counts.
+        rules.setMinPlayers(1);
     }
 
     /**

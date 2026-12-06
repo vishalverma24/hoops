@@ -8,7 +8,7 @@ registers a team (with 5 more players) through the public API.
     python3 scripts/seed_test_teams.py --tournament "X" --teams "Senior=8,U19=8"
 
 Safe to run again: existing test captains sign in, teams already registered are skipped.
-Test captains are dc-<group>-<nn>@example.com; their shared password and teams are saved to
+Test captains are <tournament>-<group>-<nn>@example.com (e.g. decembercup-u19-07@example.com); their shared password and teams are saved to
 ~/hoops-test-captains.csv (outside the repo, so it is never committed).
 Only standard-library Python, no installs.
 """
@@ -100,6 +100,8 @@ def main():
     ap.add_argument("--tournament", default="December Cup")
     ap.add_argument("--teams", default="Senior=16,U19=24,U16=24", help="group=count, comma separated")
     ap.add_argument("--approve", action="store_true", help="approve the test teams afterwards (admin sign-in)")
+    ap.add_argument("--players", type=int, help="players besides the captain (default: as many as the roster allows, up to 5; 0 = captain only)")
+    ap.add_argument("--prefix", help="start of the test emails (default: from the tournament name, e.g. 'abacup')")
     args = ap.parse_args()
     api = args.api.rstrip("/")
 
@@ -130,6 +132,9 @@ def main():
     rules = t.get("rules") or {}
     max_roster = int(rules.get("maxPlayers") or PLAYERS_PER_TEAM + 1)
     extra = max(0, min(PLAYERS_PER_TEAM, max_roster - 1))
+    if args.players is not None:
+        extra = max(0, min(args.players, max_roster - 1))
+    prefix = args.prefix or re.sub(r"[^a-z0-9]", "", t["name"].lower())[:12] or "test"
     print(f"Each team: captain + {extra} players (roster limit {max_roster}, minimum {rules.get('minPlayers', '?')})")
 
     password = test_password()
@@ -140,12 +145,13 @@ def main():
         letter = "S" if k == "senior" else chr(ord("A") + gi)  # short codes like S07, A07, B07
         print(f"\n{label}: {count} teams")
         for i in range(1, count + 1):
-            email = f"dc-{k}-{i:02d}@example.com"
+            email = f"{prefix}-{k}-{i:02d}@example.com"
             team = f"{label} Team {i:02d}"
             short = f"{letter}{i:02d}"
             captain = f"Captain {label} {i:02d}"
             dob = dob_for(g)
-            phone = lambda p: f"9{gi}{i:03d}{p:05d}"  # unique 10-digit number per person
+            salt = sum(map(ord, prefix)) % 900 + 100  # different tournaments get different numbers
+            phone = lambda p: f"9{salt}{gi}{i:02d}{p:03d}"  # unique 10-digit number per person
             try:
                 token = sign_in(api, email, captain, password)
                 mine = call(api, "GET", "/me/registrations", token=token)

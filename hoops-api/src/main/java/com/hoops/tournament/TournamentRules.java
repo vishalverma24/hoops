@@ -20,6 +20,7 @@ public class TournamentRules {
     @Min(0) private int pointsWin = 3;
     @Min(0) private int pointsLoss = 0;
     @Min(1) private int teamFoulBonus = 5;
-    @Min(1) private int minPlayers = 5;
+    /** Not used any more: there's no roster minimum (kept for old data). */
+    @Min(1) private int minPlayers = 1;
     @Min(1) private int maxPlayers = 12;
 }

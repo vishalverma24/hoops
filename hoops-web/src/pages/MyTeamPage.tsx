@@ -52,7 +52,6 @@ export default function MyTeamPage() {
               <div className="flex flex-col gap-0.5">
                 <span className="text-sm font-extrabold">
                   {data.players.length} of {data.maxPlayers} players
-                  {data.players.length < tournament.rules.minPlayers && ` · add ${tournament.rules.minPlayers - data.players.length} more to play`}
                 </span>
                 <span className="text-xs text-muted">
                   {data.rosterLocked ? 'The roster is locked now the tournament has started.' : 'As captain you add and remove your players. They don\'t need an account.'}
