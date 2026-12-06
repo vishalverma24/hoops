@@ -3,6 +3,7 @@ import { useTournamentMatches } from '../api/hooks';
 import { useAuth } from '../auth/AuthContext';
 import { AgeGroupTabs, useAgeGroupFilter } from '../components/AgeGroupTabs';
 import MatchRow from '../components/MatchRow';
+import { downloadFixturesPdf } from '../lib/fixturesPdf';
 import { useTournamentContext } from '../components/TournamentLayout';
 import { QueryState, SectionTitle } from '../components/ui';
 
@@ -23,6 +24,13 @@ export default function TournamentMatchesPage() {
   return (
     <QueryState isLoading={isLoading} error={error}>
       <AgeGroupTabs tournament={tournament} value={group} onChange={setGroup} allowAll />
+      {(all?.length ?? 0) > 0 && (
+        <div className="flex justify-end px-5 pt-3">
+          <button type="button" className="btn-ghost" onClick={() => downloadFixturesPdf(tournament, all ?? [], group ?? null)}>
+            Download fixtures PDF{group ? ` · ${tournament.ageGroups.find((g) => g.id === group)?.name ?? ''}` : ''}
+          </button>
+        </div>
+      )}
       {data?.length === 0 && <p className="p-5 text-sm text-muted">No matches yet. The Admin publishes the schedule once registration closes.</p>}
       {groups.map((g) =>
         g.items.length === 0 ? null : (

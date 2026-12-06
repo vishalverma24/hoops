@@ -74,13 +74,14 @@ public class TournamentService {
 
     public static AgeGroupDto ageGroupDto(AgeGroup g, long teamCount) {
         return g == null ? null : new AgeGroupDto(g.getId().toString(), g.getName(), g.getBornOnOrAfter(),
-                g.getGender(), g.getMaxTeams(), teamCount);
+                g.getGender(), g.getMaxTeams(), teamCount, g.isRegistrationOpen());
     }
 
     private static AgeGroup newGroup(Tournament t, AgeGroupInput in, int sort) {
         AgeGroup g = new AgeGroup(t, in.name().trim(), in.bornOnOrAfter(), sort);
         g.setGender(in.gender() == null ? Gender.OPEN : in.gender());
         g.setMaxTeams(in.maxTeams());
+        if (in.registrationOpen() != null) g.setRegistrationOpen(in.registrationOpen());
         return g;
     }
 
@@ -254,6 +255,7 @@ public class TournamentService {
         g.setBornOnOrAfter(in.bornOnOrAfter());
         if (in.gender() != null) g.setGender(in.gender());
         g.setMaxTeams(in.maxTeams());
+        if (in.registrationOpen() != null) g.setRegistrationOpen(in.registrationOpen());
         return ageGroupDto(g, teamsIn);
     }
 

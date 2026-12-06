@@ -386,8 +386,9 @@ public class MatchService {
         setup.setBestOthers(t.getFormat() == TournamentFormat.LEAGUE_KNOCKOUT ? intOf(r.bestOthers()) : 0);
         setup.setKnockoutTeams(knockoutSize(t, approved.size(), r));
         setup.setCourts(r.courts());
-        setup.setFirstGame(r.firstGame());
-        setup.setSlotMinutes(r.slotMinutes());
+        // Fixtures are dated, not timed: games keep their order within a day, a minute apart, never shown as a time.
+        setup.setFirstGame(r.firstGame() == null ? java.time.LocalTime.MIDNIGHT : r.firstGame());
+        setup.setSlotMinutes(r.slotMinutes() == null ? 1 : r.slotMinutes());
         setup.setRoundGapDays(r.roundGapDays());
         setup.setStartDate(r.startDate());
         drawSetups.save(setup);
@@ -690,7 +691,8 @@ public class MatchService {
         }
         m.setHomeTeam(home);
         m.setAwayTeam(away);
-        m.setScheduledAt(in.date().atTime(in.time()).atZone(zone).toOffsetDateTime());
+        java.time.LocalTime at = in.time() != null ? in.time() : m.getScheduledAt().atZoneSameInstant(zone).toLocalTime();
+        m.setScheduledAt(in.date().atTime(at).atZone(zone).toOffsetDateTime());
         m.setCourt(in.court().trim());
         afterCommit(() -> live.publish(matchId, "score"));
         return toDto(m);

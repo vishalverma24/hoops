@@ -3,7 +3,7 @@ import { useMemo, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { isFinal, type Match } from '../api/types';
 import { formatClock, useClockMs } from '../lib/gameClock';
-import { formatDay, formatTime, periodLabel } from '../lib/scoring';
+import { formatDay, periodLabel } from '../lib/scoring';
 import { StatusPill } from './ui';
 
 /** The game clock on a list card, ticking while it runs. */
@@ -34,7 +34,7 @@ export default function MatchRow({ m, showTournament, action }: { m: Match; show
           ) : m.status === 'FINAL' ? (
             <StatusPill status="FINAL" />
           ) : (
-            <span className="whitespace-nowrap font-bold text-ink">{formatDay(m.scheduledAt)} · {formatTime(m.scheduledAt)}</span>
+            <span className="whitespace-nowrap font-bold text-ink">{formatDay(m.scheduledAt)}</span>
           )}
         </div>
         {(['home', 'away'] as const).map((s) => (

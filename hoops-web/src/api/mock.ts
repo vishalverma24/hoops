@@ -377,7 +377,7 @@ export function previewDraw(tid: string, _group: string | null | undefined, d: D
 export function editMatch(id: string, input: EditMatch): Match | undefined {
   const m = db.matches.find((x) => x.id === id);
   if (m) {
-    m.scheduledAt = new Date(`${input.date}T${input.time}:00+05:30`).toISOString();
+    m.scheduledAt = new Date(`${input.date}T${input.time ?? '00:00'}:00+05:30`).toISOString();
     m.court = input.court;
   }
   return m;

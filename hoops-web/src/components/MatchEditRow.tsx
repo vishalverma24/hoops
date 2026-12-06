@@ -22,7 +22,6 @@ export function MatchEditRow({ tournamentId, m, teams, colSpan, onDone }: {
   const edit = useEditMatch(tournamentId);
   const start = parts(m.scheduledAt);
   const [date, setDate] = useState(start.date);
-  const [time, setTime] = useState(start.time);
   const [court, setCourt] = useState(m.court);
   const [home, setHome] = useState(m.home.id);
   const [away, setAway] = useState(m.away.id);
@@ -35,16 +34,12 @@ export function MatchEditRow({ tournamentId, m, teams, colSpan, onDone }: {
           className="flex flex-wrap items-end gap-3 whitespace-normal"
           onSubmit={(e) => {
             e.preventDefault();
-            edit.mutate({ id: m.id, date, time, court: court.trim(), homeTeamId: home, awayTeamId: away }, { onSuccess: onDone });
+            edit.mutate({ id: m.id, date, court: court.trim(), homeTeamId: home, awayTeamId: away }, { onSuccess: onDone });
           }}
         >
           <label className="flex w-40 flex-col gap-1 text-xs font-bold text-muted">
             Date
             <DateInput required value={date} onChange={setDate} aria-label="Match date" />
-          </label>
-          <label className="flex flex-col gap-1 text-xs font-bold text-muted">
-            Time
-            <input className="input" type="time" required value={time} onChange={(e) => setTime(e.target.value)} />
           </label>
           <label className="flex w-28 flex-col gap-1 text-xs font-bold text-muted">
             Court

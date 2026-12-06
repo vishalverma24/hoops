@@ -82,6 +82,8 @@ export interface AgeGroup {
   maxTeams?: number | null;
   /** Approved teams in it. */
   teamCount?: number;
+  /** Captains can register in this category (the tournament-wide switch must be open too). */
+  registrationOpen?: boolean;
 }
 
 export interface AgeGroupInput {
@@ -89,6 +91,8 @@ export interface AgeGroupInput {
   bornOnOrAfter?: string | null;
   gender?: Gender;
   maxTeams?: number | null;
+  /** Leave out to keep as is. */
+  registrationOpen?: boolean;
 }
 
 /** "Under 19" + Girls → "Under 19 Girls"; switching gender swaps the ending. */
@@ -449,9 +453,9 @@ export interface DrawRequest {
   bestOthers?: number;
   knockoutTeams?: number;
   courts: number;
-  /** "HH:mm" */
-  firstGame: string;
-  slotMinutes: number;
+  /** Fixtures are dated, not timed: leave these out. */
+  firstGame?: string;
+  slotMinutes?: number;
   roundGapDays: number;
   /** YYYY-MM-DD */
   startDate: string;
@@ -474,7 +478,8 @@ export interface DrawPreview {
 /** Admin changes a match that hasn't started. */
 export interface EditMatch {
   date: string;
-  time: string;
+  /** Optional: fixtures are dated, not timed. */
+  time?: string;
   court: string;
   homeTeamId?: string;
   awayTeamId?: string;

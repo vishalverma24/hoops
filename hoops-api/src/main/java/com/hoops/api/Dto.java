@@ -43,11 +43,13 @@ public final class Dto {
                                 String progressLabel, List<AgeGroupDto> ageGroups, int courts, Long prizePool) {}
 
     /** maxTeams: this category's limit (null = the tournament's); teamCount: approved teams in it. */
-    public record AgeGroupDto(String id, String name, LocalDate bornOnOrAfter, Gender gender, Integer maxTeams, long teamCount) {}
+    public record AgeGroupDto(String id, String name, LocalDate bornOnOrAfter, Gender gender, Integer maxTeams, long teamCount,
+                              boolean registrationOpen) {}
 
     /** bornOnOrAfter: players must be born on or after this date; null = no limit, e.g. Senior. */
+    /** registrationOpen: null = leave as is (new categories start open). */
     public record AgeGroupInput(@NotBlank @Size(max = 40) String name, LocalDate bornOnOrAfter, Gender gender,
-                                @Min(2) @Max(64) Integer maxTeams) {}
+                                @Min(2) @Max(64) Integer maxTeams, Boolean registrationOpen) {}
 
     public record NewTournament(@NotBlank @Size(min = 3, max = 80) String name, GameType gameType,
                                 @NotNull TournamentFormat format,
@@ -64,8 +66,8 @@ public final class Dto {
      * (leave it out for a random draw).
      */
     public record DrawRequest(@Min(0) @Max(8) Integer pools, @Min(0) @Max(8) Integer perPool, @Min(0) @Max(16) Integer bestOthers,
-                              Integer knockoutTeams, @Min(1) @Max(8) int courts, @NotNull LocalTime firstGame,
-                              @Min(15) @Max(300) int slotMinutes, @Min(1) @Max(30) int roundGapDays,
+                              Integer knockoutTeams, @Min(1) @Max(8) int courts, LocalTime firstGame,
+                              @Min(1) @Max(300) Integer slotMinutes, @Min(1) @Max(30) int roundGapDays,
                               @NotNull LocalDate startDate, Map<String, String> poolOf) {}
 
     public record PoolDto(String name, List<TeamRef> teams) {}
@@ -75,7 +77,8 @@ public final class Dto {
                                  int leagueGames, int knockoutGames, String summary, List<String> problems) {}
 
     /** Admin changes a match that hasn't started: when, where, and (optionally) who plays. */
-    public record EditMatch(@NotNull LocalDate date, @NotNull LocalTime time, @NotBlank @Size(max = 40) String court,
+    /** time: optional; fixtures are dated, not timed. */
+    public record EditMatch(@NotNull LocalDate date, LocalTime time, @NotBlank @Size(max = 40) String court,
                             String homeTeamId, String awayTeamId) {}
 
     /** Admin edits a tournament's details. Age groups are edited separately. */

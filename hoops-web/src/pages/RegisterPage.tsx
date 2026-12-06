@@ -112,8 +112,8 @@ export default function RegisterPage() {
                   <select className="input" required value={groupId} onChange={(e) => setGroupId(e.target.value)}>
                     <option value="" disabled>Pick an age group</option>
                     {t.ageGroups.map((g) => (
-                      <option key={g.id} value={g.id} disabled={usedGroups.has(g.name)}>
-                        {ageGroupLabel(g)}{usedGroups.has(g.name) ? ' · already registered' : approvedIn(g.id) >= limitOf(g) ? ' · full' : ''}
+                      <option key={g.id} value={g.id} disabled={usedGroups.has(g.name) || g.registrationOpen === false}>
+                        {ageGroupLabel(g)}{usedGroups.has(g.name) ? ' · already registered' : g.registrationOpen === false ? ' · registration closed' : approvedIn(g.id) >= limitOf(g) ? ' · full' : ''}
                       </option>
                     ))}
                   </select>

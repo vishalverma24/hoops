@@ -83,6 +83,9 @@ public class RegistrationService {
             if (already.stream().map(x -> x.getTeam().getAgeGroup().getId()).distinct().count() >= MAX_AGE_GROUPS) {
                 throw ApiException.conflict("You're already in " + MAX_AGE_GROUPS + " age groups in this tournament, the most allowed");
             }
+            if (group != null && !group.isRegistrationOpen()) {
+                throw ApiException.conflict("Registration for " + group.getName() + " is closed");
+            }
             if (group != null && !group.allows(req.dob())) {
                 throw ApiException.badRequest("You can't play in " + group.getName() + ": it's " + group.ruleText());
             }

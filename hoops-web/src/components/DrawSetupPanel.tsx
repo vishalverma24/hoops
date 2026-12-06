@@ -22,8 +22,6 @@ export function DrawSetupPanel({ tournament, d, onClose }: { tournament: Tournam
     bestOthers: pooled ? 0 : undefined,
     knockoutTeams: format === 'KNOCKOUT' ? undefined : (format === 'LEAGUE' ? d.plan.qualifiersPerPool : d.plan.bracketSize) || 8,
     courts: tournament.courts ?? 2,
-    firstGame: '10:00',
-    slotMinutes: 90,
     roundGapDays: 7,
     startDate: tournament.startDate,
   }));
@@ -85,17 +83,13 @@ export function DrawSetupPanel({ tournament, d, onClose }: { tournament: Tournam
 
       <fieldset className="flex flex-col gap-3">
         <legend className="mb-2 text-[13px] font-bold text-muted">Schedule</legend>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+        <p className="text-xs text-muted">Fixtures get a date and a court, no times. Each category is drawn on its own.</p>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           <label className="col-span-2 flex flex-col gap-1.5 text-xs font-bold text-muted sm:col-span-1">
             Start date
             <DateInput required value={s.startDate} onChange={(startDate) => set({ startDate })} aria-label="Start date" />
           </label>
-          <label className="flex flex-col gap-1.5 text-xs font-bold text-muted">
-            First game
-            <input className="input" type="time" required value={s.firstGame} onChange={(e) => set({ firstGame: e.target.value })} />
-          </label>
           <Num label="Courts" min={1} max={8} value={s.courts} onChange={(courts) => set({ courts })} />
-          <Num label="Minutes between games" min={15} max={300} value={s.slotMinutes} onChange={(slotMinutes) => set({ slotMinutes })} />
           <Num label="Days between rounds" min={1} max={30} value={s.roundGapDays} onChange={(roundGapDays) => set({ roundGapDays })} />
         </div>
       </fieldset>

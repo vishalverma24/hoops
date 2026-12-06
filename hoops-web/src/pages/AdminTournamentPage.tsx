@@ -1,6 +1,7 @@
 import { Fragment, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { useAdminTournament, useAssignScorer, useDecideRegistration, useSetRegistrationOpen, useWalkover } from '../api/hooks';
+import { useAdminTournament, useAssignScorer, useDecideRegistration, useSetRegistrationOpen, useUpdateAgeGroup, useWalkover } from '../api/hooks';
+import { downloadFixturesPdf } from '../lib/fixturesPdf';
 import { FORMAT_LABEL, GAME_TYPE_LABEL, type Match, type Registration, type Tournament } from '../api/types';
 import { AgeGroupsEditor } from '../components/AgeGroupsEditor';
 import { DeleteTournament } from '../components/DeleteTournament';
@@ -8,7 +9,7 @@ import { DivisionFixtures } from '../components/DivisionFixtures';
 import { MatchEditRow } from '../components/MatchEditRow';
 import { TournamentScorers } from '../components/TournamentScorers';
 import { BackHeader, Kpi, QueryState, StatusPill } from '../components/ui';
-import { formatDate, formatDay, formatStamp, formatTime, periodLabel } from '../lib/scoring';
+import { formatDate, formatDay, formatStamp, periodLabel } from '../lib/scoring';
 
 /** Admin view of one tournament: registrations to approve, matches, scorer assignments. */
 export default function AdminTournamentPage() {
@@ -17,6 +18,7 @@ export default function AdminTournamentPage() {
   const decide = useDecideRegistration(tournamentId);
   const assign = useAssignScorer(tournamentId);
   const setOpen = useSetRegistrationOpen(tournamentId);
+  const updateGroup = useUpdateAgeGroup(tournamentId);
   const walkover = useWalkover(tournamentId);
   const [woFor, setWoFor] = useState<{ id: string; side: 'home' | 'away' } | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
@@ -69,12 +71,31 @@ export default function AdminTournamentPage() {
               <div className="flex gap-2">
                 {data.tournament.status === 'PUBLISHED' && (
                   <button className="btn-ghost" disabled={setOpen.isPending} onClick={() => setOpen.mutate(!data.tournament.registrationOpen)}>
-                    {data.tournament.registrationOpen ? 'Close registration' : 'Reopen registration'}
+                    {data.tournament.registrationOpen ? 'Close all registration' : 'Reopen registration'}
                   </button>
                 )}
 
               </div>
             </div>
+            {data.tournament.status === 'PUBLISHED' && data.tournament.ageGroups.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2 text-sm">
+                <span className="text-xs font-bold text-muted">Registration by category:</span>
+                {data.tournament.ageGroups.map((g) => {
+                  const open = g.registrationOpen !== false;
+                  return (
+                    <button key={g.id} type="button" disabled={updateGroup.isPending || !data.tournament.registrationOpen}
+                      title={!data.tournament.registrationOpen ? 'All registration is closed' : open ? `Close registration for ${g.name}` : `Reopen registration for ${g.name}`}
+                      onClick={() => updateGroup.mutate({ id: g.id, name: g.name, bornOnOrAfter: g.bornOnOrAfter ?? null, gender: g.gender, maxTeams: g.maxTeams ?? null, registrationOpen: !open })}
+                      className={open && data.tournament.registrationOpen
+                        ? 'rounded-full border border-success/50 bg-success-soft px-3 py-1 text-xs font-bold text-success'
+                        : 'rounded-full border border-line bg-raised px-3 py-1 text-xs font-bold text-muted'}>
+                      {g.name} · {open && data.tournament.registrationOpen ? 'open' : 'closed'}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+            {updateGroup.error && <p role="alert" className="text-sm font-semibold text-live">{(updateGroup.error as Error).message}</p>}
             {actionError && <p role="alert" className="text-sm font-semibold text-live">{actionError.message}</p>}
             {data.registrations.length === 0 && <p className="text-sm text-muted">No registrations yet.</p>}
             {registrationGroups(data.tournament, data.registrations).map(({ name, regs }) => (
@@ -116,7 +137,14 @@ export default function AdminTournamentPage() {
           <TournamentScorers tournamentId={tournamentId} scorers={data.tournamentScorers} />
 
           <section className="card mx-5 px-2 pb-1 pt-2 md:mx-8">
-            <h2 className="p-3 text-base font-extrabold">Matches and scorers</h2>
+            <div className="flex flex-wrap items-center justify-between gap-2 p-3">
+              <h2 className="text-base font-extrabold">Matches and scorers</h2>
+              {data.matches.some((m) => m.published !== false) && (
+                <button type="button" className="btn-ghost" onClick={() => downloadFixturesPdf(data.tournament, data.matches, null)}>
+                  Download fixtures PDF
+                </button>
+              )}
+            </div>
             {data.matches.length === 0 ? (
               <p className="px-3 pb-4 text-sm text-muted">No matches yet. Approve teams, then draw the fixtures.</p>
             ) : (
@@ -132,7 +160,7 @@ export default function AdminTournamentPage() {
                     {data.matches.map((m) => (
                       <Fragment key={m.id}>
                       <tr className="border-t border-line">
-                        <td className="px-3 py-3">{formatDay(m.scheduledAt)} · {formatTime(m.scheduledAt)}</td>
+                        <td className="px-3 py-3">{formatDay(m.scheduledAt)}</td>
                         <td className="px-3 font-bold">
                           <span className="text-home">{m.home.name}</span> <span className="text-muted">vs</span> <span className="text-away">{m.away.name}</span>
                           <span className="block text-xs font-semibold text-muted">

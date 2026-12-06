@@ -40,6 +40,9 @@ public class AgeGroup {
     /** Team limit for this category; null = the tournament's default. */
     private Integer maxTeams;
 
+    /** Captains can register teams in this category (the tournament-wide switch must be open too). */
+    private boolean registrationOpen = true;
+
     public AgeGroup(Tournament tournament, String name, LocalDate bornOnOrAfter, int sort) {
         this.tournament = tournament;
         this.name = name;
