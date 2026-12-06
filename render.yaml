@@ -1,5 +1,5 @@
 # Render Blueprint: Render → New → Blueprint → pick this repo.
-# Creates the PROD API from hoops-api/Dockerfile on the free plan.
+# Creates the PROD API and the TEST API from hoops-api/Dockerfile on the free plan.
 services:
   - type: web
     name: hoops-api
@@ -31,5 +31,42 @@ services:
         sync: false
       - key: ADMIN_PASSWORD
         sync: false
+      - key: APP_ZONE
+        value: Asia/Kolkata
+
+  # TEST API: same code, Neon branch "test". Deploys on every push to main, like prod.
+  # Point the test Vercel project (VITE_API_URL) at its URL.
+  - type: web
+    name: hoops-api-test
+    runtime: docker
+    plan: free
+    region: singapore
+    rootDir: hoops-api
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /actuator/health
+    autoDeploy: true
+    envVars:
+      - key: SPRING_PROFILES_ACTIVE
+        value: test
+      # TEST database = Neon branch "test" (direct, not pooled, JDBC URL)
+      - key: TEST_DB_URL
+        sync: false
+      - key: TEST_DB_USERNAME
+        sync: false
+      - key: TEST_DB_PASSWORD
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true       # its own secret: a prod sign-in never works on test, and the other way round
+      # The test Vercel URL, e.g. https://hoops-test.vercel.app
+      - key: CORS_ORIGINS
+        sync: false
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      # No demo accounts with the well-known password on a public test site.
+      - key: SEED_DEMO
+        value: "false"
       - key: APP_ZONE
         value: Asia/Kolkata

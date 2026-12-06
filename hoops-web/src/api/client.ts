@@ -3,6 +3,10 @@ import { tokenStore } from '../auth/tokenStore';
 export const API_URL = (import.meta.env.VITE_API_URL as string | undefined) ?? '';
 /** Real API by default. Set VITE_USE_MOCKS=true to run on in-memory sample data without a backend. */
 export const USE_MOCKS = (import.meta.env.VITE_USE_MOCKS as string | undefined) === 'true';
+/** "test" on the test site (its own API and database); empty in prod. */
+export const APP_ENV = ((import.meta.env.VITE_APP_ENV as string | undefined) ?? '').toLowerCase();
+export const IS_TEST_SITE = APP_ENV === 'test';
+if (IS_TEST_SITE && typeof document !== 'undefined') document.title = `[TEST] ${document.title}`;
 
 export class ApiError extends Error {
   constructor(

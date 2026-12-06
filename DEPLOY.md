@@ -111,3 +111,29 @@ Every `git push` to `main` redeploys both automatically.
 
 The `*.vercel.app` and `*.onrender.com` addresses are free and use HTTPS. A custom name like `hoops.in`
 needs a domain you buy (~₹800/year); both Vercel and Render then connect it for free under **Settings → Domains**.
+
+## 7. A separate TEST site (its own URLs and database)
+
+```
+TEST:  https://hoops-test.vercel.app  ──►  hoops-api-test (Render)  ──►  Neon branch "test"
+PROD:  https://hoops-sage.vercel.app  ──►  hoops-api      (Render)  ──►  Neon branch "production"
+```
+
+Both deploy from `main`, so every `./ship.sh` updates test and prod together. Only the data differs.
+The test site shows an orange **TEST SITE** bar and "[TEST]" in the tab title.
+
+1. **Render (test API):** Blueprints → your hoops blueprint → **Manual sync** (it picks up `hoops-api-test`
+   from `render.yaml`). Or New → Web Service → same repo, Docker, root `hoops-api`, free, Singapore, with the env
+   vars listed under `hoops-api-test` in `render.yaml`. Fill in:
+   - `TEST_DB_URL`, `TEST_DB_USERNAME`, `TEST_DB_PASSWORD` → the Neon **test** branch (pooling OFF)
+   - `ADMIN_EMAIL`, `ADMIN_PASSWORD` → a test Admin login (keep it different from prod)
+   - `CORS_ORIGINS` → the test Vercel URL from step 2 (set it after step 2, it redeploys)
+2. **Vercel (test frontend):** Add New → Project → the same repo → Root Directory `hoops-web` → project name
+   `hoops-test` → Environment Variables: `VITE_API_URL` = the test API URL, `VITE_USE_MOCKS` = `false`,
+   `VITE_APP_ENV` = `test` → Deploy.
+3. Open the test site, sign in with the test Admin. Run the scripts against it with
+   `--api https://<test-api>.onrender.com/api/v1` (or `export HOOPS_API=...`), so test teams never touch prod.
+
+Free-plan note: Render gives 750 free instance hours a month **shared by all your services**. Two services that
+sleep when idle fit easily; keeping *both* awake 24/7 (about 1,490 hours) does not. Keep only prod awake with an
+uptime monitor, if any.
