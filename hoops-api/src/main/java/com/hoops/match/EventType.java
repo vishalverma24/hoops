@@ -3,7 +3,7 @@ package com.hoops.match;
 import com.hoops.tournament.GameType;
 
 /**
- * FT_MADE = 1, FG2 = 2, FG3 = 3 on both full court and half court (3x3).
+ * FT_MADE = 1 point (any 1-point basket; not only free throws), FG2 = 2, FG3 = 3, on full court and 3x3.
  * The court type is passed in so a different scoring can be added later in one place.
  */
 public enum EventType {

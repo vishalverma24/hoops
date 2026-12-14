@@ -1,23 +1,19 @@
 import clsx from 'clsx';
-import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { useMatch, useMatchEvents, useMatchStream, useTournament } from '../api/hooks';
+import { useMatch, useMatchStream, useTournament } from '../api/hooks';
 import { isFinal, type Side } from '../api/types';
 import { useAuth } from '../auth/AuthContext';
-import { BackHeader, QueryState, sideBar, sideText, StatusPill, TeamAvatar } from '../components/ui';
+import { BackHeader, QueryState, sideText, StatusPill, TeamAvatar } from '../components/ui';
 import { formatClock, useClockMs } from '../lib/gameClock';
-import { eventLabel, periodLabel, pointsFor } from '../lib/scoring';
+import { periodLabel } from '../lib/scoring';
 
 export default function MatchLivePage() {
   const { tournamentId = '', matchId = '' } = useParams();
   const match = useMatch(matchId);
   const tournament = useTournament(tournamentId);
-  const gameType = tournament.data?.gameType ?? 'FULL_COURT';
   const periods = tournament.data?.rules.periods ?? 4;
   const bonus = tournament.data?.rules.teamFoulBonus ?? 5;
-  const events = useMatchEvents(matchId);
   const { role, user } = useAuth();
-  const [tab, setTab] = useState<'pbp' | 'box'>('pbp');
   // Follow the match from before tip-off too, so the page goes live by itself.
   useMatchStream(matchId, !!match.data && match.data.status !== 'FINAL');
 
@@ -49,6 +45,9 @@ export default function MatchLivePage() {
                     <span className={clsx('text-center text-[13px] font-bold', sideText[side])}>{team.name}</span>
                     <span className={clsx('text-[11px] font-semibold', fouls >= bonus ? 'text-accent' : 'text-muted')}>
                       Fouls {fouls}{fouls >= bonus ? ' · Bonus' : ''}
+                    </span>
+                    <span className="text-[11px] font-semibold text-muted">
+                      Timeouts {side === 'home' ? m.homeTimeouts ?? 0 : m.awayTimeouts ?? 0}
                     </span>
                   </div>
                 );
@@ -93,43 +92,6 @@ export default function MatchLivePage() {
               </tbody>
             </table>
           </div>
-
-          <div role="tablist" className="mx-5 mt-4 grid grid-cols-2 rounded-control bg-raised p-1">
-            {(['pbp', 'box'] as const).map((t) => (
-              <button
-                key={t}
-                role="tab"
-                aria-selected={tab === t}
-                onClick={() => setTab(t)}
-                className={clsx('min-h-tap rounded-[9px] text-sm font-bold', tab === t ? 'bg-surface text-ink shadow-sm' : 'text-muted')}
-              >
-                {t === 'pbp' ? 'Play-by-play' : 'Box score'}
-              </button>
-            ))}
-          </div>
-
-          {tab === 'pbp' ? (
-            <ol className="px-5 pt-2" aria-live="polite">
-              {events.data?.map((e) => {
-                const pts = pointsFor(e.type, gameType);
-                return (
-                  <li key={e.id} className="flex items-center gap-3 border-b border-line py-3 last:border-0">
-                    <span className="num w-10 text-xs text-muted">{e.clock}</span>
-                    <span className={clsx('h-7 w-1.5 rounded-full', e.type === 'TIMEOUT' ? 'bg-muted' : sideBar[e.side])} aria-hidden="true" />
-                    <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                      <span className="text-sm font-bold">
-                        {eventLabel(e.type, gameType)}
-                      </span>
-                      <span className="text-xs text-muted">{m[e.side].name}{e.note ? ` · ${e.note}` : ''}</span>
-                    </div>
-                    {pts ? <span className={clsx('num text-sm font-extrabold', sideText[e.side])}>+{pts}</span> : null}
-                  </li>
-                );
-              })}
-            </ol>
-          ) : (
-            <p className="p-5 text-sm text-muted">Box score comes from GET /public/matches/{'{id}'}/boxscore — add it once the stats endpoint exists.</p>
-          )}
 
           {m.status === 'LIVE' && (
             <p className="flex items-center justify-center gap-2 py-4 text-xs text-muted">

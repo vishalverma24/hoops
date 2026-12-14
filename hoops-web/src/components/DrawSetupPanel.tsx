@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { useGenerateSchedule, usePreviewDraw } from '../api/hooks';
 import { KNOCKOUT_SIZES, type Division, type DrawPreview, type DrawRequest, type Tournament } from '../api/types';
-import { DateInput } from './DateInput';
 
 const ROUND_NAME: Record<number, string> = { 2: 'Final', 4: 'Semi-final', 8: 'Quarter-final', 16: 'Round of 16', 32: 'Round of 32' };
 
@@ -22,8 +21,6 @@ export function DrawSetupPanel({ tournament, d, onClose }: { tournament: Tournam
     bestOthers: pooled ? 0 : undefined,
     knockoutTeams: format === 'KNOCKOUT' ? undefined : (format === 'LEAGUE' ? d.plan.qualifiersPerPool : d.plan.bracketSize) || 8,
     courts: tournament.courts ?? 2,
-    roundGapDays: 7,
-    startDate: tournament.startDate,
   }));
   const [result, setResult] = useState<DrawPreview | null>(null);
   const [previewedFor, setPreviewedFor] = useState('');
@@ -83,14 +80,9 @@ export function DrawSetupPanel({ tournament, d, onClose }: { tournament: Tournam
 
       <fieldset className="flex flex-col gap-3">
         <legend className="mb-2 text-[13px] font-bold text-muted">Schedule</legend>
-        <p className="text-xs text-muted">Fixtures get a date and a court, no times. Each category is drawn on its own.</p>
+        <p className="text-xs text-muted">Fixtures are just who plays whom, on which court; the organiser decides the days and times. Each category is drawn on its own.</p>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-          <label className="col-span-2 flex flex-col gap-1.5 text-xs font-bold text-muted sm:col-span-1">
-            Start date
-            <DateInput required value={s.startDate} onChange={(startDate) => set({ startDate })} aria-label="Start date" />
-          </label>
           <Num label="Courts" min={1} max={8} value={s.courts} onChange={(courts) => set({ courts })} />
-          <Num label="Days between rounds" min={1} max={30} value={s.roundGapDays} onChange={(roundGapDays) => set({ roundGapDays })} />
         </div>
       </fieldset>
 

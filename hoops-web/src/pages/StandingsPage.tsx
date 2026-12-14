@@ -7,7 +7,6 @@ import { useTournamentContext } from '../components/TournamentLayout';
 import { QueryState, SectionTitle } from '../components/ui';
 
 function Table({ rows }: { rows: Standing[] }) {
-  const showWo = rows.some((s) => s.walkovers > 0);
   return (
     <div className="mx-3 overflow-x-auto md:mx-5">
       <table className="num w-full border-collapse text-sm">
@@ -19,7 +18,7 @@ function Table({ rows }: { rows: Standing[] }) {
             <th className="px-1 py-2 text-right">P</th>
             <th className="px-1 py-2 text-right">W</th>
             <th className="px-1 py-2 text-right">L</th>
-            {showWo && <th className="px-1 py-2 text-right" title="Walkover wins">WO</th>}
+            <th className="px-1 py-2 text-right" title="Walkover wins">WO</th>
             <th className="hidden px-1 py-2 text-right sm:table-cell">PF</th>
             <th className="hidden px-1 py-2 text-right sm:table-cell">PA</th>
             <th className="px-1 py-2 text-right" title="Points scored per game">PPG</th>
@@ -35,7 +34,7 @@ function Table({ rows }: { rows: Standing[] }) {
               <td className="px-1 py-3 text-right">{s.played}</td>
               <td className="px-1 py-3 text-right">{s.won}</td>
               <td className="px-1 py-3 text-right">{s.lost}</td>
-              {showWo && <td className="px-1 py-3 text-right">{s.walkovers}</td>}
+              <td className="px-1 py-3 text-right">{s.walkovers}</td>
               <td className="hidden px-1 py-3 text-right sm:table-cell">{s.pointsFor}</td>
               <td className="hidden px-1 py-3 text-right sm:table-cell">{s.pointsAgainst}</td>
               <td className="px-1 py-3 text-right">{s.ppg.toFixed(1)}</td>

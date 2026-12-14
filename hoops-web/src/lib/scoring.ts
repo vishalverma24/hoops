@@ -1,6 +1,6 @@
 import type { EventType, GameType, MatchEvent, Side } from '../api/types';
 
-/** Free throw 1, inside the arc 2, beyond it 3, on both courts. Must match EventType.points in the API. */
+/** +1, +2 and +3 baskets, on both courts. Must match EventType.points in the API. */
 export function pointsFor(type: EventType, _gameType: GameType = 'FULL_COURT'): number {
   if (type === 'FG2') return 2;
   if (type === 'FG3') return 3;
@@ -13,10 +13,10 @@ export function eventLabel(type: EventType, _gameType: GameType = 'FULL_COURT'):
 }
 
 export const EVENT_LABEL: Record<EventType, string> = {
-  FG2: '2PT made',
-  FG3: '3PT made',
-  FT_MADE: 'Free throw made',
-  FT_MISS: 'Free throw missed',
+  FG2: '2 points',
+  FG3: '3 points',
+  FT_MADE: '1 point',
+  FT_MISS: 'Missed (old entry)',
   MISS: 'Missed shot',
   FOUL: 'Foul',
   REBOUND: 'Rebound',

@@ -1,8 +1,8 @@
 import type { Match, Tournament } from '../api/types';
 
 /**
- * Fixtures as a downloadable PDF: one section per category, each round (and pool) in order, with the date, court,
- * teams and, once played, the score. Dates only: fixtures aren't timed. Written by hand (A4, built-in Helvetica), so
+ * Fixtures as a downloadable PDF: one section per category, each round (and pool) in order, with a match number,
+ * court, teams and, once played, the score. No dates or times: the organiser schedules the games. Written by hand (A4, built-in Helvetica), so
  * no library is needed.
  */
 
@@ -75,7 +75,8 @@ export function fixturesPdf(t: Tournament, matches: Match[], categoryId: string 
   const sub = [t.venue, `${day(t.startDate)} – ${day(t.endDate)}`].filter(Boolean).join(' · ');
   push(16, [{ text: `Fixtures · ${sub}`, x: MARGIN, size: 10, color: [0.35, 0.35, 0.35] }]);
 
-  const cols = { date: MARGIN, court: MARGIN + 82, home: MARGIN + 132, vs: MARGIN + 280, away: MARGIN + 293, score: PAGE_W - MARGIN - 62 };
+  const cols = { date: MARGIN, court: MARGIN + 34, home: MARGIN + 92, vs: MARGIN + 262, away: MARGIN + 276, score: PAGE_W - MARGIN - 62 };
+  let no = 0;
   let any = false;
   for (const c of cats) {
     const games = matches.filter((m) => (c.id ? m.ageGroupId === c.id : true) && m.published !== false);
@@ -86,7 +87,7 @@ export function fixturesPdf(t: Tournament, matches: Match[], categoryId: string 
     for (const s of sections(games)) {
       push(20, [{ text: s.title, x: MARGIN, size: 11, bold: true }]);
       push(14, [
-        { text: 'DATE', x: cols.date, size: 7, bold: true, color: [0.45, 0.45, 0.45] },
+        { text: '#', x: cols.date, size: 7, bold: true, color: [0.45, 0.45, 0.45] },
         { text: 'COURT', x: cols.court, size: 7, bold: true, color: [0.45, 0.45, 0.45] },
         { text: 'HOME', x: cols.home, size: 7, bold: true, color: [0.45, 0.45, 0.45] },
         { text: 'AWAY', x: cols.away, size: 7, bold: true, color: [0.45, 0.45, 0.45] },
@@ -95,11 +96,11 @@ export function fixturesPdf(t: Tournament, matches: Match[], categoryId: string 
       s.games.forEach((m, i) => {
         const won = m.status === 'FINAL' ? (m.walkoverWinner ?? (m.homeScore > m.awayScore ? 'home' : m.awayScore > m.homeScore ? 'away' : null)) : null;
         push(16, [
-          { text: day(m.scheduledAt), x: cols.date, size: 8.5 },
+          { text: String(++no), x: cols.date, size: 8.5, color: [0.45, 0.45, 0.45] },
           { text: fit(m.court, 46, 8.5), x: cols.court, size: 8.5 },
-          { text: fit(m.home.name, 142, 9, won === 'home'), x: cols.home, size: 9, bold: won === 'home', color: [0.85, 0.4, 0.1] },
+          { text: fit(m.home.name, 162, 9, won === 'home'), x: cols.home, size: 9, bold: won === 'home', color: [0.85, 0.4, 0.1] },
           { text: 'v', x: cols.vs, size: 8.5, color: [0.5, 0.5, 0.5] },
-          { text: fit(m.away.name, 140, 9, won === 'away'), x: cols.away, size: 9, bold: won === 'away', color: [0.15, 0.4, 0.85] },
+          { text: fit(m.away.name, 150, 9, won === 'away'), x: cols.away, size: 9, bold: won === 'away', color: [0.15, 0.4, 0.85] },
           { text: result(m), x: cols.score, size: 9, bold: true },
         ], i % 2 === 1 ? { fill: [0.95, 0.95, 0.96] } : {});
       });

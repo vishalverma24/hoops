@@ -3,7 +3,6 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { useMyTeam } from '../api/hooks';
 import { useTournamentContext } from '../components/TournamentLayout';
 import { QueryState, SectionTitle, TeamAvatar } from '../components/ui';
-import { formatDay } from '../lib/scoring';
 
 /** The player's team inside this tournament. */
 export default function MyTeamPage() {
@@ -68,9 +67,6 @@ export default function MyTeamPage() {
                 <div className="flex flex-col gap-1">
                   <span className="text-base font-bold">vs {data.nextMatch.opponent}</span>
                   <span className="text-[13px] text-muted">{data.nextMatch.round} · {data.nextMatch.court}</span>
-                </div>
-                <div className="flex flex-col items-end gap-1">
-                  <span className="text-lg font-extrabold">{formatDay(data.nextMatch.scheduledAt)}</span>
                 </div>
               </Link>
             </>

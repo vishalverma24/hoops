@@ -36,6 +36,7 @@ import com.hoops.tournament.TournamentService;
 import com.hoops.tournament.AgeGroup;
 import com.hoops.tournament.ScorerService;
 import com.hoops.tournament.TournamentStatus;
+import com.hoops.tournament.GameType;
 import com.hoops.user.AppUser;
 import com.hoops.user.Role;
 import com.hoops.user.UserRepository;
@@ -185,6 +186,7 @@ public class MatchService {
         m.addPoints(in.side(), in.type().points(m.getTournament().getGameType()));
         m.setPeriod(Math.max(m.getPeriod(), in.period()));
         MatchEvent saved = events.save(e);
+        if (in.type().points(m.getTournament().getGameType()) > 0) maybeGameUp(m, in.side());
         afterCommit(() -> live.publish(matchId, "score"));
         return eventDto(saved);
     }
@@ -197,9 +199,19 @@ public class MatchService {
                 .filter(x -> x.getMatch().getId().equals(matchId))
                 .orElseThrow(() -> ApiException.notFound("Event"));
         Match m = e.getMatch();
-        if (m.getStatus() == MatchStatus.FINAL) requireCanScore(me, m); // Admin corrections after the final whistle
-        else requireIsScorer(me, m);
-        if (m.getStatus() == MatchStatus.FINAL && !me.isAdmin()) throw ApiException.conflict("Match is final; ask the Admin to correct it");
+        // The basket that ended the game (3x3 game up, or the last event before finalising) can still be undone by
+        // the scorer: the game goes back to live. Older events of a final game: Admin corrections only.
+        boolean latest = events.findByMatchIdOrderByCreatedAtDesc(m.getId()).stream().findFirst()
+                .map(x -> x.getId().equals(e.getId())).orElse(false);
+        if (m.getStatus() == MatchStatus.FINAL && !me.isAdmin()) {
+            if (!latest) throw ApiException.conflict("Match is final; ask the Admin to correct it");
+            requireIsScorer(me, m);
+            m.setStatus(MatchStatus.LIVE);
+        } else if (m.getStatus() == MatchStatus.FINAL) {
+            requireCanScore(me, m);
+        } else {
+            requireIsScorer(me, m);
+        }
         m.addPoints(e.getSide(), -e.getType().points(m.getTournament().getGameType()));
         events.delete(e);
         afterCommit(() -> live.publish(matchId, "score"));
@@ -211,14 +223,40 @@ public class MatchService {
         requireCanScore(me, m);
         if (m.getStatus() == MatchStatus.FINAL) return toDto(m);
         if (m.getHomeScore() == m.getAwayScore()) throw ApiException.conflict("Scores are tied: play overtime before finalising");
+        finish(m);
+        return toDto(m);
+    }
+
+    /** Final whistle: stop the clock and, after the last Final of the tournament, complete it. */
+    private void finish(Match m) {
         m.setStatus(MatchStatus.FINAL);
         pauseClock(m);
         m.setClock(null);
-        Tournament t = m.getTournament();
         // Every competition ends with a final; the tournament completes once all of them have.
-        if (m.getStage() == Stage.KNOCKOUT && "Final".equals(m.getRound())) maybeComplete(t);
-        afterCommit(() -> live.publish(matchId, "score"));
-        return toDto(m);
+        if (m.getStage() == Stage.KNOCKOUT && "Final".equals(m.getRound())) maybeComplete(m.getTournament());
+        UUID id = m.getId();
+        afterCommit(() -> live.publish(id, "score"));
+    }
+
+    /** 3x3: the first team to 21 wins straight away. */
+    static final int GAME_UP = 21;
+    /** 3x3 overtime: the first team to score 2 points in overtime wins. */
+    static final int OVERTIME_POINTS = 2;
+
+    /** After a basket in 3x3: ends the game at 21, or in overtime once a team has scored 2. */
+    private void maybeGameUp(Match m, Side scorer) {
+        if (m.getTournament().getGameType() != GameType.HALF_COURT || m.getStatus() == MatchStatus.FINAL) return;
+        int periods = m.getTournament().getRules().getPeriods();
+        boolean overtime = m.getPeriod() > periods;
+        int mine = scorer == Side.home ? m.getHomeScore() : m.getAwayScore();
+        if (!overtime) {
+            if (mine >= GAME_UP) finish(m);
+            return;
+        }
+        int inOvertime = events.findByMatchIdOrderByCreatedAtDesc(m.getId()).stream()
+                .filter(e -> e.getSide() == scorer && e.getPeriod() > periods)
+                .mapToInt(e -> e.getType().points(GameType.HALF_COURT)).sum();
+        if (inOvertime >= OVERTIME_POINTS && m.getHomeScore() != m.getAwayScore()) finish(m);
     }
 
     private void start(Match m) {
@@ -366,14 +404,14 @@ public class MatchService {
 
         List<Match> created = new ArrayList<>();
         switch (t.getFormat()) {
-            case LEAGUE -> created.addAll(leagueGames(t, approved, null, r.startDate(), r.roundGapDays()));
+            case LEAGUE -> created.addAll(leagueGames(t, approved, null, startOf(t, r), gapOf(r)));
             case KNOCKOUT -> {
                 for (int i = 0; i < approved.size(); i++) approved.get(i).setSeed(i + 1);
-                created.addAll(firstKnockoutRound(t, approved, r.startDate()));
+                created.addAll(firstKnockoutRound(t, approved, startOf(t, r)));
             }
             case LEAGUE_KNOCKOUT -> pools.forEach((name, inPool) -> {
                 inPool.forEach(x -> x.setPool(name));
-                created.addAll(leagueGames(t, inPool, name, r.startDate(), r.roundGapDays()));
+                created.addAll(leagueGames(t, inPool, name, startOf(t, r), gapOf(r)));
             });
         }
         created.forEach(m -> { m.setAgeGroup(g); m.setPublished(false); }); // a draft until the Admin publishes it
@@ -389,8 +427,8 @@ public class MatchService {
         // Fixtures are dated, not timed: games keep their order within a day, a minute apart, never shown as a time.
         setup.setFirstGame(r.firstGame() == null ? java.time.LocalTime.MIDNIGHT : r.firstGame());
         setup.setSlotMinutes(r.slotMinutes() == null ? 1 : r.slotMinutes());
-        setup.setRoundGapDays(r.roundGapDays());
-        setup.setStartDate(r.startDate());
+        setup.setRoundGapDays(gapOf(r));
+        setup.setStartDate(startOf(t, r));
         drawSetups.save(setup);
         return saveScheduled(t, created, setup);
     }
@@ -401,7 +439,7 @@ public class MatchService {
         if (!matchesIn(t, g).isEmpty()) out.add(what + " already has a schedule");
         out.addAll(ScheduleGenerator.problems(t.getFormat(), n, intOf(r.pools()), intOf(r.perPool()), intOf(r.bestOthers()),
                 knockoutSize(t, n, r), pools.values().stream().map(List::size).toList()));
-        if (r.startDate().isAfter(t.getEndDate())) out.add("The start date is after the tournament ends");
+        if (r.startDate() != null && r.startDate().isAfter(t.getEndDate())) out.add("The start date is after the tournament ends");
         return out;
     }
 
@@ -495,6 +533,15 @@ public class MatchService {
         List<QualifierRow> rows = qualifyingRows(t, g, setup);
         int qualify = (int) rows.stream().filter(r -> r.seed() != null).count();
         return new QualifiersDto(complete, qualify, setup.getPerPool(), setup.getBestOthers(), rows);
+    }
+
+    /** Fixtures are just who plays whom: the organiser sets days and times. Internally they sit on the start date, in order. */
+    private static LocalDate startOf(Tournament t, DrawRequest r) {
+        return r.startDate() != null ? r.startDate() : t.getStartDate();
+    }
+
+    private static int gapOf(DrawRequest r) {
+        return r.roundGapDays() == null ? 0 : r.roundGapDays();
     }
 
     private java.util.Optional<DrawSetup> setupOf(Tournament t, AgeGroup g) {
@@ -692,7 +739,8 @@ public class MatchService {
         m.setHomeTeam(home);
         m.setAwayTeam(away);
         java.time.LocalTime at = in.time() != null ? in.time() : m.getScheduledAt().atZoneSameInstant(zone).toLocalTime();
-        m.setScheduledAt(in.date().atTime(at).atZone(zone).toOffsetDateTime());
+        LocalDate on = in.date() != null ? in.date() : m.getScheduledAt().atZoneSameInstant(zone).toLocalDate();
+        m.setScheduledAt(on.atTime(at).atZone(zone).toOffsetDateTime());
         m.setCourt(in.court().trim());
         afterCommit(() -> live.publish(matchId, "score"));
         return toDto(m);
@@ -848,7 +896,13 @@ public class MatchService {
         List<Integer> away = new ArrayList<>(Collections.nCopies(periods, 0));
         int homeFouls = 0;
         int awayFouls = 0;
+        int homeTimeouts = 0;
+        int awayTimeouts = 0;
         for (MatchEvent e : evs) {
+            if (e.getType() == EventType.TIMEOUT) {
+                if (e.getSide() == Side.home) homeTimeouts++;
+                else awayTimeouts++;
+            }
             int idx = e.getPeriod() - 1;
             int pts = e.getType().points(m.getTournament().getGameType());
             if (idx >= 0 && idx < periods && pts > 0) {
@@ -875,7 +929,7 @@ public class MatchService {
                 m.getWalkoverWinner(),
                 m.getAgeGroup() == null ? null : m.getAgeGroup().getId().toString(),
                 m.getAgeGroup() == null ? null : m.getAgeGroup().getName(), m.isPublished(),
-                m.getClockStartedAt() != null, remainingMs(m), periodMs(m, m.getPeriod()));
+                m.getClockStartedAt() != null, remainingMs(m), periodMs(m, m.getPeriod()), homeTimeouts, awayTimeouts);
     }
 
     // ---------- Game clock ----------

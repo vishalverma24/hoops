@@ -26,7 +26,9 @@ import uuid
 DEFAULT_API = "https://hoops-api-aqpt.onrender.com/api/v1"
 
 # What happens on a possession, roughly like a real game. Points come from the server's rules.
-EVENTS = [("FG2", 34), ("FG3", 12), ("FT_MADE", 8), ("MISS", 22), ("FT_MISS", 4), ("REBOUND", 10), ("FOUL", 7), ("TURNOVER", 3)]
+EVENTS = [("FG2", 34), ("FG3", 12), ("FT_MADE", 8), ("MISS", 26), ("REBOUND", 10), ("FOUL", 7), ("TURNOVER", 3)]
+# 3x3: +1 inside the arc, +2 beyond it.
+EVENTS_3X3 = [("FT_MADE", 40), ("FG2", 14), ("MISS", 26), ("REBOUND", 10), ("FOUL", 7), ("TURNOVER", 3)]
 POINTS = {"FG2": 2, "FG3": 3, "FT_MADE": 1}
 
 
@@ -80,11 +82,20 @@ def clock_text(ms):
 def play(api, token, m, periods, period_ms, delay, rng):
     mid = m["id"]
 
+    class GameOver(Exception):
+        pass
+
     def event(side, etype, period, ms):
         key = str(uuid.uuid4())
-        call(api, "POST", f"/matches/{mid}/events",
-             {"side": side, "type": etype, "period": period, "clock": clock_text(ms), "idempotencyKey": key},
-             token=token, headers={"Idempotency-Key": key})
+        try:
+            call(api, "POST", f"/matches/{mid}/events",
+                 {"side": side, "type": etype, "period": period, "clock": clock_text(ms), "idempotencyKey": key},
+                 token=token, headers={"Idempotency-Key": key})
+        except ApiError as e:
+            # 3x3: the server ends the game at 21 (or 2 points in overtime).
+            if e.status == 409 and "final" in str(e).lower():
+                raise GameOver()
+            raise
         if delay:
             time.sleep(delay)
 
@@ -96,6 +107,14 @@ def play(api, token, m, periods, period_ms, delay, rng):
     start_period = max(1, m.get("period") or 1)
     if m["status"] == "LIVE":
         print("      resuming from period", start_period)
+    period = start_period
+    try:
+        return _play_periods(api, token, m, mid, periods, period_ms, rng, edge, start_period, event, clock)
+    except GameOver:
+        return call(api, "GET", f"/public/matches/{mid}")
+
+
+def _play_periods(api, token, m, mid, periods, period_ms, rng, edge, start_period, event, clock):
     period = start_period
     while True:
         if period != (m.get("period") or 1) or m["status"] == "SCHEDULED":
@@ -112,7 +131,7 @@ def play(api, token, m, periods, period_ms, delay, rng):
         cur = call(api, "GET", f"/public/matches/{mid}")
         if period >= periods and cur["homeScore"] != cur["awayScore"]:
             break
-        if period >= periods + 3:  # still level after 3 overtimes: a free throw settles it
+        if period >= periods + 3:  # still level after 3 overtimes: one more point settles it
             event(rng.choice(["home", "away"]), "FT_MADE", period, 1000)
             break
         period += 1
@@ -147,6 +166,9 @@ def main():
         sys.exit(f"No tournament called '{args.tournament}'. Found: {', '.join(x['name'] for x in tournaments)}")
     rules = t.get("rules") or {}
     periods = int(rules.get("periods") or 4)
+    if t.get("gameType") == "HALF_COURT":
+        global EVENTS
+        EVENTS = EVENTS_3X3
     period_ms = int(rules.get("periodMinutes") or 10) * 60_000
 
     def wanted(m):

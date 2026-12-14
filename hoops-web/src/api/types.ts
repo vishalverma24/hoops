@@ -264,6 +264,9 @@ export interface Match {
   /** False while it's a drafted fixture only Admins can see. */
   published?: boolean;
   /** Game clock, kept by the server. clockRemainingMs is the time left when this copy was fetched. */
+  /** Timeouts each team has called in this match. */
+  homeTimeouts?: number;
+  awayTimeouts?: number;
   clockRunning?: boolean;
   clockRemainingMs?: number | null;
   /** Length of the current period (overtime is 5 minutes). */
@@ -456,9 +459,9 @@ export interface DrawRequest {
   /** Fixtures are dated, not timed: leave these out. */
   firstGame?: string;
   slotMinutes?: number;
-  roundGapDays: number;
+  roundGapDays?: number;
   /** YYYY-MM-DD */
-  startDate: string;
+  startDate?: string;
   /** teamId → pool letter, from the preview (omit for a random draw). */
   poolOf?: Record<string, string>;
 }
@@ -477,7 +480,8 @@ export interface DrawPreview {
 
 /** Admin changes a match that hasn't started. */
 export interface EditMatch {
-  date: string;
+  /** Optional: fixtures are just who plays whom. */
+  date?: string;
   /** Optional: fixtures are dated, not timed. */
   time?: string;
   court: string;

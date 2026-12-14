@@ -13,7 +13,7 @@ import { cancel, enqueue, flush, pendingCount, pendingFor, subscribe, takeError 
 import { formatClock, useClockMs } from '../lib/gameClock';
 import { eventLabel, periodLabel, pointsFor } from '../lib/scoring';
 
-/** Baskets are 2 and 3, free throws 1, on both courts. */
+/** +1, +2, +3: points as scored, on both courts. */
 const BIG: { type: EventType; label: string }[] = [
   { type: 'FT_MADE', label: '+1' },
   { type: 'FG2', label: '+2' },
@@ -30,7 +30,6 @@ function teamName(name: string, ageGroupName?: string | null): string {
 }
 const SMALL: { type: EventType; label: string; danger?: boolean }[] = [
   { type: 'MISS', label: 'Miss' },
-  { type: 'FT_MISS', label: 'FT miss' },
   { type: 'FOUL', label: 'Foul', danger: true },
   { type: 'REBOUND', label: 'Rebound' },
   { type: 'ASSIST', label: 'Assist' },
@@ -88,6 +87,8 @@ export default function ScorerConsolePage() {
   const isScorer = !!m?.scorerId && m.scorerId === user?.id;
   const canScore = !!m && !finalised && (isScorer || (!m.scorerId && isAdmin));
   const canClock = !!m && !finalised && (isScorer || isAdmin);
+  // The basket that ended the game (3x3 reaches 21) can still be taken back by the scorer: the game goes back to live.
+  const canUndo = canScore || (!!m && finalised && (isScorer || (!m.scorerId && isAdmin)));
 
   // The score on screen = the server's score + events still on their way to it.
   const period = Math.max(1, m?.period ?? 1);
@@ -104,6 +105,12 @@ export default function ScorerConsolePage() {
   const homeScore = (m?.homeScore ?? 0) + delta.home;
   const awayScore = (m?.awayScore ?? 0) + delta.away;
   const fouls: Record<Side, number> = { home: (m?.homeFouls ?? 0) + foulDelta.home, away: (m?.awayFouls ?? 0) + foulDelta.away };
+  const timeouts: Record<Side, number> = { home: m?.homeTimeouts ?? 0, away: m?.awayTimeouts ?? 0 };
+  for (const op of pending) {
+    if (op.kind === 'add' && op.event.type === 'TIMEOUT') timeouts[op.event.side] += 1;
+    if (op.kind === 'delete' && op.type === 'TIMEOUT' && op.side) timeouts[op.side] -= 1;
+  }
+  const is3x3 = gameType === 'HALF_COURT';
   const waiting = pendingCount(matchId);
 
   // Game clock, ticking on screen. When it runs out, stop it.
@@ -143,7 +150,7 @@ export default function ScorerConsolePage() {
   }
 
   function undo() {
-    if (!last || !canScore) return;
+    if (!last || !canUndo) return;
     if (myLast) {
       setMine((xs) => xs.slice(0, -1));
       if (cancel(myLast.idempotencyKey)) return; // never left this device
@@ -205,6 +212,7 @@ export default function ScorerConsolePage() {
                   <span className={clsx('text-[11px] font-semibold', fouls[s] >= bonus ? 'text-accent' : 'text-muted')}>
                     Fouls {fouls[s]}{fouls[s] >= bonus ? ' · Bonus' : ''}
                   </span>
+                  <span className="text-[11px] font-semibold text-muted">Timeouts {timeouts[s]}</span>
                 </div>
               ))}
               <div className="flex flex-col items-center gap-1.5">
@@ -244,6 +252,11 @@ export default function ScorerConsolePage() {
                   </>
                 )}
               </div>
+            )}
+            {is3x3 && !finalised && (
+              <p className="mx-4 mt-2 text-center text-xs font-semibold text-muted">
+                {period > periods ? 'Overtime: the first team to score 2 points wins.' : 'First to 21 wins. Tied at full time: overtime, first to 2 points.'}
+              </p>
             )}
             {!canScore && !finalised && (
               <p className="mx-4 mt-3 rounded-[12px] bg-raised px-3 py-2 text-center text-sm font-semibold text-muted">
@@ -313,7 +326,7 @@ export default function ScorerConsolePage() {
                   {last ? `${m[last.side].shortCode} · ${eventLabel(last.type, gameType)}${pointsFor(last.type, gameType) ? ` (+${pointsFor(last.type, gameType)})` : ''}` : 'No events yet'}
                 </span>
               </div>
-              <button onClick={undo} disabled={!last || !canScore} className="btn-ghost gap-1.5">
+              <button onClick={undo} disabled={!last || !canUndo} className="btn-ghost gap-1.5">
                 <UndoIcon width={18} height={18} /> Undo
               </button>
             </div>

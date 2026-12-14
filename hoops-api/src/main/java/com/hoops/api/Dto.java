@@ -67,8 +67,8 @@ public final class Dto {
      */
     public record DrawRequest(@Min(0) @Max(8) Integer pools, @Min(0) @Max(8) Integer perPool, @Min(0) @Max(16) Integer bestOthers,
                               Integer knockoutTeams, @Min(1) @Max(8) int courts, LocalTime firstGame,
-                              @Min(1) @Max(300) Integer slotMinutes, @Min(1) @Max(30) int roundGapDays,
-                              @NotNull LocalDate startDate, Map<String, String> poolOf) {}
+                              @Min(1) @Max(300) Integer slotMinutes, @Min(0) @Max(30) Integer roundGapDays,
+                              LocalDate startDate, Map<String, String> poolOf) {}
 
     public record PoolDto(String name, List<TeamRef> teams) {}
 
@@ -78,7 +78,7 @@ public final class Dto {
 
     /** Admin changes a match that hasn't started: when, where, and (optionally) who plays. */
     /** time: optional; fixtures are dated, not timed. */
-    public record EditMatch(@NotNull LocalDate date, LocalTime time, @NotBlank @Size(max = 40) String court,
+    public record EditMatch(LocalDate date, LocalTime time, @NotBlank @Size(max = 40) String court,
                             String homeTeamId, String awayTeamId) {}
 
     /** Admin edits a tournament's details. Age groups are edited separately. */
@@ -153,13 +153,14 @@ public final class Dto {
                            TeamRef away, int homeScore, int awayScore, int homeFouls, int awayFouls,
                            PeriodScores periodScores, String scorerId, String scorerName, int version,
                            Side walkoverWinner, String ageGroupId, String ageGroupName, boolean published,
-                           boolean clockRunning, Long clockRemainingMs, long periodMs) {
+                           boolean clockRunning, Long clockRemainingMs, long periodMs, int homeTimeouts, int awayTimeouts) {
 
         /** For public pages: who scores a match is visible to Admins only. */
         public MatchDto withoutScorerName() {
             return new MatchDto(id, tournamentId, tournamentName, round, stage, pool, bracketRound, court, scheduledAt, status,
                     period, clock, home, away, homeScore, awayScore, homeFouls, awayFouls, periodScores, scorerId, null,
-                    version, walkoverWinner, ageGroupId, ageGroupName, published, clockRunning, clockRemainingMs, periodMs);
+                    version, walkoverWinner, ageGroupId, ageGroupName, published, clockRunning, clockRemainingMs, periodMs,
+                    homeTimeouts, awayTimeouts);
         }
     }
 

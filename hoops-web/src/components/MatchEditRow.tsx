@@ -1,16 +1,8 @@
 import { useState } from 'react';
 import { useEditMatch } from '../api/hooks';
 import type { Match } from '../api/types';
-import { DateInput } from './DateInput';
 
-/** Local date (YYYY-MM-DD) and time (HH:mm) of a match, in the viewer's time zone. */
-function parts(iso: string): { date: string; time: string } {
-  const d = new Date(iso);
-  const two = (n: number) => String(n).padStart(2, '0');
-  return { date: `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`, time: `${two(d.getHours())}:${two(d.getMinutes())}` };
-}
-
-/** Admin edits a match that hasn't started: date, time, court and who plays. */
+/** Admin edits a match that hasn't started: court and who plays. */
 export function MatchEditRow({ tournamentId, m, teams, colSpan, onDone }: {
   tournamentId: string;
   m: Match;
@@ -20,8 +12,6 @@ export function MatchEditRow({ tournamentId, m, teams, colSpan, onDone }: {
   onDone: () => void;
 }) {
   const edit = useEditMatch(tournamentId);
-  const start = parts(m.scheduledAt);
-  const [date, setDate] = useState(start.date);
   const [court, setCourt] = useState(m.court);
   const [home, setHome] = useState(m.home.id);
   const [away, setAway] = useState(m.away.id);
@@ -34,13 +24,9 @@ export function MatchEditRow({ tournamentId, m, teams, colSpan, onDone }: {
           className="flex flex-wrap items-end gap-3 whitespace-normal"
           onSubmit={(e) => {
             e.preventDefault();
-            edit.mutate({ id: m.id, date, court: court.trim(), homeTeamId: home, awayTeamId: away }, { onSuccess: onDone });
+            edit.mutate({ id: m.id, court: court.trim(), homeTeamId: home, awayTeamId: away }, { onSuccess: onDone });
           }}
         >
-          <label className="flex w-40 flex-col gap-1 text-xs font-bold text-muted">
-            Date
-            <DateInput required value={date} onChange={setDate} aria-label="Match date" />
-          </label>
           <label className="flex w-28 flex-col gap-1 text-xs font-bold text-muted">
             Court
             <input className="input" required maxLength={40} value={court} onChange={(e) => setCourt(e.target.value)} />

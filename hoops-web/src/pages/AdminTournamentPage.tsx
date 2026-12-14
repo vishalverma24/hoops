@@ -9,7 +9,7 @@ import { DivisionFixtures } from '../components/DivisionFixtures';
 import { MatchEditRow } from '../components/MatchEditRow';
 import { TournamentScorers } from '../components/TournamentScorers';
 import { BackHeader, Kpi, QueryState, StatusPill } from '../components/ui';
-import { formatDate, formatDay, formatStamp, periodLabel } from '../lib/scoring';
+import { formatDate, formatStamp, periodLabel } from '../lib/scoring';
 
 /** Admin view of one tournament: registrations to approve, matches, scorer assignments. */
 export default function AdminTournamentPage() {
@@ -152,15 +152,15 @@ export default function AdminTournamentPage() {
                 <table className="num w-full whitespace-nowrap text-sm">
                   <thead>
                     <tr className="text-left text-xs font-bold uppercase tracking-wide text-muted">
-                      <th className="px-3 py-2.5">When</th><th className="px-3">Match</th><th className="px-3">Court</th>
+                      <th className="px-3 py-2.5">#</th><th className="px-3">Match</th><th className="px-3">Court</th>
                       <th className="px-3">Scorer</th><th className="px-3">Status</th><th className="px-3">Score</th><th className="px-3" />
                     </tr>
                   </thead>
                   <tbody>
-                    {data.matches.map((m) => (
+                    {data.matches.map((m, n) => (
                       <Fragment key={m.id}>
                       <tr className="border-t border-line">
-                        <td className="px-3 py-3">{formatDay(m.scheduledAt)}</td>
+                        <td className="px-3 py-3 text-muted">{n + 1}</td>
                         <td className="px-3 font-bold">
                           <span className="text-home">{m.home.name}</span> <span className="text-muted">vs</span> <span className="text-away">{m.away.name}</span>
                           <span className="block text-xs font-semibold text-muted">
