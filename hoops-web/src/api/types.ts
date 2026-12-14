@@ -549,6 +549,8 @@ export interface QualifierRow {
   ppg: number;
   plusMinusPerGame: number;
   how?: string | null;
+  /** Table points (win/loss points). */
+  points: number;
 }
 
 export interface Qualifiers {

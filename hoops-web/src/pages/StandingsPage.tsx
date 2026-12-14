@@ -51,7 +51,7 @@ function Table({ rows }: { rows: Standing[] }) {
 }
 
 /**
- * One leaderboard across all pools: pool winners ranked by points per game, then runners-up (if they go through),
+ * One leaderboard across all pools: pool winners ranked by points, then points per game, then +/- per game; then runners-up (if they go through),
  * then the best of the rest. The line shows who's in the knockout.
  */
 function QualifyingBoard({ q }: { q: Qualifiers }) {
@@ -61,7 +61,7 @@ function QualifyingBoard({ q }: { q: Qualifiers }) {
       <SectionTitle>Overall qualifying</SectionTitle>
       <p className="px-5 pb-2 text-xs text-muted">
         {q.poolsComplete ? 'Pools finished: these are the knockout seeds.' : 'Provisional: changes as pool games finish.'}{' '}
-        Pool {q.perPool === 1 ? 'winners' : `top ${q.perPool}`} ranked by points per game{q.bestOthers > 0 ? `, then the best ${q.bestOthers} of the rest` : ''}.
+        Pool {q.perPool === 1 ? 'winners' : `top ${q.perPool}`} ranked by points, then PPG, then +/-{q.bestOthers > 0 ? `, then the best ${q.bestOthers} of the rest` : ''}.
       </p>
       <div className="mx-3 overflow-x-auto md:mx-5">
         <table className="num w-full border-collapse text-sm">
@@ -73,7 +73,8 @@ function QualifyingBoard({ q }: { q: Qualifiers }) {
               <th className="px-1 py-2 text-left">Pool</th>
               <th className="hidden px-1 py-2 text-left sm:table-cell">Through as</th>
               <th className="px-1 py-2 text-right">W–L</th>
-              <th className="px-1 py-2 text-right text-accent" title="Points scored per game">PPG</th>
+              <th className="px-1 py-2 text-right text-accent" title="Table points">Pts</th>
+              <th className="px-1 py-2 text-right" title="Points scored per game">PPG</th>
               <th className="px-1 py-2 text-right" title="+/- per game">+/-</th>
             </tr>
           </thead>
@@ -87,7 +88,8 @@ function QualifyingBoard({ q }: { q: Qualifiers }) {
                 <td className="px-1 py-3">{r.pool ? `${r.pool}${r.poolRank}` : r.poolRank}</td>
                 <td className="hidden px-1 py-3 sm:table-cell">{r.how ?? 'Out'}</td>
                 <td className="px-1 py-3 text-right">{r.won}–{r.lost}</td>
-                <td className="px-1 py-3 text-right font-extrabold text-ink">{r.ppg.toFixed(1)}</td>
+                <td className="px-1 py-3 text-right font-extrabold text-ink">{r.points}</td>
+                <td className="px-1 py-3 text-right">{r.ppg.toFixed(1)}</td>
                 <td className={clsx('px-1 py-3 text-right font-bold', r.plusMinusPerGame >= 0 ? 'text-success' : 'text-live')}>
                   {r.plusMinusPerGame > 0 ? `+${r.plusMinusPerGame.toFixed(1)}` : r.plusMinusPerGame < 0 ? `−${Math.abs(r.plusMinusPerGame).toFixed(1)}` : '0.0'}
                 </td>

@@ -478,15 +478,16 @@ public class MatchService {
     }
 
     /**
-     * The combined qualifying leaderboard. Pools: every pool winner (ranked by points per game, then +/- per game),
-     * then every runner-up the same way, down to the places that qualify; then the best of the rest (pool place first,
-     * then points per game). League: the one table. Everyone else follows, so the cut line shows.
+     * The combined qualifying leaderboard. Pools: every pool winner (ranked by points, then points per game, then +/- per
+     * game), then every runner-up the same way, down to the places that qualify; then the best of the rest (pool place
+     * first, then the same order). League: the one table. Everyone else follows, so the cut line shows.
      */
     private List<QualifierRow> qualifyingRows(Tournament t, AgeGroup g, DrawSetup setup) {
         List<StandingDto> table = standings.standings(t, g);
-        Comparator<StandingDto> byPpg = Comparator.comparingDouble(StandingDto::ppg).reversed()
-                .thenComparing(Comparator.comparingDouble(StandingDto::plusMinusPerGame).reversed())
-                .thenComparing(Comparator.comparingInt(StandingDto::points).reversed());
+        // Same order as the pool tables: points first, then points per game, then +/- per game.
+        Comparator<StandingDto> byPpg = Comparator.comparingInt(StandingDto::points).reversed()
+                .thenComparing(Comparator.comparingDouble(StandingDto::ppg).reversed())
+                .thenComparing(Comparator.comparingDouble(StandingDto::plusMinusPerGame).reversed());
         List<StandingDto> ordered = new ArrayList<>();
         List<String> how = new ArrayList<>();
         int qualify;
@@ -511,7 +512,7 @@ public class MatchService {
             StandingDto r = ordered.get(i);
             Integer s = how.get(i) != null && seed < qualify ? ++seed : null;
             out.add(new QualifierRow(s, r.teamId(), r.teamName(), r.pool(), r.rank(), r.played(), r.won(), r.lost(),
-                    r.pointsFor(), r.pointsAgainst(), r.ppg(), r.plusMinusPerGame(), s == null ? null : how.get(i)));
+                    r.pointsFor(), r.pointsAgainst(), r.ppg(), r.plusMinusPerGame(), s == null ? null : how.get(i), r.points()));
         }
         return out;
     }

@@ -200,7 +200,8 @@ public final class Dto {
      * how: "Pool winner", "Pool 2nd", ..., "Best of rest", or null when out.
      */
     public record QualifierRow(Integer seed, String teamId, String teamName, String pool, int poolRank, int played, int won,
-                               int lost, int pointsFor, int pointsAgainst, double ppg, double plusMinusPerGame, String how) {}
+                               int lost, int pointsFor, int pointsAgainst, double ppg, double plusMinusPerGame, String how,
+                               int points) {}
 
     /** poolsComplete: every pool game is final (until then the board is provisional). qualify: knockout places. */
     public record QualifiersDto(boolean poolsComplete, int qualify, int perPool, int bestOthers, List<QualifierRow> rows) {}
