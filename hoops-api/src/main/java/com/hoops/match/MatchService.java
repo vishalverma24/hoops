@@ -749,8 +749,8 @@ public class MatchService {
 
     /**
      * Editing the knockout draw: putting a team into this game moves the team it replaces into the new team's old
-     * place in the same round (another game, or its bye), so every team stays in the bracket once. A team from outside
-     * the round may only come into the first round: it takes over the replaced team's seed.
+     * place in the same round (another game, or its bye), so every team stays in the bracket once. Only qualified
+     * teams (seeded) can be picked.
      */
     private void swapIntoKnockout(Match m, Side side, Team incoming) {
         Team outgoing = m.team(side);
@@ -771,7 +771,11 @@ public class MatchService {
         if (m.getBracketRound() != 1) {
             throw ApiException.badRequest(incoming.getName() + " isn't in the " + m.getRound() + ": pick a team from this round");
         }
-        // A bye, or a team that didn't qualify: swap seeds, so the bye (if any) goes to the replaced team.
+        // Only qualified teams (they have a seed) can be in the knockout.
+        if (incoming.getSeed() == null) {
+            throw ApiException.badRequest(incoming.getName() + " didn't qualify for the knockout");
+        }
+        // The picked team had a bye: swap seeds, so the bye goes to the replaced team.
         Integer seed = incoming.getSeed();
         incoming.setSeed(outgoing.getSeed());
         outgoing.setSeed(seed);

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useEditMatch } from '../api/hooks';
+import { useEditMatch, useQualifiers } from '../api/hooks';
 import type { Match } from '../api/types';
 
 /** Admin edits a match that hasn't started: court and who plays. */
@@ -12,10 +12,16 @@ export function MatchEditRow({ tournamentId, m, teams, colSpan, onDone }: {
   onDone: () => void;
 }) {
   const edit = useEditMatch(tournamentId);
+  // Knockout games: only teams that qualified from the pools (they have a seed). A straight knockout has no
+  // qualifying table: every approved team is in it.
+  const knockout = m.stage === 'KNOCKOUT';
+  const qualifiers = useQualifiers(tournamentId, m.ageGroupId ?? null, knockout);
+  const qualified = new Set((qualifiers.data?.rows ?? []).filter((r) => r.seed != null).map((r) => r.teamId));
+  const choices = knockout && qualified.size > 0 ? teams.filter((x) => qualified.has(x.id)) : teams;
   const [court, setCourt] = useState(m.court);
   const [home, setHome] = useState(m.home.id);
   const [away, setAway] = useState(m.away.id);
-  const options = teams.some((x) => x.id === m.home.id) ? teams : [{ id: m.home.id, name: m.home.name }, { id: m.away.id, name: m.away.name }, ...teams];
+  const options = choices.some((x) => x.id === m.home.id) ? choices : [{ id: m.home.id, name: m.home.name }, { id: m.away.id, name: m.away.name }, ...choices];
 
   return (
     <tr className="bg-raised/60">
@@ -46,7 +52,7 @@ export function MatchEditRow({ tournamentId, m, teams, colSpan, onDone }: {
           <button className="btn-primary" disabled={edit.isPending || home === away}>{edit.isPending ? 'Saving…' : 'Save'}</button>
           {m.stage === 'KNOCKOUT' && (
             <p className="w-full text-xs text-muted">
-              Knockout draw: the team you replace swaps into the picked team's place (its game, or its bye), so every team stays in the bracket once.
+              Knockout draw: only qualified teams are listed. The team you replace swaps into the picked team's place (its game, or its bye), so every team stays in the bracket once.
             </p>
           )}
           <button type="button" className="btn-ghost" onClick={onDone}>Cancel</button>
