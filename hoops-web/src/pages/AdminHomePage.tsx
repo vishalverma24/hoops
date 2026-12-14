@@ -1,7 +1,7 @@
 import clsx from 'clsx';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useTournaments } from '../api/hooks';
-import { GAME_TYPE_LABEL, FORMAT_LABEL } from '../api/types';
+import { GAME_TYPE_LABEL } from '../api/types';
 import { AdminPlayers } from '../components/AdminPlayers';
 import { AdminUsers } from '../components/AdminUsers';
 import { QueryState, StatusPill, tournamentPill } from '../components/ui';
@@ -47,7 +47,7 @@ export default function AdminHomePage() {
               {data?.map((t) => (
                 <tr key={t.id} className="border-t border-line">
                   <td className="px-4 py-3.5 font-bold">{t.name}</td>
-                  <td className="px-4">{GAME_TYPE_LABEL[t.gameType]} · {FORMAT_LABEL[t.format]}</td>
+                  <td className="px-4">{GAME_TYPE_LABEL[t.gameType]}</td>
                   <td className="px-4">{formatDateRange(t.startDate, t.endDate)}</td>
                   <td className="px-4">{t.teamCount}/{t.maxTeams}</td>
                   <td className="px-4"><StatusPill status={tournamentPill(t)} label={t.registrationOpen ? 'Open' : undefined} /></td>

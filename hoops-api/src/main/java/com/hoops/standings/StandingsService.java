@@ -65,9 +65,16 @@ public class StandingsService {
         return x == null ? g == null : g != null && x.getId().equals(g.getId());
     }
 
+    /** League, knockout or both for one category: chosen at its draw, else the tournament's default. */
+    public TournamentFormat formatOf(Tournament t, AgeGroup g) {
+        return drawSetups.findByTournamentId(t.getId()).stream().filter(x -> inGroup(x.getAgeGroup(), g)).findFirst()
+                .map(com.hoops.match.DrawSetup::getFormat).filter(java.util.Objects::nonNull).orElse(t.getFormat());
+    }
+
     /** Table of one competition: an age group, or the whole tournament when g is null. */
     public List<StandingDto> standings(Tournament t, AgeGroup g) {
-        if (t.getFormat() == TournamentFormat.KNOCKOUT) return List.of();
+        TournamentFormat format = formatOf(t, g);
+        if (format == TournamentFormat.KNOCKOUT) return List.of();
 
         List<Team> approved = teams.findByTournamentIdAndStatusOrderByCreatedAt(t.getId(), RegistrationStatus.APPROVED).stream()
                 .filter(x -> inGroup(x.getAgeGroup(), g)).toList();
@@ -82,11 +89,11 @@ public class StandingsService {
 
         // Who qualifies comes from the Admin's draw settings (League: top N; pools: top N of each), else the suggestion.
         var setup = drawSetups.findByTournamentId(t.getId()).stream().filter(x -> inGroup(x.getAgeGroup(), g)).findFirst();
-        int perPool = setup.map(x -> t.getFormat() == TournamentFormat.LEAGUE ? x.getKnockoutTeams() : x.getPerPool())
-                .orElse(ScheduleGenerator.plan(t.getFormat(), approved.size()).qualifiersPerPool());
+        int perPool = setup.map(x -> format == TournamentFormat.LEAGUE ? x.getKnockoutTeams() : x.getPerPool())
+                .orElse(ScheduleGenerator.plan(format, approved.size()).qualifiersPerPool());
         // Pools show once the draw is published (a draft is for Admins only).
         boolean published = games.stream().anyMatch(Match::isPublished);
-        boolean pooled = t.getFormat() == TournamentFormat.LEAGUE_KNOCKOUT && published && approved.stream().anyMatch(x -> x.getPool() != null);
+        boolean pooled = format == TournamentFormat.LEAGUE_KNOCKOUT && published && approved.stream().anyMatch(x -> x.getPool() != null);
         if (!pooled) return StandingsCalculator.compute(infos(approved), results, win, loss, perPool, null);
 
 
@@ -125,7 +132,7 @@ public class StandingsService {
                 continue;
             }
             // League only: the table decides once every game is played.
-            boolean done = t.getFormat() == TournamentFormat.LEAGUE && !games.isEmpty()
+            boolean done = formatOf(t, g) == TournamentFormat.LEAGUE && !games.isEmpty()
                     && games.stream().allMatch(m -> m.getStatus() == MatchStatus.FINAL);
             List<StandingDto> table = done ? standings(t, g) : List.of();
             TeamRef first = table.size() > 0 ? new TeamRef(table.get(0).teamId(), table.get(0).teamName(), null) : null;

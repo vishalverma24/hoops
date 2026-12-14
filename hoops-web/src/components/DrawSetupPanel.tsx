@@ -1,27 +1,52 @@
 import { useState } from 'react';
 import { useGenerateSchedule, usePreviewDraw } from '../api/hooks';
-import { KNOCKOUT_SIZES, type Division, type DrawPreview, type DrawRequest, type Tournament } from '../api/types';
+import { FORMAT_LABEL, KNOCKOUT_SIZES, type Division, type DrawPreview, type DrawRequest, type Tournament, type TournamentFormat } from '../api/types';
 
 const ROUND_NAME: Record<number, string> = { 2: 'Final', 4: 'Semi-final', 8: 'Quarter-final', 16: 'Round of 16', 32: 'Round of 32' };
 
+const FORMAT_HINT: Record<TournamentFormat, string> = {
+  LEAGUE: 'Everyone plays everyone in one table; the top teams then play a knockout.',
+  KNOCKOUT: 'Straight bracket from the first game; the top seeds get byes if needed.',
+  LEAGUE_KNOCKOUT: 'Pools play round robin; the best of each pool (and the best of the rest) go to the knockout.',
+};
+
+/** Sensible starting settings for a format and this many teams. */
+function defaults(format: TournamentFormat, teams: number, courts: number): DrawRequest {
+  const sizes = [...KNOCKOUT_SIZES].sort((a, b) => b - a);
+  const fit = (n: number) => sizes.find((x) => x <= n) ?? 4;
+  if (format === 'KNOCKOUT') return { format, courts };
+  if (format === 'LEAGUE') return { format, courts, knockoutTeams: fit(Math.min(teams, 8)) };
+  const pools = Math.max(1, Math.round(teams / 4));
+  const ko = fit(Math.max(4, pools * 2));
+  const perPool = Math.max(1, Math.floor(ko / pools));
+  return { format, courts, pools, perPool, bestOthers: Math.max(0, ko - pools * perPool), knockoutTeams: ko };
+}
+
 /**
- * Admin sets up one competition's draw: pools and who qualifies (League + Knockout), knockout size, and the schedule.
+ * Admin sets up one category's draw, after registration: the format (league, knockout or both), pools and who
+ * qualifies, knockout size, and courts.
  * Preview shows a random pool draw; any team can be moved to another pool before confirming.
  */
 export function DrawSetupPanel({ tournament, d, onClose }: { tournament: Tournament; d: Division; onClose: () => void }) {
-  const format = tournament.format;
+  const [format, setFormat] = useState<TournamentFormat>(d.format ?? tournament.format);
   const pooled = format === 'LEAGUE_KNOCKOUT';
   const group = d.ageGroupId ?? null;
   const preview = usePreviewDraw(tournament.id);
   const draw = useGenerateSchedule(tournament.id);
 
   const [s, setS] = useState<DrawRequest>(() => ({
+    format,
     pools: pooled ? d.plan.pools || 2 : undefined,
     perPool: pooled ? d.plan.qualifiersPerPool || 2 : undefined,
     bestOthers: pooled ? 0 : undefined,
     knockoutTeams: format === 'KNOCKOUT' ? undefined : (format === 'LEAGUE' ? d.plan.qualifiersPerPool : d.plan.bracketSize) || 8,
     courts: tournament.courts ?? 2,
   }));
+  function chooseFormat(f: TournamentFormat) {
+    setFormat(f);
+    setS(defaults(f, d.plan.teams, s.courts));
+    setResult(null);
+  }
   const [result, setResult] = useState<DrawPreview | null>(null);
   const [previewedFor, setPreviewedFor] = useState('');
 
@@ -47,6 +72,21 @@ export function DrawSetupPanel({ tournament, d, onClose }: { tournament: Tournam
   return (
     <div className="flex flex-col gap-4 rounded-[12px] border border-accent/40 bg-accent-soft/40 p-4">
       <h4 className="text-[15px] font-extrabold">Set up the draw{d.ageGroupId ? ` · ${d.name}` : ''}</h4>
+
+      <fieldset className="flex flex-col gap-2">
+        <legend className="mb-2 text-[13px] font-bold text-muted">Format for {d.ageGroupId ? d.name : 'this tournament'} · {d.plan.teams} approved teams</legend>
+        <div role="radiogroup" className="flex flex-wrap gap-2">
+          {(Object.keys(FORMAT_LABEL) as TournamentFormat[]).map((f) => (
+            <button key={f} type="button" role="radio" aria-checked={format === f} onClick={() => chooseFormat(f)}
+              className={format === f
+                ? 'rounded-full border border-accent bg-accent px-3.5 py-1.5 text-sm font-bold text-accent-on'
+                : 'rounded-full border border-line bg-surface px-3.5 py-1.5 text-sm font-bold text-muted hover:text-ink'}>
+              {FORMAT_LABEL[f]}
+            </button>
+          ))}
+        </div>
+        <p className="text-xs text-muted">{FORMAT_HINT[format]}</p>
+      </fieldset>
 
       {pooled && (
         <fieldset className="flex flex-col gap-3">

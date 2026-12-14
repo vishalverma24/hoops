@@ -4,17 +4,11 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { useAdminTournament, useCreateTournament, useUpdateTournament } from '../api/hooks';
 import { AgeGroupsEditor } from '../components/AgeGroupsEditor';
 import clsx from 'clsx';
-import { categoryName, defaultAgeGroups, FORMAT_LABEL, GENDER_LABEL, type Gender, GAME_TYPE_LABEL, type GameType, type NewTournament, type Tournament, type TournamentFormat } from '../api/types';
+import { categoryName, defaultAgeGroups, GENDER_LABEL, type Gender, GAME_TYPE_LABEL, type GameType, type NewTournament, type Tournament } from '../api/types';
 import { DEFAULT_RULES } from '../lib/scoring';
 import { BackHeader, QueryState } from '../components/ui';
 
 const addDays = (d: number) => new Date(Date.now() + d * 864e5).toISOString().slice(0, 10);
-
-const FORMAT_HELP: Record<TournamentFormat, string> = {
-  LEAGUE: 'One table, everyone plays everyone once. Top 8 then play the quarter-final, semi-final and final.',
-  KNOCKOUT: 'Single elimination through quarter-final, semi-final and final. Top seeds get byes if the count is not 8, 16, 32…',
-  LEAGUE_KNOCKOUT: '4 pools, then the top 2 of each pool play the quarter-final, semi-final and final.',
-};
 
 const COURT_HELP: Record<GameType, string> = {
   FULL_COURT: '5 on court · 4 periods',
@@ -73,7 +67,7 @@ function TournamentForm({ edit }: { edit?: { tournament: Tournament; drawn: bool
   const create = useCreateTournament();
   const update = useUpdateTournament(edit?.tournament.id ?? '');
   const navigate = useNavigate();
-  const locked = !!edit?.drawn; // court and format are fixed once fixtures are drawn
+  const locked = !!edit?.drawn; // the court type is fixed once fixtures are drawn
   const saving = create.isPending || update.isPending;
   const saveError = (create.error ?? update.error) as Error | null;
 
@@ -113,7 +107,7 @@ function TournamentForm({ edit }: { edit?: { tournament: Tournament; drawn: bool
     <div className="mx-auto max-w-2xl">
       {edit ? (
         <BackHeader to={`/admin/t/${edit.tournament.id}`} title={`Edit · ${edit.tournament.name}`}
-          subtitle={locked ? 'Fixtures are drawn: court and format are fixed. Rule changes apply to games from now on.' : 'Changes show up for everyone straight away.'} />
+          subtitle={locked ? 'Fixtures are drawn: the court type is fixed. Rule changes apply to games from now on.' : 'Changes show up for everyone straight away.'} />
       ) : (
         <BackHeader to="/admin" title="New tournament" subtitle="Players can register as soon as it's created." />
       )}
@@ -151,11 +145,6 @@ function TournamentForm({ edit }: { edit?: { tournament: Tournament; drawn: bool
             </div>
           </fieldset>
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Format" hint={FORMAT_HELP[f.format]}>
-              <select className="input" disabled={locked} value={f.format} onChange={(e) => set('format', e.target.value as TournamentFormat)}>
-                {(Object.keys(FORMAT_LABEL) as TournamentFormat[]).map((k) => <option key={k} value={k}>{FORMAT_LABEL[k]}</option>)}
-              </select>
-            </Field>
             <Field label="Venue">
               <input className="input" required value={f.venue} onChange={(e) => set('venue', e.target.value)} placeholder="Andheri Sports Complex" />
             </Field>

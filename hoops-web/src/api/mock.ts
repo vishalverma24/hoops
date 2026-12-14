@@ -220,7 +220,7 @@ export function createTournament(input: NewTournament): Tournament {
   const id = db.tournaments.some((t) => t.id === base) ? `${base}-${Date.now() % 1000}` : base;
   const shortCode = input.name.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase() || 'T';
   const t: Tournament = {
-    ...input, id, shortCode, status: 'PUBLISHED', teamCount: 0, registrationOpen: true, progressLabel: 'Registration open',
+    ...input, format: input.format ?? 'LEAGUE_KNOCKOUT', id, shortCode, status: 'PUBLISHED', teamCount: 0, registrationOpen: true, progressLabel: 'Registration open',
     ageGroups: input.ageGroups.map((g, i) => ({ id: `${id}-g${i}`, name: g.name, bornOnOrAfter: g.bornOnOrAfter ?? null })),
   };
   db.tournaments.unshift(t);
@@ -298,6 +298,7 @@ export function adminDashboard(tournamentId: string): AdminTournamentDashboard |
         name: g?.name ?? tournament.name,
         bornOnOrAfter: g?.bornOnOrAfter ?? null,
         plan: mockPlan(tournament.format, teams),
+        format: tournament.format,
         next: mine.length === 0
           ? { action: 'DRAW' as const, label: 'Draw fixtures', hint: 'Closes registration and draws the fixtures from the approved teams.' }
           : { action: 'NONE' as const, label: '', hint: '' },

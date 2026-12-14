@@ -2,7 +2,7 @@ import { Fragment, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useAdminTournament, useAssignScorer, useDecideRegistration, useSetRegistrationOpen, useUpdateAgeGroup, useWalkover } from '../api/hooks';
 import { downloadFixturesPdf } from '../lib/fixturesPdf';
-import { FORMAT_LABEL, GAME_TYPE_LABEL, type Match, type Registration, type Tournament } from '../api/types';
+import { GAME_TYPE_LABEL, type Match, type Registration, type Tournament } from '../api/types';
 import { AgeGroupsEditor } from '../components/AgeGroupsEditor';
 import { DeleteTournament } from '../components/DeleteTournament';
 import { DivisionFixtures } from '../components/DivisionFixtures';
@@ -56,7 +56,7 @@ export default function AdminTournamentPage() {
             <div className="flex flex-col gap-0.5">
               <h2 className="text-base font-extrabold">Fixtures</h2>
               <span className="text-xs text-muted">
-                {GAME_TYPE_LABEL[data.tournament.gameType]} · {FORMAT_LABEL[data.tournament.format]}
+                {GAME_TYPE_LABEL[data.tournament.gameType]}
                 {data.divisions.length > 1 && ` · ${data.divisions.length} age groups, each its own competition`}
               </span>
             </div>

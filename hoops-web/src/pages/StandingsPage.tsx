@@ -133,10 +133,13 @@ export default function StandingsPage() {
   const matches = { ...allMatches, data: allMatches.data?.filter((m) => !group || m.ageGroupId === group) };
   const rows = standings.data ?? [];
   const pools = [...new Set(rows.map((s) => s.pool).filter((p): p is string => !!p))].sort();
-  const isKnockout = tournament.format === 'KNOCKOUT';
+  // Each category has its own format (chosen at its draw).
+  const category = tournament.ageGroups.find((g) => g.id === group);
+  const format = (tournament.ageGroups.length ? category?.format : tournament.format) ?? null;
+  const isKnockout = format === 'KNOCKOUT';
   const hasBracket = (matches.data ?? []).some((m) => m.stage === 'KNOCKOUT');
   const qualifying = rows.filter((s) => s.qualifies).length;
-  const qualifiers = useQualifiers(tournament.id, group, tournament.format === 'LEAGUE_KNOCKOUT');
+  const qualifiers = useQualifiers(tournament.id, group, format === 'LEAGUE_KNOCKOUT');
   const board = pools.length > 1 && qualifiers.data && qualifiers.data.rows.length > 0 ? qualifiers.data : null;
 
   return (

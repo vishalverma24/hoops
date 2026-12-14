@@ -43,8 +43,9 @@ public final class Dto {
                                 String progressLabel, List<AgeGroupDto> ageGroups, int courts, Long prizePool) {}
 
     /** maxTeams: this category's limit (null = the tournament's); teamCount: approved teams in it. */
+    /** format: league / knockout / both, set when this category is drawn; null until then. */
     public record AgeGroupDto(String id, String name, LocalDate bornOnOrAfter, Gender gender, Integer maxTeams, long teamCount,
-                              boolean registrationOpen) {}
+                              boolean registrationOpen, TournamentFormat format) {}
 
     /** bornOnOrAfter: players must be born on or after this date; null = no limit, e.g. Senior. */
     /** registrationOpen: null = leave as is (new categories start open). */
@@ -52,7 +53,7 @@ public final class Dto {
                                 @Min(2) @Max(64) Integer maxTeams, Boolean registrationOpen) {}
 
     public record NewTournament(@NotBlank @Size(min = 3, max = 80) String name, GameType gameType,
-                                @NotNull TournamentFormat format,
+                                TournamentFormat format,
                                 @NotNull LocalDate startDate, @NotNull LocalDate endDate,
                                 @NotBlank @Size(max = 120) String venue, @Min(8) @Max(64) int maxTeams,
                                 LocalDate registrationDeadline, @Valid @NotNull TournamentRules rules,
@@ -68,7 +69,7 @@ public final class Dto {
     public record DrawRequest(@Min(0) @Max(8) Integer pools, @Min(0) @Max(8) Integer perPool, @Min(0) @Max(16) Integer bestOthers,
                               Integer knockoutTeams, @Min(1) @Max(8) int courts, LocalTime firstGame,
                               @Min(1) @Max(300) Integer slotMinutes, @Min(0) @Max(30) Integer roundGapDays,
-                              LocalDate startDate, Map<String, String> poolOf) {}
+                              LocalDate startDate, Map<String, String> poolOf, TournamentFormat format) {}
 
     public record PoolDto(String name, List<TeamRef> teams) {}
 
@@ -83,7 +84,7 @@ public final class Dto {
 
     /** Admin edits a tournament's details. Age groups are edited separately. */
     public record UpdateTournament(@NotBlank @Size(min = 3, max = 80) String name, GameType gameType,
-                                   @NotNull TournamentFormat format,
+                                   TournamentFormat format,
                                    @NotNull LocalDate startDate, @NotNull LocalDate endDate,
                                    @NotBlank @Size(max = 120) String venue, @Min(8) @Max(64) int maxTeams,
                                    LocalDate registrationDeadline, @Valid @NotNull TournamentRules rules,
@@ -228,7 +229,9 @@ public final class Dto {
 
     /** scorers: who can be assigned (this tournament's scorers + Admins). tournamentScorers: added to this tournament. */
     /** One competition: an age group, or the whole tournament when it has none (ageGroupId null). */
-    public record DivisionDto(String ageGroupId, String name, LocalDate bornOnOrAfter, SchedulePlanDto plan, ScheduleStateDto next) {}
+    /** format: this category's (chosen at the draw; before that, the suggested default). */
+    public record DivisionDto(String ageGroupId, String name, LocalDate bornOnOrAfter, SchedulePlanDto plan, ScheduleStateDto next,
+                              TournamentFormat format) {}
 
     public record AdminDashboardDto(TournamentDto tournament, KpisDto kpis, List<MatchDto> matches,
                                     List<RegistrationDto> registrations, List<ScorerDto> scorers,

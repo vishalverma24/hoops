@@ -33,10 +33,12 @@ public class TournamentService {
     private final TeamRepository teams;
     private final TeamMemberRepository members;
     private final MatchRepository matches;
+    private final com.hoops.match.DrawSetupRepository drawSetups;
 
     public TournamentService(TournamentRepository tournaments, TeamRepository teams, TeamMemberRepository members,
-                             MatchRepository matches) {
+                             MatchRepository matches, com.hoops.match.DrawSetupRepository drawSetups) {
         this.tournaments = tournaments;
+        this.drawSetups = drawSetups;
         this.teams = teams;
         this.members = members;
         this.matches = matches;
@@ -59,7 +61,7 @@ public class TournamentService {
         return new TournamentDto(t.getId().toString(), t.getName(), t.getShortCode(), t.getGameType(), t.getFormat(), t.getStatus(),
                 t.getStartDate(), t.getEndDate(), t.getVenue(), teamCount, t.getMaxTeams(), t.isRegistrationOpen(),
                 t.getRegistrationDeadline(), t.getRules(), progressLabel(t),
-                t.getAgeGroups().stream().map(g -> ageGroupDto(g, approvedIn(t, g))).toList(), t.getCourts(), t.getPrizePool());
+                t.getAgeGroups().stream().map(g -> ageGroupDto(g, approvedIn(t, g), formatOf(t, g))).toList(), t.getCourts(), t.getPrizePool());
     }
 
     private long approvedIn(Tournament t, AgeGroup g) {
@@ -68,13 +70,24 @@ public class TournamentService {
                 .count();
     }
 
+    /** League / knockout / both, once this category has been drawn; null before. */
+    private TournamentFormat formatOf(Tournament t, AgeGroup g) {
+        return drawSetups.findByTournamentId(t.getId()).stream()
+                .filter(x -> x.getAgeGroup() != null && x.getAgeGroup().getId().equals(g.getId()))
+                .findFirst().map(com.hoops.match.DrawSetup::getFormat).orElse(null);
+    }
+
     public static AgeGroupDto ageGroupDto(AgeGroup g) {
-        return ageGroupDto(g, 0);
+        return ageGroupDto(g, 0, null);
     }
 
     public static AgeGroupDto ageGroupDto(AgeGroup g, long teamCount) {
+        return ageGroupDto(g, teamCount, null);
+    }
+
+    public static AgeGroupDto ageGroupDto(AgeGroup g, long teamCount, TournamentFormat format) {
         return g == null ? null : new AgeGroupDto(g.getId().toString(), g.getName(), g.getBornOnOrAfter(),
-                g.getGender(), g.getMaxTeams(), teamCount, g.isRegistrationOpen());
+                g.getGender(), g.getMaxTeams(), teamCount, g.isRegistrationOpen(), format);
     }
 
     private static AgeGroup newGroup(Tournament t, AgeGroupInput in, int sort) {
@@ -128,7 +141,8 @@ public class TournamentService {
         t.setName(in.name().trim());
         t.setShortCode(shortCode(in.name()));
         t.setGameType(in.gameType() == null ? GameType.FULL_COURT : in.gameType());
-        t.setFormat(in.format());
+        // The format is chosen per category at the draw; this is only the default suggestion.
+        t.setFormat(in.format() == null ? TournamentFormat.LEAGUE_KNOCKOUT : in.format());
         t.setStatus(TournamentStatus.PUBLISHED);
         t.setStartDate(in.startDate());
         t.setEndDate(in.endDate());
@@ -171,8 +185,8 @@ public class TournamentService {
         GameType gameType = in.gameType() == null ? t.getGameType() : in.gameType();
         validate(in.startDate(), in.endDate(), in.registrationDeadline(), gameType, in.rules());
         boolean drawn = matches.countByTournamentId(id) > 0;
-        if (drawn && (gameType != t.getGameType() || in.format() != t.getFormat())) {
-            throw ApiException.conflict("Court and format can't change once the fixtures are drawn");
+        if (drawn && gameType != t.getGameType()) {
+            throw ApiException.conflict("Court type can't change once the fixtures are drawn");
         }
         List<Team> approved = teams.findByTournamentIdOrderByName(id).stream()
                 .filter(x -> x.getStatus() == RegistrationStatus.APPROVED)
@@ -191,7 +205,7 @@ public class TournamentService {
             t.setShortCode(shortCode(name));
         }
         t.setGameType(gameType);
-        t.setFormat(in.format());
+        if (in.format() != null && !drawn) t.setFormat(in.format());
         t.setStartDate(in.startDate());
         t.setEndDate(in.endDate());
         t.setVenue(in.venue().trim());

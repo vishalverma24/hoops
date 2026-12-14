@@ -21,7 +21,9 @@ export default function TournamentOverviewPage() {
 
   const facts: [string, string][] = [
     ['Court', GAME_TYPE_LABEL[t.gameType]],
-    ['Format', FORMAT_LABEL[t.format]],
+    ['Format', t.ageGroups.length
+      ? t.ageGroups.map((g) => `${g.name}: ${g.format ? FORMAT_LABEL[g.format] : 'after registration'}`).join(' · ')
+      : t.status === 'PUBLISHED' && t.registrationOpen ? 'Decided after registration' : FORMAT_LABEL[t.format]],
     ['Dates', formatDateRange(t.startDate, t.endDate)],
     ['Venue', t.venue],
     ['Courts', String(t.courts ?? 2)],

@@ -84,6 +84,8 @@ export interface AgeGroup {
   teamCount?: number;
   /** Captains can register in this category (the tournament-wide switch must be open too). */
   registrationOpen?: boolean;
+  /** League / knockout / both: set when this category is drawn; absent until then. */
+  format?: TournamentFormat | null;
 }
 
 export interface AgeGroupInput {
@@ -143,7 +145,8 @@ export function fitsAgeGroup(g: { bornOnOrAfter?: string | null } | undefined, d
 export interface NewTournament {
   name: string;
   gameType: GameType;
-  format: TournamentFormat;
+  /** Chosen per category at the draw (after registration); this is only a default. */
+  format?: TournamentFormat;
   startDate: string;
   endDate: string;
   venue: string;
@@ -464,6 +467,8 @@ export interface DrawRequest {
   startDate?: string;
   /** teamId → pool letter, from the preview (omit for a random draw). */
   poolOf?: Record<string, string>;
+  /** League, knockout or both for this category. */
+  format?: TournamentFormat;
 }
 
 export interface DrawPreview {
@@ -498,6 +503,8 @@ export interface Division {
   bornOnOrAfter?: string | null;
   plan: SchedulePlan;
   next: ScheduleState;
+  /** This category's format: chosen at its draw; before that, the suggested default. */
+  format: TournamentFormat;
 }
 
 export interface SchedulePlan {

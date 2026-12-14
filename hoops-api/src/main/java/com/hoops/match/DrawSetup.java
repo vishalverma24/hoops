@@ -2,6 +2,7 @@ package com.hoops.match;
 
 import com.hoops.tournament.AgeGroup;
 import com.hoops.tournament.Tournament;
+import com.hoops.tournament.TournamentFormat;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -32,6 +33,10 @@ public class DrawSetup {
     /** Null when the tournament has no age groups. */
     @ManyToOne
     private AgeGroup ageGroup;
+
+    /** League, knockout or both, chosen for this category at the draw; null = the tournament's (older draws). */
+    @jakarta.persistence.Enumerated(jakarta.persistence.EnumType.STRING)
+    private TournamentFormat format;
 
     private int pools;
     private int perPool;

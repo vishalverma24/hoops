@@ -1,7 +1,7 @@
 import clsx from 'clsx';
 import { Link, NavLink, Outlet, useOutletContext, useParams } from 'react-router-dom';
 import { useMyRegistrations, useTournament } from '../api/hooks';
-import { FORMAT_LABEL, type Registration, type Tournament } from '../api/types';
+import { type Registration, type Tournament } from '../api/types';
 import { useAuth } from '../auth/AuthContext';
 import { formatDateRange } from '../lib/scoring';
 import { BackIcon } from './Icons';
@@ -52,7 +52,7 @@ export default function TournamentLayout() {
                   <StatusPill status={tournamentPill(tournament)} />
                 </div>
                 <span className="text-[13px] text-muted">
-                  {tournament.gameType === 'HALF_COURT' ? '3x3 · ' : ''}{FORMAT_LABEL[tournament.format]} · {formatDateRange(tournament.startDate, tournament.endDate)} · {tournament.venue}
+                  {tournament.gameType === 'HALF_COURT' ? '3x3 · ' : 'Full court · '}{formatDateRange(tournament.startDate, tournament.endDate)} · {tournament.venue}
                 </span>
               </div>
               {role === 'ADMIN' && (
