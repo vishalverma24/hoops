@@ -28,14 +28,9 @@ function teamName(name: string, ageGroupName?: string | null): string {
   const stripped = (name.slice(0, i) + name.slice(i + ageGroupName.length)).replace(/\s{2,}/g, ' ').replace(/^[\s·-]+|[\s·-]+$/g, '');
   return stripped || name;
 }
+/** Only scoring (+1 +2 +3), fouls and timeouts are recorded. */
 const SMALL: { type: EventType; label: string; danger?: boolean }[] = [
-  { type: 'MISS', label: 'Miss' },
   { type: 'FOUL', label: 'Foul', danger: true },
-  { type: 'REBOUND', label: 'Rebound' },
-  { type: 'ASSIST', label: 'Assist' },
-  { type: 'TURNOVER', label: 'Turnover' },
-  { type: 'STEAL', label: 'Steal' },
-  { type: 'BLOCK', label: 'Block' },
   { type: 'TIMEOUT', label: 'Timeout' },
 ];
 
@@ -152,7 +147,8 @@ export default function ScorerConsolePage() {
       period,
       clock: clockMs == null ? undefined : formatClock(clockMs),
       createdAt: new Date().toISOString(),
-      ...(player && type !== 'TIMEOUT'
+      // Baskets go to the picked player; so do fouls, except in 3x3 where only team fouls are kept.
+      ...(player && (type !== 'TIMEOUT' && !(type === 'FOUL' && is3x3))
         ? { playerId: player.memberId ?? undefined, playerName: player.name, jerseyNo: player.jerseyNo ?? undefined }
         : {}),
     };
@@ -348,7 +344,7 @@ export default function ScorerConsolePage() {
                     b.danger ? 'border-live/50 bg-live-soft text-live' : 'border-line bg-surface',
                   )}
                 >
-                  {b.label}
+                  {b.type === 'FOUL' ? (!is3x3 && player ? `Foul · ${player.jerseyNo != null ? `#${player.jerseyNo}` : player.name}` : 'Team foul') : b.label}
                 </button>
               ))}
             </div>

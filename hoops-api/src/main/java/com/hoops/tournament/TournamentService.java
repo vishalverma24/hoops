@@ -174,6 +174,9 @@ public class TournamentService {
         }
         // No roster minimum: a captain can register alone and add players later. Only the maximum counts.
         rules.setMinPlayers(1);
+        if (rules.getMaxPlayers() < 3 || rules.getMaxPlayers() > 12) {
+            throw ApiException.badRequest("Max players per team must be between 3 and 12");
+        }
     }
 
     /**

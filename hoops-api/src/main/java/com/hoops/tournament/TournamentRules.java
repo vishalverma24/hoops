@@ -22,5 +22,6 @@ public class TournamentRules {
     @Min(1) private int teamFoulBonus = 5;
     /** Not used any more: there's no roster minimum (kept for old data). */
     @Min(1) private int minPlayers = 1;
+    /** Per team, including the captain: 3 to 12 (checked when the Admin creates or edits the tournament). */
     @Min(1) private int maxPlayers = 12;
 }

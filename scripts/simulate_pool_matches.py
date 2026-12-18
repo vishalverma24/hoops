@@ -26,9 +26,9 @@ import uuid
 DEFAULT_API = "https://hoops-api-aqpt.onrender.com/api/v1"
 
 # What happens on a possession, roughly like a real game. Points come from the server's rules.
-EVENTS = [("FG2", 34), ("FG3", 12), ("FT_MADE", 8), ("MISS", 26), ("REBOUND", 10), ("ASSIST", 6), ("FOUL", 7), ("TURNOVER", 3)]
+EVENTS = [("FG2", 55), ("FG3", 18), ("FT_MADE", 14), ("FOUL", 13)]
 # 3x3: +1 inside the arc, +2 beyond it.
-EVENTS_3X3 = [("FT_MADE", 40), ("FG2", 14), ("MISS", 26), ("REBOUND", 10), ("ASSIST", 5), ("FOUL", 7), ("TURNOVER", 3)]
+EVENTS_3X3 = [("FT_MADE", 62), ("FG2", 22), ("FOUL", 16)]
 POINTS = {"FG2": 2, "FG3": 3, "FT_MADE": 1}
 
 
@@ -95,7 +95,8 @@ def play(api, token, m, periods, period_ms, delay, rng):
     def event(side, etype, period, ms):
         key = str(uuid.uuid4())
         body = {"side": side, "type": etype, "period": period, "clock": clock_text(ms), "idempotencyKey": key}
-        if roster[side] and etype != "TIMEOUT":
+        # 3x3 keeps team fouls only; full court credits fouls to a player.
+        if roster[side] and etype != "TIMEOUT" and not (etype == "FOUL" and EVENTS is EVENTS_3X3):
             body["playerId"] = rng.choice(roster[side])
         try:
             call(api, "POST", f"/matches/{mid}/events", body, token=token, headers={"Idempotency-Key": key})

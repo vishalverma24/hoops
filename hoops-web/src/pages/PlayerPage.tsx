@@ -24,8 +24,8 @@ export function Profile({ p, mine, embedded }: { p: PlayerProfile; mine?: boolea
         <Tile label="Games" value={c.games} />
         <Tile label="Points" value={c.points} />
         <Tile label="PPG" value={perGame(c.points, c.games)} />
-        <Tile label="Rebounds" value={c.rebounds} />
-        <Tile label="Assists" value={c.assists} />
+        <Tile label="3-pointers" value={c.threes} />
+        <Tile label="2-pointers" value={c.twos} />
         <Tile label="Fouls" value={c.fouls} />
       </div>
       <SectionTitle>By tournament</SectionTitle>
@@ -39,9 +39,10 @@ export function Profile({ p, mine, embedded }: { p: PlayerProfile; mine?: boolea
               <th className="px-1 py-2 text-left">Game</th>
               <th className="px-1 py-2 text-left">Result</th>
               <th className="px-1 py-2 text-right">PTS</th>
-              <th className="px-1 py-2 text-right">REB</th>
-              <th className="px-1 py-2 text-right">AST</th>
-              <th className="px-1 py-2 text-right">PF</th>
+              <th className="px-1 py-2 text-right" title="1-point baskets">1P</th>
+              <th className="px-1 py-2 text-right" title="2-point baskets">2P</th>
+              <th className="px-1 py-2 text-right" title="3-point baskets">3P</th>
+              <th className="px-1 py-2 text-right" title="Fouls">PF</th>
             </tr>
           </thead>
           <tbody>
@@ -53,12 +54,13 @@ export function Profile({ p, mine, embedded }: { p: PlayerProfile; mine?: boolea
                 </td>
                 <td className={g.result.startsWith('W') ? 'px-1 py-2.5 font-bold text-success' : g.result.startsWith('L') ? 'px-1 py-2.5 text-muted' : 'px-1 py-2.5 font-bold text-live'}>{g.result}</td>
                 <td className="px-1 py-2.5 text-right font-extrabold">{g.line.points}</td>
-                <td className="px-1 py-2.5 text-right">{g.line.rebounds}</td>
-                <td className="px-1 py-2.5 text-right">{g.line.assists}</td>
+                <td className="px-1 py-2.5 text-right">{g.line.ones}</td>
+                <td className="px-1 py-2.5 text-right">{g.line.twos}</td>
+                <td className="px-1 py-2.5 text-right">{g.line.threes}</td>
                 <td className="px-1 py-2.5 text-right">{g.line.fouls}</td>
               </tr>
             ))}
-            {p.games.length === 0 && <tr><td colSpan={6} className="px-1 py-4 text-muted">No games played yet.</td></tr>}
+            {p.games.length === 0 && <tr><td colSpan={7} className="px-1 py-4 text-muted">No games played yet.</td></tr>}
           </tbody>
         </table>
       </div>

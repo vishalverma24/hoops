@@ -98,7 +98,7 @@ export default function MatchLivePage() {
           {m.playerStats && box.data && m.status !== 'SCHEDULED' && (
             <>
               <SectionTitle>Box score</SectionTitle>
-              <BoxScoreTables box={box.data} />
+              <BoxScoreTables box={box.data} fouls={tournament.data?.gameType !== 'HALF_COURT'} />
             </>
           )}
 

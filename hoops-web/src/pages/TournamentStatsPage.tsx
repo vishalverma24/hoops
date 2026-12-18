@@ -18,7 +18,7 @@ export default function TournamentStatsPage() {
       <AgeGroupTabs tournament={tournament} value={group} onChange={setGroup} />
       <SectionTitle>Player stats</SectionTitle>
       <QueryState isLoading={players.isLoading} error={players.error}>
-        <PlayerStatsTable rows={players.data ?? []} caption="Player stats" />
+        <PlayerStatsTable rows={players.data ?? []} caption="Player stats" fouls={tournament.gameType !== 'HALF_COURT'} />
         <p className="px-5 pb-6 pt-3 text-xs text-muted">Live and finished games. Tap a column to sort, a player for their stats across every tournament.</p>
       </QueryState>
     </>

@@ -222,8 +222,8 @@ function TournamentForm({ edit }: { edit?: { tournament: Tournament; drawn: bool
             <Field label="Periods"><input className="input" type="number" min={1} max={4} value={f.rules.periods} onChange={(e) => setRule('periods', num(e.target.value))} /></Field>
             <Field label="Minutes each"><input className="input" type="number" min={1} max={20} value={f.rules.periodMinutes} onChange={(e) => setRule('periodMinutes', num(e.target.value))} /></Field>
             <Field label="Team foul bonus"><input className="input" type="number" min={1} value={f.rules.teamFoulBonus} onChange={(e) => setRule('teamFoulBonus', num(e.target.value))} /></Field>
-            <Field label="Max players" hint="Including the captain. No minimum: a captain can register alone and add players later.">
-              <input className="input" type="number" min={1} max={20} value={f.rules.maxPlayers} onChange={(e) => setRule('maxPlayers', num(e.target.value))} />
+            <Field label="Max players" hint="Per team, including the captain: 3 to 12. A captain can still register alone and add players later.">
+              <input className="input" type="number" min={3} max={12} value={f.rules.maxPlayers} onChange={(e) => setRule('maxPlayers', num(e.target.value))} />
             </Field>
           </div>
         </section>

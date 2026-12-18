@@ -175,7 +175,9 @@ public class MatchService {
         e.setNote(in.note());
         e.setCreatedBy(me.id());
         boolean playerStats = m.getAgeGroup() != null && m.getAgeGroup().isPlayerStats();
-        if (playerStats && in.playerId() != null && in.type() != EventType.TIMEOUT) {
+        // Fouls go to a player in full court only: 3x3 keeps team fouls.
+        boolean teamFoulOnly = in.type() == EventType.FOUL && m.getTournament().getGameType() == GameType.HALF_COURT;
+        if (playerStats && in.playerId() != null && in.type() != EventType.TIMEOUT && !teamFoulOnly) {
             TeamMember member = members.findById(UUID.fromString(in.playerId()))
                     .filter(x -> x.getTeam().getId().equals(m.team(in.side()).getId()))
                     .orElseThrow(() -> ApiException.badRequest("That player isn't on the " + in.side() + " team"));

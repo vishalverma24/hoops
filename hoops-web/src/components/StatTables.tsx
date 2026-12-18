@@ -18,39 +18,35 @@ const BOX_COLS: { key: keyof StatLine; label: string; title: string }[] = [
   { key: 'ones', label: '1P', title: '1-point baskets' },
   { key: 'twos', label: '2P', title: '2-point baskets' },
   { key: 'threes', label: '3P', title: '3-point baskets' },
-  { key: 'misses', label: 'MISS', title: 'Missed shots' },
-  { key: 'rebounds', label: 'REB', title: 'Rebounds' },
-  { key: 'assists', label: 'AST', title: 'Assists' },
-  { key: 'steals', label: 'STL', title: 'Steals' },
-  { key: 'blocks', label: 'BLK', title: 'Blocks' },
   { key: 'fouls', label: 'PF', title: 'Fouls' },
-  { key: 'turnovers', label: 'TO', title: 'Turnovers' },
 ];
 
-function TeamTable({ box, side }: { box: TeamBox; side: 'home' | 'away' }) {
+/** fouls: false in 3x3, where only team fouls are kept. */
+function TeamTable({ box, side, fouls }: { box: TeamBox; side: 'home' | 'away'; fouls: boolean }) {
+  const cols = BOX_COLS.filter((c) => fouls || c.key !== 'fouls');
   const rows = [...box.players, ...(hasAny(box.teamOnly) ? [box.teamOnly] : [])];
   return (
     <div className="overflow-x-auto">
-      <table className="num w-full min-w-[560px] border-collapse text-sm">
+      <table className="num w-full min-w-[360px] border-collapse text-sm">
         <caption className={clsx('px-1 pb-2 text-left text-[15px] font-extrabold', side === 'home' ? 'text-home' : 'text-away')}>{box.teamName}</caption>
         <thead>
           <tr className="text-[11px] font-bold uppercase tracking-wider text-muted">
             <th className="px-1 py-2 text-left">Player</th>
-            {BOX_COLS.map((c) => <th key={c.key} className="px-1 py-2 text-right" title={c.title}>{c.label}</th>)}
+            {cols.map((c) => <th key={c.key} className="px-1 py-2 text-right" title={c.title}>{c.label}</th>)}
           </tr>
         </thead>
         <tbody>
           {rows.map((r) => (
             <tr key={r.memberId ?? r.name} className="border-t border-line">
               <td className="px-1 py-2.5 font-semibold">{r.memberId ? <PlayerLink line={r} /> : <span className="text-muted">Team (no player)</span>}</td>
-              {BOX_COLS.map((c) => (
+              {cols.map((c) => (
                 <td key={c.key} className={clsx('px-1 py-2.5 text-right', c.key === 'points' && 'font-extrabold')}>{r[c.key] as number}</td>
               ))}
             </tr>
           ))}
           <tr className="border-t-2 border-line font-extrabold">
             <td className="px-1 py-2.5">Totals</td>
-            {BOX_COLS.map((c) => <td key={c.key} className="px-1 py-2.5 text-right">{box.totals[c.key] as number}</td>)}
+            {cols.map((c) => <td key={c.key} className="px-1 py-2.5 text-right">{box.totals[c.key] as number}</td>)}
           </tr>
         </tbody>
       </table>
@@ -61,35 +57,35 @@ function TeamTable({ box, side }: { box: TeamBox; side: 'home' | 'away' }) {
 const hasAny = (l: StatLine) => BOX_COLS.some((c) => (l[c.key] as number) > 0);
 
 /** Both teams' players in one game. */
-export function BoxScoreTables({ box }: { box: BoxScore }) {
+export function BoxScoreTables({ box, fouls = true }: { box: BoxScore; fouls?: boolean }) {
   return (
     <div className="flex flex-col gap-6 px-5">
-      <TeamTable box={box.home} side="home" />
-      <TeamTable box={box.away} side="away" />
+      <TeamTable box={box.home} side="home" fouls={fouls} />
+      <TeamTable box={box.away} side="away" fouls={fouls} />
     </div>
   );
 }
 
-type SortKey = 'points' | 'ppg' | 'rebounds' | 'assists' | 'steals' | 'blocks' | 'fouls' | 'games';
-const STAT_COLS: { key: SortKey; label: string; title: string }[] = [
+type SortKey = 'points' | 'ppg' | 'ones' | 'twos' | 'threes' | 'fouls' | 'games';
+const ALL_STAT_COLS: { key: SortKey; label: string; title: string }[] = [
   { key: 'games', label: 'GP', title: 'Games played' },
   { key: 'points', label: 'PTS', title: 'Points' },
   { key: 'ppg', label: 'PPG', title: 'Points per game' },
-  { key: 'rebounds', label: 'REB', title: 'Rebounds' },
-  { key: 'assists', label: 'AST', title: 'Assists' },
-  { key: 'steals', label: 'STL', title: 'Steals' },
-  { key: 'blocks', label: 'BLK', title: 'Blocks' },
+  { key: 'ones', label: '1P', title: '1-point baskets' },
+  { key: 'twos', label: '2P', title: '2-point baskets' },
+  { key: 'threes', label: '3P', title: '3-point baskets' },
   { key: 'fouls', label: 'PF', title: 'Fouls' },
 ];
 const valueOf = (l: StatLine, k: SortKey) => (k === 'ppg' ? (l.games ? l.points / l.games : 0) : l[k]);
 
 /** Players with their totals; tap a column to sort. */
-export function PlayerStatsTable({ rows, showTeam = true, caption }: { rows: StatLine[]; showTeam?: boolean; caption?: string }) {
+export function PlayerStatsTable({ rows, showTeam = true, caption, fouls = true }: { rows: StatLine[]; showTeam?: boolean; caption?: string; fouls?: boolean }) {
+  const STAT_COLS = ALL_STAT_COLS.filter((c) => fouls || c.key !== 'fouls');
   const [sort, setSort] = useState<SortKey>('points');
   const sorted = [...rows].sort((a, b) => valueOf(b, sort) - valueOf(a, sort) || a.name.localeCompare(b.name));
   return (
     <div className="overflow-x-auto px-3 md:px-5">
-      <table className="num w-full min-w-[520px] border-collapse text-sm">
+      <table className="num w-full min-w-[440px] border-collapse text-sm">
         {caption && <caption className="sr-only">{caption}</caption>}
         <thead>
           <tr className="text-[11px] font-bold uppercase tracking-wider text-muted">
@@ -119,7 +115,7 @@ export function PlayerStatsTable({ rows, showTeam = true, caption }: { rows: Sta
             </tr>
           ))}
           {sorted.length === 0 && (
-            <tr><td colSpan={STAT_COLS.length + 3} className="px-1 py-4 text-muted">No player stats yet. They appear once scorers record events by player.</td></tr>
+            <tr><td colSpan={STAT_COLS.length + 3} className="px-1 py-4 text-muted">No player stats yet. They appear once scorers record baskets by player.</td></tr>
           )}
         </tbody>
       </table>
