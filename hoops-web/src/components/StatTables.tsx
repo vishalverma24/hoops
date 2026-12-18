@@ -3,9 +3,9 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { perGame, type BoxScore, type StatLine, type TeamBox } from '../api/types';
 
-/** A player's name, linking to their stats everywhere when we know who they are. */
+/** A player's name (the jersey has its own column), linking to their stats everywhere when we know who they are. */
 export function PlayerLink({ line, className }: { line: StatLine; className?: string }) {
-  const label = `${line.jerseyNo != null ? `#${line.jerseyNo} ` : ''}${line.name}`;
+  const label = line.name;
   return line.playerKey ? (
     <Link to={`/players/${line.playerKey}`} className={clsx('hover:text-accent hover:underline', className)}>{label}</Link>
   ) : (
@@ -31,6 +31,7 @@ function TeamTable({ box, side, fouls }: { box: TeamBox; side: 'home' | 'away'; 
         <caption className={clsx('px-1 pb-2 text-left text-[15px] font-extrabold', side === 'home' ? 'text-home' : 'text-away')}>{box.teamName}</caption>
         <thead>
           <tr className="text-[11px] font-bold uppercase tracking-wider text-muted">
+            <th className="w-10 px-1 py-2 text-left" title="Jersey number">No.</th>
             <th className="px-1 py-2 text-left">Player</th>
             {cols.map((c) => <th key={c.key} className="px-1 py-2 text-right" title={c.title}>{c.label}</th>)}
           </tr>
@@ -38,6 +39,7 @@ function TeamTable({ box, side, fouls }: { box: TeamBox; side: 'home' | 'away'; 
         <tbody>
           {rows.map((r) => (
             <tr key={r.memberId ?? r.name} className="border-t border-line">
+              <td className="px-1 py-2.5 font-extrabold text-muted">{r.memberId && r.jerseyNo != null ? r.jerseyNo : ''}</td>
               <td className="px-1 py-2.5 font-semibold">{r.memberId ? <PlayerLink line={r} /> : <span className="text-muted">Team (no player)</span>}</td>
               {cols.map((c) => (
                 <td key={c.key} className={clsx('px-1 py-2.5 text-right', c.key === 'points' && 'font-extrabold')}>{r[c.key] as number}</td>
@@ -45,6 +47,7 @@ function TeamTable({ box, side, fouls }: { box: TeamBox; side: 'home' | 'away'; 
             </tr>
           ))}
           <tr className="border-t-2 border-line font-extrabold">
+            <td className="px-1 py-2.5" />
             <td className="px-1 py-2.5">Totals</td>
             {cols.map((c) => <td key={c.key} className="px-1 py-2.5 text-right">{box.totals[c.key] as number}</td>)}
           </tr>
@@ -89,7 +92,8 @@ export function PlayerStatsTable({ rows, showTeam = true, caption, fouls = true 
         {caption && <caption className="sr-only">{caption}</caption>}
         <thead>
           <tr className="text-[11px] font-bold uppercase tracking-wider text-muted">
-            <th className="w-8 px-1 py-2 text-left">#</th>
+            <th className="w-8 px-1 py-2 text-left" title="Rank">Rk</th>
+            <th className="w-10 px-1 py-2 text-left" title="Jersey number">No.</th>
             <th className="px-1 py-2 text-left">Player</th>
             {showTeam && <th className="px-1 py-2 text-left">Team</th>}
             {STAT_COLS.map((c) => (
@@ -105,6 +109,7 @@ export function PlayerStatsTable({ rows, showTeam = true, caption, fouls = true 
           {sorted.map((r, i) => (
             <tr key={r.memberId ?? `${r.name}-${i}`} className="border-t border-line">
               <td className="px-1 py-2.5 text-muted">{i + 1}</td>
+              <td className="px-1 py-2.5 font-extrabold text-muted">{r.jerseyNo ?? ''}</td>
               <td className="px-1 py-2.5 font-semibold"><PlayerLink line={r} /></td>
               {showTeam && <td className="px-1 py-2.5 text-muted">{r.teamName}</td>}
               {STAT_COLS.map((c) => (
@@ -115,7 +120,7 @@ export function PlayerStatsTable({ rows, showTeam = true, caption, fouls = true 
             </tr>
           ))}
           {sorted.length === 0 && (
-            <tr><td colSpan={STAT_COLS.length + 3} className="px-1 py-4 text-muted">No player stats yet. They appear once scorers record baskets by player.</td></tr>
+            <tr><td colSpan={STAT_COLS.length + 4} className="px-1 py-4 text-muted">No player stats yet. They appear once scorers record baskets by player.</td></tr>
           )}
         </tbody>
       </table>
