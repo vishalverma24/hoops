@@ -175,6 +175,10 @@ public class MatchService {
         e.setNote(in.note());
         e.setCreatedBy(me.id());
         boolean playerStats = m.getAgeGroup() != null && m.getAgeGroup().isPlayerStats();
+        // Categories that keep player stats: every basket goes to a player (fouls without one are team fouls).
+        if (playerStats && in.playerId() == null && in.type().points(m.getTournament().getGameType()) > 0) {
+            throw ApiException.badRequest("Pick the player who scored: this category keeps player stats");
+        }
         // Fouls go to a player in full court only: 3x3 keeps team fouls.
         boolean teamFoulOnly = in.type() == EventType.FOUL && m.getTournament().getGameType() == GameType.HALF_COURT;
         if (playerStats && in.playerId() != null && in.type() != EventType.TIMEOUT && !teamFoulOnly) {

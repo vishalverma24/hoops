@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Register three named test teams in Playnation Ball League · Senior Boys (test server), the way real captains would. The first name in each team is the
+Register four named test teams in PlayBall Cup · Senior (test server), the way real captains would. The first name in each team is the
 captain: they sign up, sign in and register the team with the other three as players. Teams stay PENDING for the
 Admin to approve.
 
@@ -30,6 +30,7 @@ TEAMS = [
     ["Ashish", "Shivam", "Pawan", "Deepak"],
     ["Harish", "Himanshu", "Akash", "Naresh"],
     ["Viru", "Udit", "Abhinav", "Avdesh"],
+    ["Dev", "Nitin", "Harsh", "Khushal"],
 ]
 
 
@@ -51,8 +52,8 @@ def jerseys_for(team):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--api", default=os.environ.get("HOOPS_API", TEST_API), help="default: the TEST server")
-    ap.add_argument("--tournament", default="Playnation Ball League", help="default: Playnation Ball League")
-    ap.add_argument("--category", default="Senior Boys", help="default: Senior Boys")
+    ap.add_argument("--tournament", default="PlayBall Cup", help="default: PlayBall Cup")
+    ap.add_argument("--category", default="Senior", help="default: Senior")
     ap.add_argument("--prefix", default="hoops", help="middle part of the emails (default: hoops -> ashish.hoops@example.com)")
     args = ap.parse_args()
     api = args.api.rstrip("/")

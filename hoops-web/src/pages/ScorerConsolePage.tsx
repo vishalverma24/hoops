@@ -134,8 +134,11 @@ export default function ScorerConsolePage() {
   const [playerId, setPlayerId] = useState<string | null>(null);
   useEffect(() => setPlayerId(null), [side]);
   const player = roster.find((p) => p.memberId === playerId) ?? null;
+  // Player stats on: every basket must go to a player. Fouls without one are team fouls; timeouts are the team's.
+  const needsPlayer = !!m?.playerStats && !player;
 
   function record(type: EventType) {
+    if (needsPlayer && pointsFor(type, gameType) > 0) return; // a basket needs a player when stats are on
     if (!m || !canScore) return;
     const key = uid();
     const e: MatchEvent = {
@@ -311,12 +314,14 @@ export default function ScorerConsolePage() {
                 ))}
               </div>
             )}
-            {canScore && roster.length > 0 && (player ? (
+            {canScore && m.playerStats && (player ? (
               <p className="mx-4 mt-1.5 text-sm font-bold">
                 Scoring for <span className={side === 'home' ? 'text-home' : 'text-away'}>{player.jerseyNo != null ? `#${player.jerseyNo} ` : ''}{player.name}</span>
               </p>
+            ) : roster.length > 0 ? (
+              <p className="mx-4 mt-1.5 text-sm font-bold text-live">Pick the player first: +1 +2 +3 need a player.{is3x3 ? '' : ' Fouls without one count as team fouls.'}</p>
             ) : (
-              <p className="mx-4 mt-1.5 text-xs font-semibold text-muted">Pick a player first, or tap an action to give it to the team only.</p>
+              <p className="mx-4 mt-1.5 text-xs font-semibold text-muted">{box.isLoading ? 'Loading players…' : 'No players on this team yet: the captain needs to add them before baskets can be scored.'}</p>
             ))}
 
             {/* Event buttons */}
@@ -325,7 +330,8 @@ export default function ScorerConsolePage() {
                 <button
                   key={b.type}
                   onClick={() => record(b.type)}
-                  disabled={!canScore}
+                  disabled={!canScore || needsPlayer}
+                  title={needsPlayer ? 'Pick the player who scored first' : undefined}
                   className={clsx(
                     'h-[84px] rounded-card text-[30px] font-extrabold text-accent-on transition active:scale-95 disabled:opacity-40',
                     side === 'home' ? 'bg-home' : 'bg-away',
