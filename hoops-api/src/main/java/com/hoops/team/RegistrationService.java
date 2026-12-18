@@ -1,6 +1,10 @@
 package com.hoops.team;
 
 import com.hoops.api.Dto.AdminPlayerDto;
+import com.hoops.api.Dto.EditPlayer;
+import com.hoops.api.Dto.ProfileDto;
+import com.hoops.api.Dto.ProfileEntry;
+import com.hoops.api.Dto.UpdateProfile;
 import com.hoops.api.Dto.MyTeamDto;
 import com.hoops.api.Dto.NewPlayer;
 import com.hoops.api.Dto.NextMatchDto;
@@ -72,6 +76,7 @@ public class RegistrationService {
         }
         TeamMember member;
         if (req.mode() == RegistrationMode.CREATE_TEAM) {
+            if (req.jerseyNo() == null) throw ApiException.badRequest("Pick your jersey number");
             String name = req.teamName() == null ? "" : req.teamName().trim();
             if (name.length() < 3) throw ApiException.badRequest("Team name needs at least 3 characters");
             if (teams.existsByTournamentIdAndNameIgnoreCase(tournamentId, name)) throw ApiException.conflict("A team with that name already exists");
@@ -215,10 +220,16 @@ public class RegistrationService {
      * and in at most MAX_AGE_GROUPS age groups of a tournament. Rejected entries and rejected teams don't count.
      */
     private void requireNotOnAnotherTeam(Team team, String phone, String who) {
+        requireNotOnAnotherTeam(team, phone, who, null);
+    }
+
+    /** except: the roster entry being edited, which doesn't clash with itself. */
+    private void requireNotOnAnotherTeam(Team team, String phone, String who, UUID except) {
         if (phone == null || phone.isBlank()) return;
         String where = team.getAgeGroup() == null ? "" : " in " + team.getAgeGroup().getName();
         List<TeamMember> same = members.findByTeamTournamentIdAndPhone(team.getTournament().getId(), phone).stream()
                 .filter(x -> x.getStatus() != RegistrationStatus.REJECTED && x.getTeam().getStatus() != RegistrationStatus.REJECTED)
+                .filter(x -> except == null || !x.getId().equals(except))
                 .toList();
         List<String> otherGroups = same.stream()
                 .filter(x -> !StandingsService.inGroup(x.getTeam().getAgeGroup(), team.getAgeGroup()) && x.getTeam().getAgeGroup() != null)
@@ -269,6 +280,67 @@ public class RegistrationService {
         requireRosterOpen(team.getTournament());
         if (m.isCaptain()) throw ApiException.conflict("The captain can't be removed from the team");
         m.setStatus(RegistrationStatus.REJECTED);
+    }
+
+    /**
+     * Edits a roster entry: name, jersey, position, phone, date of birth. Never the email (it's the player's username).
+     * Allowed for the team's captain, and for the player themself. Works after the tournament starts too (e.g. a new jersey).
+     */
+    @Transactional
+    public PlayerDto editPlayer(AuthUser me, UUID memberId, EditPlayer in) {
+        TeamMember m = members.findById(memberId)
+                .filter(x -> x.getStatus() != RegistrationStatus.REJECTED)
+                .orElseThrow(() -> ApiException.notFound("Player"));
+        Team team = m.getTeam();
+        boolean self = m.getUser() != null && m.getUser().getId().equals(me.id());
+        boolean captain = members.findByTeamIdOrderByJerseyNo(team.getId()).stream()
+                .anyMatch(x -> x.isCaptain() && x.getUser() != null && x.getUser().getId().equals(me.id()));
+        if (!self && !captain) throw ApiException.forbidden("Only the team captain or the player can edit these details");
+        String name = in.name().trim();
+        boolean jerseyTaken = members.findByTeamIdOrderByJerseyNo(team.getId()).stream()
+                .anyMatch(x -> !x.getId().equals(m.getId()) && x.getStatus() == RegistrationStatus.APPROVED
+                        && in.jerseyNo().equals(x.getJerseyNo()));
+        if (jerseyTaken) throw ApiException.conflict("Jersey #" + in.jerseyNo() + " is already taken on " + team.getName());
+        AgeGroup group = team.getAgeGroup();
+        if (group != null && !group.allows(in.dob())) {
+            throw ApiException.badRequest(name + " can't play in " + group.getName() + ": it's " + group.ruleText());
+        }
+        requireNotOnAnotherTeam(team, phone(in.phone()), name, m.getId());
+        m.setName(name);
+        m.setJerseyNo(in.jerseyNo());
+        m.setPosition(blankToNull(in.position()));
+        m.setPhone(phone(in.phone()));
+        m.setDob(in.dob());
+        return player(m, null, self, true);
+    }
+
+    // ---------- Profile ----------
+
+    public ProfileDto profile(AuthUser me) {
+        AppUser u = users.findById(me.id()).orElseThrow(() -> ApiException.notFound("User"));
+        List<ProfileEntry> entries = members.findByUserIdOrderByCreatedAtDesc(u.getId()).stream()
+                .filter(x -> x.getStatus() != RegistrationStatus.REJECTED && x.getTeam().getStatus() != RegistrationStatus.REJECTED)
+                .map(x -> {
+                    Team team = x.getTeam();
+                    return new ProfileEntry(team.getTournament().getId().toString(), team.getTournament().getName(),
+                            team.getId().toString(), team.getName(),
+                            team.getAgeGroup() == null ? null : team.getAgeGroup().getName(), x.isCaptain(), team.getStatus(),
+                            player(x, null, true, true));
+                })
+                .toList();
+        return new ProfileDto(u.getId().toString(), u.getName(), u.getEmail(), u.getPhone(), u.getRole(),
+                u.getEmail() == null ? null : com.hoops.stats.PlayerKey.ofEmail(u.getEmail()), entries);
+    }
+
+    /** Name and phone only: the email is the login and stays. The new name goes on the person's roster entries too. */
+    @Transactional
+    public ProfileDto updateProfile(AuthUser me, UpdateProfile in) {
+        AppUser u = users.findById(me.id()).orElseThrow(() -> ApiException.notFound("User"));
+        String name = in.name().trim();
+        u.setName(name);
+        u.setPhone(in.phone() == null || in.phone().isBlank() ? null : phone(in.phone()));
+        members.findByUserIdOrderByCreatedAtDesc(u.getId()).forEach(x -> x.setName(name));
+        return profile(me);
     }
 
     /** Approved teams in one competition (an age group, or the whole tournament). */

@@ -23,15 +23,15 @@ function useNavItems(): NavItem[] {
   const home: NavItem = { to: '/', label: 'Tournaments', icon: TrophyIcon, end: true };
   switch (role) {
     case 'ADMIN':
-      return [home, { to: '/scorer', label: 'Score', icon: WhistleIcon }, { to: '/admin', label: 'Admin', icon: ShieldIcon }];
+      return [home, { to: '/scorer', label: 'Score', icon: WhistleIcon }, { to: '/admin', label: 'Admin', icon: ShieldIcon }, { to: '/me/profile', label: 'Profile', icon: UserIcon }];
     case 'SCORER':
-      return [home, { to: '/scorer', label: 'Score', icon: WhistleIcon }, { to: '/me', label: 'My tournaments', icon: TeamIcon, end: true }, { to: '/me/stats', label: 'My stats', icon: TrophyIcon }];
+      return [home, { to: '/scorer', label: 'Score', icon: WhistleIcon }, { to: '/me', label: 'My tournaments', icon: TeamIcon, end: true }, { to: '/me/profile', label: 'Profile', icon: UserIcon }];
     case 'PLAYER':
       return [
         home,
         ...(playerScores ? [{ to: '/scorer', label: 'Score', icon: WhistleIcon }] : []),
         { to: '/me', label: 'My tournaments', icon: TeamIcon, end: true },
-        { to: '/me/stats', label: 'My stats', icon: TrophyIcon },
+        { to: '/me/profile', label: 'Profile', icon: UserIcon },
       ];
     default:
       return [home];

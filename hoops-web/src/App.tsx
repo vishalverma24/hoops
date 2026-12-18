@@ -1,4 +1,4 @@
-import { Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes } from 'react-router-dom';
 import AppShell from './components/AppShell';
 import TournamentLayout from './components/TournamentLayout';
 import RequireRole from './auth/RequireRole';
@@ -9,7 +9,8 @@ import StandingsPage from './pages/StandingsPage';
 import TournamentTeamsPage from './pages/TournamentTeamsPage';
 import TournamentResultsPage from './pages/TournamentResultsPage';
 import TournamentStatsPage from './pages/TournamentStatsPage';
-import PlayerPage, { MyStatsPage } from './pages/PlayerPage';
+import PlayerPage from './pages/PlayerPage';
+import ProfilePage from './pages/ProfilePage';
 import MatchLivePage from './pages/MatchLivePage';
 import ScorerConsolePage from './pages/ScorerConsolePage';
 import RegisterPage from './pages/RegisterPage';
@@ -55,7 +56,12 @@ export default function App() {
         <Route element={<RequireRole roles={['PLAYER', 'SCORER']} />}>
           <Route path="t/:tournamentId/register" element={<RegisterPage />} />
           <Route path="me" element={<MyTournamentsPage />} />
-          <Route path="me/stats" element={<MyStatsPage />} />
+          <Route path="me/stats" element={<Navigate to="/me/profile?tab=stats" replace />} />
+        </Route>
+
+        {/* Everyone signed in: their account, teams and stats */}
+        <Route element={<RequireRole roles={['PLAYER', 'SCORER', 'ADMIN']} />}>
+          <Route path="me/profile" element={<ProfilePage />} />
         </Route>
 
         {/* Scorer: assigned matches across all tournaments */}

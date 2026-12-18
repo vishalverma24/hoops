@@ -1,5 +1,5 @@
 import { Link, useParams } from 'react-router-dom';
-import { useMyStats, usePlayerProfile } from '../api/hooks';
+import { usePlayerProfile } from '../api/hooks';
 import { perGame, type PlayerProfile } from '../api/types';
 import { PlayerStatsTable } from '../components/StatTables';
 import { BackHeader, QueryState, SectionTitle } from '../components/ui';
@@ -13,13 +13,13 @@ function Tile({ label, value }: { label: string; value: string | number }) {
   );
 }
 
-/** A player's stats across every team and tournament (matched by their email). */
-function Profile({ p, mine }: { p: PlayerProfile; mine?: boolean }) {
+/** A player's stats across every team and tournament (matched by their email). embedded: inside the Profile page. */
+export function Profile({ p, mine, embedded }: { p: PlayerProfile; mine?: boolean; embedded?: boolean }) {
   const c = p.career;
   const seasons = p.tournaments.map((s) => ({ ...s.line, name: `${s.tournamentName}${s.category ? ` · ${s.category}` : ''}`, playerKey: null }));
   return (
     <>
-      <BackHeader title={p.name} subtitle={mine ? 'Your stats in every tournament' : `${p.tournaments.length} tournament${p.tournaments.length === 1 ? '' : 's'}`} />
+      {!embedded && <BackHeader title={p.name} subtitle={mine ? 'Your stats in every tournament' : `${p.tournaments.length} tournament${p.tournaments.length === 1 ? '' : 's'}`} />}
       <div className="grid grid-cols-3 gap-2.5 px-5 pt-4 sm:grid-cols-6">
         <Tile label="Games" value={c.games} />
         <Tile label="Points" value={c.points} />
@@ -73,16 +73,6 @@ export default function PlayerPage() {
   return (
     <QueryState isLoading={q.isLoading} error={q.error}>
       {q.data && <Profile p={q.data} />}
-    </QueryState>
-  );
-}
-
-/** /me/stats — the signed-in player's own stats. */
-export function MyStatsPage() {
-  const q = useMyStats();
-  return (
-    <QueryState isLoading={q.isLoading} error={q.error}>
-      {q.data && <Profile p={q.data} mine />}
     </QueryState>
   );
 }

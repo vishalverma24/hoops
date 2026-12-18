@@ -4,6 +4,9 @@ import { useAuth } from '../auth/AuthContext';
 import { api, liveUrl, USE_MOCKS } from './client';
 import * as mock from './mock';
 import type {
+  EditPlayer,
+  Profile,
+  UpdateProfile,
   AdminTournamentDashboard,
   Match,
   MatchEvent,
@@ -49,6 +52,7 @@ export const qk = {
   boxScore: (matchId: string) => ['match', matchId, 'boxscore'] as const,
   player: (key: string) => ['player', key] as const,
   myStats: ['me', 'stats'] as const,
+  profile: ['me', 'profile'] as const,
   liveMatches: ['matches', 'live'] as const,
   match: (id: string) => ['match', id] as const,
   events: (id: string) => ['match', id, 'events'] as const,
@@ -351,6 +355,37 @@ export function useAddPlayer(tid: string, teamId?: string | null) {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: qk.myTeam(tid) });
       qc.invalidateQueries({ queryKey: qk.tTeams(tid) });
+    },
+  });
+}
+
+/** Captain (any player on their team) or the player themself edits a roster entry. The email can't change. */
+export function useEditPlayer(tid?: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, ...input }: EditPlayer & { id: string }) => api<Player>(`/me/players/${id}`, { method: 'PUT', body: input }),
+    onSuccess: () => {
+      if (tid) {
+        qc.invalidateQueries({ queryKey: qk.myTeam(tid) });
+        qc.invalidateQueries({ queryKey: qk.tTeams(tid) });
+      }
+      qc.invalidateQueries({ queryKey: qk.profile });
+    },
+  });
+}
+
+/** The signed-in person's account and every team they're on. */
+export function useProfile() {
+  return useQuery({ queryKey: qk.profile, queryFn: () => api<Profile>('/me/profile'), enabled: !USE_MOCKS });
+}
+
+export function useUpdateProfile() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: UpdateProfile) => api<Profile>('/me/profile', { method: 'PUT', body: input }),
+    onSuccess: (p) => {
+      qc.setQueryData(qk.profile, p);
+      qc.invalidateQueries({ queryKey: ['me'] });
     },
   });
 }

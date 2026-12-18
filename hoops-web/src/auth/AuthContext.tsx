@@ -16,6 +16,8 @@ interface AuthValue {
   /** Mock mode only: sign in as a demo user for a role. */
   loginAs: (key: keyof typeof mockUsers) => User;
   logout: () => void;
+  /** The account's name changed (Profile page): show the new one. */
+  rename: (name: string) => void;
 }
 
 const AuthContext = createContext<AuthValue | null>(null);
@@ -86,7 +88,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null);
   }, []);
 
+  const rename = useCallback((name: string) => setUser((u) => (u ? { ...u, name } : u)), []);
+
   const value: AuthValue = {
+    rename,
     user,
     role: user?.role ?? 'VIEWER',
     login,

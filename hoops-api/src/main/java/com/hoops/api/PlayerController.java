@@ -1,6 +1,9 @@
 package com.hoops.api;
 
 import com.hoops.api.Dto.Decision;
+import com.hoops.api.Dto.EditPlayer;
+import com.hoops.api.Dto.ProfileDto;
+import com.hoops.api.Dto.UpdateProfile;
 import com.hoops.api.Dto.InviteRequest;
 import com.hoops.api.Dto.MyTeamDto;
 import com.hoops.api.Dto.NewPlayer;
@@ -18,6 +21,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -46,6 +50,24 @@ public class PlayerController {
     @GetMapping("/me/stats")
     public com.hoops.stats.StatsService.PlayerProfileDto myStats() {
         return stats.mine(CurrentUser.get().id());
+    }
+
+    /** The signed-in person's account and every team they're on. */
+    @GetMapping("/me/profile")
+    public ProfileDto profile() {
+        return registrations.profile(CurrentUser.get());
+    }
+
+    /** Name and phone; the email is the login and can't change. */
+    @PutMapping("/me/profile")
+    public ProfileDto updateProfile(@Valid @RequestBody UpdateProfile in) {
+        return registrations.updateProfile(CurrentUser.get(), in);
+    }
+
+    /** Edit a roster entry (not the email): the team's captain, or the player themself. */
+    @PutMapping("/me/players/{mid}")
+    public PlayerDto editPlayer(@PathVariable UUID mid, @Valid @RequestBody EditPlayer in) {
+        return registrations.editPlayer(CurrentUser.get(), mid, in);
     }
 
     @GetMapping("/me/registrations")

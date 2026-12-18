@@ -215,7 +215,7 @@ export interface NewPlayer {
   phone: string;
   /** Date of birth, YYYY-MM-DD. */
   dob: string;
-  jerseyNo?: number;
+  jerseyNo: number;
   position?: string;
   /** The player's username (their account email, now or later): links their stats everywhere. */
   email?: string;
@@ -324,6 +324,43 @@ export interface Player {
   email?: string | null;
   /** Public id of the player's stats page. */
   playerKey?: string;
+}
+
+/** A roster entry's details as edited by the captain or the player. No email: it's the login and can't change. */
+export interface EditPlayer {
+  name: string;
+  jerseyNo: number;
+  position?: string;
+  phone: string;
+  dob: string;
+}
+
+/** One team the signed-in person is on; player is their roster entry. */
+export interface ProfileEntry {
+  tournamentId: string;
+  tournamentName: string;
+  teamId: string;
+  teamName: string;
+  ageGroupName?: string | null;
+  captain: boolean;
+  teamStatus: RegistrationStatus;
+  player: Player;
+}
+
+export interface Profile {
+  id: string;
+  name: string;
+  email: string;
+  phone?: string | null;
+  role: Role;
+  /** Public id of their stats page. */
+  playerKey?: string | null;
+  entries: ProfileEntry[];
+}
+
+export interface UpdateProfile {
+  name: string;
+  phone?: string;
 }
 
 export type EventType =
