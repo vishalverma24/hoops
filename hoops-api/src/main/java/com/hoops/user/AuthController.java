@@ -18,10 +18,13 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v1/auth")
 public class AuthController {
     private final UserRepository users;
+    private final com.hoops.team.TeamMemberRepository members;
     private final PasswordEncoder encoder;
     private final JwtService jwt;
 
-    public AuthController(UserRepository users, PasswordEncoder encoder, JwtService jwt) {
+    public AuthController(UserRepository users, PasswordEncoder encoder, JwtService jwt,
+                          com.hoops.team.TeamMemberRepository members) {
+        this.members = members;
         this.users = users;
         this.encoder = encoder;
         this.jwt = jwt;
@@ -54,6 +57,8 @@ public class AuthController {
     public AuthResponse signup(@Valid @RequestBody SignupRequest req) {
         if (users.existsByEmailIgnoreCase(req.email().trim())) throw ApiException.conflict("That email already has an account");
         AppUser u = users.save(new AppUser(req.name().trim(), req.email(), encoder.encode(req.password()), Role.PLAYER));
+        // Rosters that already list this email: they're this player now, so their stats follow the account.
+        members.findByEmailIgnoreCase(u.getEmail()).forEach(m -> m.linkUser(u));
         return new AuthResponse(jwt.issue(u), UserDto.of(u));
     }
 }

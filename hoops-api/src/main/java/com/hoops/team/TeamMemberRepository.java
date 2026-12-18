@@ -25,4 +25,11 @@ public interface TeamMemberRepository extends JpaRepository<TeamMember, UUID> {
     List<TeamMember> findByTeamTournamentIdAndPhone(UUID tournamentId, String phone);
 
     List<TeamMember> findByTeamIdIn(Collection<UUID> teamIds);
+
+    List<TeamMember> findByEmailIgnoreCase(String email);
+
+    /** Roster entries whose email hashes to a public player key (see stats.PlayerKey). */
+    @org.springframework.data.jpa.repository.Query(value = "select * from team_member where email is not null "
+            + "and substr(encode(sha256(convert_to(lower(email), 'UTF8')), 'hex'), 1, 20) = :hash", nativeQuery = true)
+    List<TeamMember> findByEmailHash(@org.springframework.data.repository.query.Param("hash") String hash);
 }

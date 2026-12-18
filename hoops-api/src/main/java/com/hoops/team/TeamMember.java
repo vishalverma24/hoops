@@ -58,6 +58,9 @@ public class TeamMember {
     private String position;
     private boolean captain;
 
+    /** The player's email = their account's username: links their stats across teams and tournaments. Lowercase. */
+    private String email;
+
     @Enumerated(EnumType.STRING)
     private RegistrationStatus status = RegistrationStatus.PENDING;
 
@@ -67,6 +70,7 @@ public class TeamMember {
         this.team = team;
         this.user = user;
         this.name = user.getName();
+        this.email = user.getEmail() == null ? null : user.getEmail().toLowerCase(java.util.Locale.ROOT);
         this.jerseyNo = jerseyNo;
         this.position = position;
         this.captain = captain;
@@ -85,6 +89,17 @@ public class TeamMember {
         m.captain = false;
         m.status = RegistrationStatus.APPROVED;
         return m;
+    }
+
+    /** Sets the player's email and, when an account with that email exists, links it. */
+    public void linkEmail(String email, AppUser account) {
+        this.email = email;
+        if (account != null && this.user == null) this.user = account;
+    }
+
+    /** An account was created with this player's email: link it. */
+    public void linkUser(AppUser account) {
+        if (this.user == null) this.user = account;
     }
 
     public boolean isUser(java.util.UUID userId) {

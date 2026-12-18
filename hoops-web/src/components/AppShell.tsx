@@ -25,12 +25,13 @@ function useNavItems(): NavItem[] {
     case 'ADMIN':
       return [home, { to: '/scorer', label: 'Score', icon: WhistleIcon }, { to: '/admin', label: 'Admin', icon: ShieldIcon }];
     case 'SCORER':
-      return [home, { to: '/scorer', label: 'Score', icon: WhistleIcon }, { to: '/me', label: 'My tournaments', icon: TeamIcon }];
+      return [home, { to: '/scorer', label: 'Score', icon: WhistleIcon }, { to: '/me', label: 'My tournaments', icon: TeamIcon, end: true }, { to: '/me/stats', label: 'My stats', icon: TrophyIcon }];
     case 'PLAYER':
       return [
         home,
         ...(playerScores ? [{ to: '/scorer', label: 'Score', icon: WhistleIcon }] : []),
-        { to: '/me', label: 'My tournaments', icon: TeamIcon },
+        { to: '/me', label: 'My tournaments', icon: TeamIcon, end: true },
+        { to: '/me/stats', label: 'My stats', icon: TrophyIcon },
       ];
     default:
       return [home];

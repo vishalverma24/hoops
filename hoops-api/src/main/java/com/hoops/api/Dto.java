@@ -124,15 +124,16 @@ public final class Dto {
     public record InviteRequest(@NotBlank @Email String email) {}
 
     /** Captain adds a player by name; jersey and position are optional. */
+    /** email: the player's username (their account email, now or later); links their stats everywhere. */
     public record NewPlayer(@NotBlank @Size(max = 80) String name, @Min(0) @Max(99) Integer jerseyNo,
                             @Size(max = 4) String position, @NotBlank @Pattern(regexp = "^[0-9]{10}$", message = "Phone number must be 10 digits") String phone,
-                            @NotNull @Past LocalDate dob) {}
+                            @NotNull @Past LocalDate dob, @Email(message = "That email doesn't look right") @Size(max = 254) String email) {}
 
     // ---------- Players ----------
 
     public record PlayerDto(String id, String name, Integer jerseyNo, String position,
                             @JsonProperty("isCaptain") boolean isCaptain, Integer fouls, @JsonProperty("isYou") Boolean isYou,
-                            String phone, Integer age, LocalDate dob) {}
+                            String phone, Integer age, LocalDate dob, String email, String playerKey) {}
 
     public record RostersDto(List<PlayerDto> home, List<PlayerDto> away) {}
 

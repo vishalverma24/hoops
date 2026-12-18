@@ -29,15 +29,23 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v1")
 public class PlayerController {
     private final RegistrationService registrations;
+    private final com.hoops.stats.StatsService stats;
 
-    public PlayerController(RegistrationService registrations) {
+    public PlayerController(RegistrationService registrations, com.hoops.stats.StatsService stats) {
         this.registrations = registrations;
+        this.stats = stats;
     }
 
     @PostMapping("/tournaments/{tid}/registrations")
     @ResponseStatus(HttpStatus.CREATED)
     public RegistrationDto register(@PathVariable UUID tid, @Valid @RequestBody RegistrationRequest req) {
         return registrations.register(CurrentUser.get(), tid, req);
+    }
+
+    /** The signed-in player's own stats, across every team and tournament (by their email). */
+    @GetMapping("/me/stats")
+    public com.hoops.stats.StatsService.PlayerProfileDto myStats() {
+        return stats.mine(CurrentUser.get().id());
     }
 
     @GetMapping("/me/registrations")

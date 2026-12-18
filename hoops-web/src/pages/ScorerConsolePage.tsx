@@ -2,7 +2,7 @@ import clsx from 'clsx';
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { qk, useFinalizeMatch, useGameClock, useMatch, useMatchEvents, useMatchStream, useTournament } from '../api/hooks';
+import { qk, useBoxScore, useFinalizeMatch, useGameClock, useMatch, useMatchEvents, useMatchStream, useTournament } from '../api/hooks';
 import type { ClockAction } from '../api/hooks';
 import { ApiError } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
@@ -130,6 +130,13 @@ export default function ScorerConsolePage() {
   const serverLast = serverEvents.data?.find((e) => !undoing.has(e.id) && !undoing.has(e.idempotencyKey));
   const last = myLast ?? serverLast;
 
+  // Players of the side being scored, with their points so far (from the box score).
+  const box = useBoxScore(matchId);
+  const roster = (side === 'home' ? box.data?.home.players : box.data?.away.players) ?? [];
+  const [playerId, setPlayerId] = useState<string | null>(null);
+  useEffect(() => setPlayerId(null), [side]);
+  const player = roster.find((p) => p.memberId === playerId) ?? null;
+
   function record(type: EventType) {
     if (!m || !canScore) return;
     const key = uid();
@@ -142,6 +149,9 @@ export default function ScorerConsolePage() {
       period,
       clock: clockMs == null ? undefined : formatClock(clockMs),
       createdAt: new Date().toISOString(),
+      ...(player && type !== 'TIMEOUT'
+        ? { playerId: player.memberId ?? undefined, playerName: player.name, jerseyNo: player.jerseyNo ?? undefined }
+        : {}),
     };
     setError(null);
     setMine((xs) => [...xs, e]);
@@ -282,6 +292,24 @@ export default function ScorerConsolePage() {
                 </button>
               ))}
             </div>
+
+            {/* Player: pick who did it, then the action. Stats follow the player's email everywhere. */}
+            {canScore && roster.length > 0 && (
+              <div className="mx-4 mt-3 flex flex-wrap gap-2" role="radiogroup" aria-label="Player">
+                {roster.map((p) => (
+                  <button key={p.memberId} type="button" role="radio" aria-checked={playerId === p.memberId}
+                    onClick={() => setPlayerId(playerId === p.memberId ? null : p.memberId ?? null)}
+                    className={clsx('min-h-[40px] rounded-full border px-3 text-sm font-bold',
+                      playerId === p.memberId ? clsx('border-transparent text-accent-on', side === 'home' ? 'bg-home' : 'bg-away') : 'border-line bg-surface text-ink')}>
+                    {p.jerseyNo != null ? `#${p.jerseyNo} ` : ''}{p.name}
+                    <span className="ml-1.5 num text-xs opacity-80">{p.points}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+            {canScore && roster.length > 0 && !playerId && (
+              <p className="mx-4 mt-1.5 text-xs font-semibold text-muted">Pick a player first, or tap an action to give it to the team only.</p>
+            )}
 
             {/* Event buttons */}
             <div className="grid grid-cols-3 gap-2.5 px-4 pt-4">

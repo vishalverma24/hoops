@@ -9,4 +9,6 @@ public interface MatchEventRepository extends JpaRepository<MatchEvent, UUID> {
     List<MatchEvent> findByMatchIdOrderByCreatedAtDesc(UUID matchId);
 
     Optional<MatchEvent> findByIdempotencyKey(String key);
+
+    List<MatchEvent> findByMatchIdIn(java.util.Collection<UUID> matchIds);
 }

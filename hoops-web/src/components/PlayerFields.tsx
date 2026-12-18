@@ -10,9 +10,10 @@ export interface PlayerDraft {
   dob: string;
   jerseyNo: string;
   position: string;
+  email: string;
 }
 
-export const EMPTY_PLAYER: PlayerDraft = { name: '', phone: '', dob: '', jerseyNo: '', position: '' };
+export const EMPTY_PLAYER: PlayerDraft = { name: '', phone: '', dob: '', jerseyNo: '', position: '', email: '' };
 
 export function toNewPlayer(d: PlayerDraft): NewPlayer {
   return {
@@ -21,6 +22,7 @@ export function toNewPlayer(d: PlayerDraft): NewPlayer {
     dob: d.dob,
     jerseyNo: d.jerseyNo ? Number(d.jerseyNo) : undefined,
     position: d.position || undefined,
+    email: d.email.trim().toLowerCase() || undefined,
   };
 }
 
@@ -46,7 +48,7 @@ export function PhoneInput({ value, onChange, required = true, label = 'Phone nu
   );
 }
 
-/** Name, phone and date of birth (required), jersey and position (optional). */
+/** Name, email, phone and date of birth (required), jersey and position (optional). */
 export function PlayerFields({ value, onChange, minDob, label = 'Player' }: {
   value: PlayerDraft;
   onChange: (v: PlayerDraft) => void;
@@ -60,6 +62,9 @@ export function PlayerFields({ value, onChange, minDob, label = 'Player' }: {
     <div className="flex flex-col gap-3">
       <input className="input" required maxLength={80} placeholder="Full name" aria-label={`${label} name`}
         value={value.name} onChange={(e) => set({ name: e.target.value })} />
+      <input className="input" type="email" required maxLength={254} autoComplete="off" placeholder="Email (their username for stats)"
+        aria-label={`${label} email`} title="The player's email: they sign in with it and their stats follow them across tournaments"
+        value={value.email} onChange={(e) => set({ email: e.target.value })} />
       <div className="grid gap-3 sm:grid-cols-2">
         <PhoneInput value={value.phone} onChange={(phone) => set({ phone })} label={`${label} phone number`} />
         <label className="flex items-center gap-2 text-[13px] font-bold text-muted">

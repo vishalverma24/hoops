@@ -1,9 +1,10 @@
 import clsx from 'clsx';
 import { Link, useParams } from 'react-router-dom';
-import { useMatch, useMatchStream, useTournament } from '../api/hooks';
+import { useBoxScore, useMatch, useMatchStream, useTournament } from '../api/hooks';
 import { isFinal, type Side } from '../api/types';
 import { useAuth } from '../auth/AuthContext';
-import { BackHeader, QueryState, sideText, StatusPill, TeamAvatar } from '../components/ui';
+import { BackHeader, QueryState, SectionTitle, sideText, StatusPill, TeamAvatar } from '../components/ui';
+import { BoxScoreTables } from '../components/StatTables';
 import { formatClock, useClockMs } from '../lib/gameClock';
 import { periodLabel } from '../lib/scoring';
 
@@ -18,6 +19,7 @@ export default function MatchLivePage() {
   useMatchStream(matchId, !!match.data && match.data.status !== 'FINAL');
 
   const m = match.data;
+  const box = useBoxScore(matchId);
   const clockMs = useClockMs(m, match.dataUpdatedAt);
 
   return (
@@ -92,6 +94,13 @@ export default function MatchLivePage() {
               </tbody>
             </table>
           </div>
+
+          {box.data && m.status !== 'SCHEDULED' && (
+            <>
+              <SectionTitle>Box score</SectionTitle>
+              <BoxScoreTables box={box.data} />
+            </>
+          )}
 
           {m.status === 'LIVE' && (
             <p className="flex items-center justify-center gap-2 py-4 text-xs text-muted">

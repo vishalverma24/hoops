@@ -70,7 +70,7 @@ export default function RosterManagerPage() {
                     {p.name}
                     {p.isCaptain && <span className="ml-1.5 rounded-full bg-accent px-1.5 py-0.5 text-[11px] font-extrabold text-accent-on">C</span>}
                   </span>
-                  <span className="text-xs text-muted">{[p.age != null ? `${p.age} yrs` : null, p.position, p.phone].filter(Boolean).join(' · ') || ' '}</span>
+                  <span className="text-xs text-muted">{[p.age != null ? `${p.age} yrs` : null, p.position, p.phone, p.email].filter(Boolean).join(' · ') || ' '}</span>
                 </div>
                 {p.isCaptain ? (
                   <span className="py-3 text-xs text-muted">You</span>

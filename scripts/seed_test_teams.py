@@ -163,7 +163,8 @@ def main():
                     reg = call(api, "POST", f"/tournaments/{t['id']}/registrations", {
                         "mode": "CREATE_TEAM", "teamName": team, "shortCode": short, "ageGroupId": g["id"],
                         "phone": phone(0), "dob": dob,
-                        "players": [{"name": f"Player {p} {label} {i:02d}", "phone": phone(p), "dob": dob}
+                        "players": [{"name": f"Player {p} {label} {i:02d}", "phone": phone(p), "dob": dob,
+                                     "email": f"{prefix}-{k}-{i:02d}-p{p}@example.com"}
                                     for p in range(1, extra + 1)],
                     }, token=token)
                     note = "registered"

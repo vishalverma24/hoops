@@ -8,6 +8,8 @@ import TournamentMatchesPage from './pages/TournamentMatchesPage';
 import StandingsPage from './pages/StandingsPage';
 import TournamentTeamsPage from './pages/TournamentTeamsPage';
 import TournamentResultsPage from './pages/TournamentResultsPage';
+import TournamentStatsPage from './pages/TournamentStatsPage';
+import PlayerPage, { MyStatsPage } from './pages/PlayerPage';
 import MatchLivePage from './pages/MatchLivePage';
 import ScorerConsolePage from './pages/ScorerConsolePage';
 import RegisterPage from './pages/RegisterPage';
@@ -40,17 +42,20 @@ export default function App() {
           <Route path="standings" element={<StandingsPage />} />
           <Route path="teams" element={<TournamentTeamsPage />} />
           <Route path="results" element={<TournamentResultsPage />} />
+          <Route path="stats" element={<TournamentStatsPage />} />
           <Route element={<RequireRole roles={['PLAYER', 'SCORER']} />}>
             <Route path="team" element={<MyTeamPage />} />
             <Route path="team/roster" element={<RosterManagerPage />} />
           </Route>
         </Route>
         <Route path="t/:tournamentId/m/:matchId" element={<MatchLivePage />} />
+        <Route path="players/:key" element={<PlayerPage />} />
 
         {/* Player */}
         <Route element={<RequireRole roles={['PLAYER', 'SCORER']} />}>
           <Route path="t/:tournamentId/register" element={<RegisterPage />} />
           <Route path="me" element={<MyTournamentsPage />} />
+          <Route path="me/stats" element={<MyStatsPage />} />
         </Route>
 
         {/* Scorer: assigned matches across all tournaments */}

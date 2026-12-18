@@ -213,6 +213,8 @@ export interface NewPlayer {
   dob: string;
   jerseyNo?: number;
   position?: string;
+  /** The player's username (their account email, now or later): links their stats everywhere. */
+  email?: string;
 }
 
 export interface Registration {
@@ -312,6 +314,10 @@ export interface Player {
   isCaptain: boolean;
   fouls?: number;
   isYou?: boolean;
+  /** Only for the captain's own roster view. */
+  email?: string | null;
+  /** Public id of the player's stats page. */
+  playerKey?: string;
 }
 
 export type EventType =
@@ -568,3 +574,69 @@ export interface Qualifiers {
   bestOthers: number;
   rows: QualifierRow[];
 }
+
+/** One player's numbers (or a team's). games: games their team has played. */
+export interface StatLine {
+  playerKey?: string | null;
+  memberId?: string | null;
+  name: string;
+  jerseyNo?: number | null;
+  teamName?: string | null;
+  games: number;
+  points: number;
+  ones: number;
+  twos: number;
+  threes: number;
+  misses: number;
+  rebounds: number;
+  assists: number;
+  steals: number;
+  blocks: number;
+  fouls: number;
+  turnovers: number;
+}
+
+export interface TeamBox {
+  teamId: string;
+  teamName: string;
+  players: StatLine[];
+  /** Events the scorer recorded without a player. */
+  teamOnly: StatLine;
+  totals: StatLine;
+}
+
+export interface BoxScore {
+  matchId: string;
+  home: TeamBox;
+  away: TeamBox;
+}
+
+export interface SeasonLine {
+  tournamentId: string;
+  tournamentName: string;
+  category?: string | null;
+  line: StatLine;
+}
+
+export interface GameLine {
+  matchId: string;
+  tournamentId: string;
+  tournamentName: string;
+  round: string;
+  opponent: string;
+  /** "W 21–15", "L 12–21" or "Live 8–6". */
+  result: string;
+  line: StatLine;
+}
+
+export interface PlayerProfile {
+  playerKey: string;
+  name: string;
+  hasAccount: boolean;
+  career: StatLine;
+  tournaments: SeasonLine[];
+  games: GameLine[];
+}
+
+/** Per game, one decimal. */
+export const perGame = (total: number, games: number) => (games > 0 ? (total / games).toFixed(1) : '0.0');

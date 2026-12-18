@@ -31,8 +31,11 @@ public class PublicController {
     private final MatchService matches;
     private final StandingsService standings;
     private final LiveService live;
+    private final com.hoops.stats.StatsService stats;
 
-    public PublicController(TournamentService tournaments, MatchService matches, StandingsService standings, LiveService live) {
+    public PublicController(TournamentService tournaments, MatchService matches, StandingsService standings, LiveService live,
+                            com.hoops.stats.StatsService stats) {
+        this.stats = stats;
         this.tournaments = tournaments;
         this.matches = matches;
         this.standings = standings;
@@ -63,6 +66,25 @@ public class PublicController {
     @GetMapping("/tournaments/{tid}/results")
     public List<ResultDto> results(@PathVariable UUID tid) {
         return standings.results(tid);
+    }
+
+    /** Box score: each player's points, 1/2/3-pointers, misses, rebounds, assists, steals, blocks, fouls, turnovers. */
+    @GetMapping("/matches/{id}/boxscore")
+    public com.hoops.stats.StatsService.BoxScoreDto boxScore(@PathVariable UUID id) {
+        return stats.boxScore(id);
+    }
+
+    /** Player stats of a tournament (optionally one category), most points first. */
+    @GetMapping("/tournaments/{tid}/players")
+    public List<com.hoops.stats.StatsService.StatLine> players(@PathVariable UUID tid,
+                                                               @RequestParam(name = "group", required = false) String group) {
+        return stats.tournamentPlayers(tid, group);
+    }
+
+    /** A player across every tournament, by the key in box scores and stats tables. */
+    @GetMapping("/players/{key}")
+    public com.hoops.stats.StatsService.PlayerProfileDto player(@PathVariable String key) {
+        return stats.profile(key);
     }
 
     /** Combined qualifying leaderboard across pools: pool winners by points per game, then the best of the rest. */

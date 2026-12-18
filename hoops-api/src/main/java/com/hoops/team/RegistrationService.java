@@ -198,7 +198,13 @@ public class RegistrationService {
             throw ApiException.conflict("Jersey #" + in.jerseyNo() + " is already taken on this team");
         }
         requireNotOnAnotherTeam(team, phone(in.phone()), in.name().trim());
-        return members.save(TeamMember.named(team, in.name().trim(), phone(in.phone()), in.dob(), in.jerseyNo(), blankToNull(in.position())));
+        String email = in.email() == null || in.email().isBlank() ? null : in.email().trim().toLowerCase(java.util.Locale.ROOT);
+        if (email != null && roster.stream().anyMatch(x -> email.equals(x.getEmail()))) {
+            throw ApiException.conflict(email + " is already on this team");
+        }
+        TeamMember m = TeamMember.named(team, in.name().trim(), phone(in.phone()), in.dob(), in.jerseyNo(), blankToNull(in.position()));
+        if (email != null) m.linkEmail(email, users.findByEmailIgnoreCase(email).orElse(null));
+        return members.save(m);
     }
 
     /**
@@ -351,7 +357,8 @@ public class RegistrationService {
 
     public static PlayerDto player(TeamMember m, Integer fouls, Boolean isYou, boolean withPhone) {
         return new PlayerDto(m.getId().toString(), m.getName(), m.getJerseyNo(), m.getPosition(), m.isCaptain(), fouls, isYou,
-                withPhone ? m.getPhone() : null, withPhone ? m.currentAge() : null, withPhone ? m.getDob() : null);
+                withPhone ? m.getPhone() : null, withPhone ? m.currentAge() : null, withPhone ? m.getDob() : null,
+                withPhone ? m.getEmail() : null, com.hoops.stats.PlayerKey.of(m));
     }
 
     public static TeamRef ref(Team t) {

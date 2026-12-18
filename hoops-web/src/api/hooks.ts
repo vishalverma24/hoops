@@ -32,6 +32,9 @@ import type {
   AdminPlayer,
   TournamentResult,
   Qualifiers,
+  BoxScore,
+  StatLine,
+  PlayerProfile,
 } from './types';
 
 /** Query keys in one place so invalidation stays consistent. */
@@ -42,6 +45,10 @@ export const qk = {
   tTeams: (tid: string) => ['tournament', tid, 'teams'] as const,
   standings: (tid: string) => ['tournament', tid, 'standings'] as const,
   results: (tid: string) => ['tournament', tid, 'results'] as const,
+  players: (tid: string, group?: string | null) => ['tournament', tid, 'players', group ?? ''] as const,
+  boxScore: (matchId: string) => ['match', matchId, 'boxscore'] as const,
+  player: (key: string) => ['player', key] as const,
+  myStats: ['me', 'stats'] as const,
   liveMatches: ['matches', 'live'] as const,
   match: (id: string) => ['match', id] as const,
   events: (id: string) => ['match', id, 'events'] as const,
@@ -83,6 +90,42 @@ export function useTournamentMatches(tid: string) {
         : api<Match[]>(`/public/tournaments/${tid}/matches`),
     // Keep live scores moving on list pages, signed in or not.
     refetchInterval: (q) => (q.state.data?.some((m) => m.status === 'LIVE') ? 10_000 : false),
+  });
+}
+
+/** Box score of one game: refreshed with the live score. */
+export function useBoxScore(matchId: string) {
+  return useQuery({
+    queryKey: qk.boxScore(matchId),
+    queryFn: () => api<BoxScore>(`/public/matches/${matchId}/boxscore`),
+    enabled: !USE_MOCKS && !!matchId,
+    refetchInterval: (q) => (q.state.data ? 10_000 : false),
+  });
+}
+
+/** Player stats of a tournament (one category, or all). */
+export function useTournamentPlayers(tid: string, group?: string | null) {
+  return useQuery({
+    queryKey: qk.players(tid, group),
+    queryFn: () => (USE_MOCKS ? mock.delay([] as StatLine[]) : api<StatLine[]>(`/public/tournaments/${tid}/players${groupQuery(group)}`)),
+  });
+}
+
+/** A player across every tournament. */
+export function usePlayerProfile(key: string) {
+  return useQuery({
+    queryKey: qk.player(key),
+    queryFn: () => api<PlayerProfile>(`/public/players/${key}`),
+    enabled: !USE_MOCKS && !!key,
+  });
+}
+
+/** The signed-in player's own stats. */
+export function useMyStats(enabled = true) {
+  return useQuery({
+    queryKey: qk.myStats,
+    queryFn: () => api<PlayerProfile>('/me/stats'),
+    enabled: enabled && !USE_MOCKS,
   });
 }
 
@@ -243,6 +286,7 @@ export function useMatchStream(matchId: string, enabled: boolean) {
     const refresh = () => {
       qc.invalidateQueries({ queryKey: qk.match(matchId) });
       qc.invalidateQueries({ queryKey: qk.events(matchId) });
+      qc.invalidateQueries({ queryKey: qk.boxScore(matchId) });
     };
     es.addEventListener('hello', refresh); // (re)connected: catch up on anything missed
     es.addEventListener('score', refresh);
