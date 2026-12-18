@@ -682,5 +682,11 @@ export interface PlayerProfile {
   games: GameLine[];
 }
 
+/** A player's jersey number(s) across their teams: "#7", or "#7 / #23" when they differ; "" when none. */
+export function jerseyLabel(nums: (number | null | undefined)[]): string {
+  const distinct = [...new Set(nums.filter((n): n is number => n != null))];
+  return distinct.map((n) => `#${n}`).join(' / ');
+}
+
 /** Per game, one decimal. */
 export const perGame = (total: number, games: number) => (games > 0 ? (total / games).toFixed(1) : '0.0');

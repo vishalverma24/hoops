@@ -2,7 +2,7 @@ import clsx from 'clsx';
 import { useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useMyStats, useProfile, useUpdateProfile } from '../api/hooks';
-import type { Profile as ProfileData } from '../api/types';
+import { jerseyLabel, type Profile as ProfileData } from '../api/types';
 import { useAuth } from '../auth/AuthContext';
 import { EditPlayerForm } from '../components/EditPlayerForm';
 import { PhoneInput } from '../components/PlayerFields';
@@ -16,11 +16,14 @@ export default function ProfilePage() {
   const [params, setParams] = useSearchParams();
   const tab: Tab = params.get('tab') === 'stats' ? 'stats' : 'details';
   const q = useProfile();
+  // Their number on each team ("#7", or "#7 / #23" when it differs between teams).
+  const jersey = jerseyLabel(q.data?.entries.map((e) => e.player.jerseyNo) ?? []);
   return (
     <QueryState isLoading={q.isLoading} error={q.error}>
       {q.data && (
         <div className="pb-8">
-          <BackHeader title={q.data.name} subtitle={q.data.email} />
+          <BackHeader title={`${jersey ? `${jersey} ` : ''}${q.data.name}`}
+            subtitle={[q.data.email, jersey ? `Jersey ${jersey}` : null].filter(Boolean).join(' · ')} />
           <div role="tablist" aria-label="Profile" className="flex gap-1.5 px-5">
             {(['details', 'stats'] as Tab[]).map((t) => (
               <button key={t} role="tab" aria-selected={tab === t}
