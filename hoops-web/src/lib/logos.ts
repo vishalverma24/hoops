@@ -10,6 +10,7 @@ export const BUILT_IN_LOGOS: { path: string; label: string }[] = [
 const BY_NAME: [RegExp, string][] = [
   [/\bagra\b/i, '/logos/agra.webp'],
   [/play\s*nation/i, '/logos/playnation.webp'],
+  [/play\s*ball\s*cup/i, '/logos/playnation.webp'], // PlayBall Cup is a Play Nation tournament
 ];
 
 /** The tournament's logo: the one the Admin picked, else a built-in one matching its name, else none. */
