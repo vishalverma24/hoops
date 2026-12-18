@@ -4,6 +4,7 @@ import { useAuth } from '../auth/AuthContext';
 import { api, liveUrl, USE_MOCKS } from './client';
 import * as mock from './mock';
 import type {
+  Branding,
   EditPlayer,
   Profile,
   UpdateProfile,
@@ -44,6 +45,7 @@ import type {
 export const qk = {
   tournaments: ['tournaments'] as const,
   tournament: (tid: string) => ['tournament', tid] as const,
+  branding: (tid: string) => ['tournament', tid, 'branding'] as const,
   tMatches: (tid: string) => ['tournament', tid, 'matches'] as const,
   tTeams: (tid: string) => ['tournament', tid, 'teams'] as const,
   standings: (tid: string) => ['tournament', tid, 'standings'] as const,
@@ -454,7 +456,18 @@ export function useUpdateTournament(tid: string) {
       qc.invalidateQueries({ queryKey: qk.tournaments });
       qc.invalidateQueries({ queryKey: qk.tournament(tid) });
       qc.invalidateQueries({ queryKey: qk.adminTournament(tid) });
+      qc.invalidateQueries({ queryKey: qk.branding(tid) });
     },
+  });
+}
+
+/** Banner and sponsor logos. They rarely change, so they're kept for an hour without asking again. */
+export function useBranding(tid: string | undefined) {
+  return useQuery({
+    queryKey: qk.branding(tid ?? ''),
+    queryFn: () => (USE_MOCKS ? mock.delay({ banner: null, sponsors: [] } as Branding) : api<Branding>(`/public/tournaments/${tid}/branding`)),
+    enabled: !!tid,
+    staleTime: 60 * 60 * 1000,
   });
 }
 

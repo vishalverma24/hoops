@@ -52,6 +52,14 @@ public class PublicController {
         return tournaments.get(tid);
     }
 
+    /** Banner and sponsor logos: big images, so not in the tournament itself. Cached by browsers for 5 minutes. */
+    @GetMapping("/tournaments/{tid}/branding")
+    public org.springframework.http.ResponseEntity<Dto.BrandingDto> branding(@PathVariable UUID tid) {
+        return org.springframework.http.ResponseEntity.ok()
+                .cacheControl(org.springframework.http.CacheControl.maxAge(java.time.Duration.ofMinutes(5)).cachePublic())
+                .body(tournaments.branding(tid));
+    }
+
     @GetMapping("/tournaments/{tid}/matches")
     public List<MatchDto> tournamentMatches(@PathVariable UUID tid) {
         return matches.forTournament(tid).stream().map(MatchDto::withoutScorerName).toList();

@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { useTournamentMatches, useTournamentResults, useTournamentScorers } from '../api/hooks';
+import { useBranding, useTournamentMatches, useTournamentResults, useTournamentScorers } from '../api/hooks';
 import { FORMAT_LABEL, GAME_TYPE_LABEL, ageGroupLabel, formatPrize } from '../api/types';
 import { useAuth } from '../auth/AuthContext';
 import MatchRow from '../components/MatchRow';
@@ -15,6 +15,7 @@ export default function TournamentOverviewPage() {
   const matches = useTournamentMatches(t.id);
   const scorers = useTournamentScorers(t.id);
   const results = useTournamentResults(t.id);
+  const sponsors = useBranding(t.id).data?.sponsors ?? [];
   const decided = (results.data ?? []).filter((r) => r.champion);
   const live = matches.data?.filter((m) => m.status === 'LIVE') ?? [];
   const next = matches.data?.filter((m) => m.status === 'SCHEDULED').slice(0, 3) ?? [];
@@ -123,6 +124,19 @@ export default function TournamentOverviewPage() {
         )}
       </div>
       </>)}
+
+      {sponsors.length > 0 && (
+        <>
+          <SectionTitle>Sponsors &amp; partners</SectionTitle>
+          <ul className="flex flex-wrap items-center gap-3 px-5 pb-8">
+            {sponsors.map((src, i) => (
+              <li key={i} className="flex h-20 w-36 items-center justify-center rounded-card border border-line bg-surface p-2.5">
+                <img src={src} alt={`Sponsor ${i + 1}`} loading="lazy" className="max-h-full max-w-full object-contain" />
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
     </div>
   );
 }

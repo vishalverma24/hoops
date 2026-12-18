@@ -60,7 +60,9 @@ public final class Dto {
                                 @NotBlank @Size(max = 120) String venue, @Min(8) @Max(64) int maxTeams,
                                 LocalDate registrationDeadline, @Valid @NotNull TournamentRules rules,
                                 @Valid @Size(max = 12) List<AgeGroupInput> ageGroups, @Min(1) @Max(8) Integer courts,
-                                @Min(0) Long prizePool, @Size(max = 400_000, message = "Logo image is too big") String logo) {}
+                                @Min(0) Long prizePool, @Size(max = 400_000, message = "Logo image is too big") String logo,
+                                @Size(max = 800_000, message = "Banner image is too big") String banner,
+                                @Size(max = 6, message = "Up to 6 sponsor logos") List<@Size(max = 400_000, message = "A sponsor logo is too big") String> sponsors) {}
 
     /**
      * Admin's draw settings for one competition. League + Knockout: pools, perPool qualifiers from each pool and
@@ -91,7 +93,13 @@ public final class Dto {
                                    @NotBlank @Size(max = 120) String venue, @Min(8) @Max(64) int maxTeams,
                                    LocalDate registrationDeadline, @Valid @NotNull TournamentRules rules,
                                    @Min(1) @Max(8) Integer courts, @Min(0) Long prizePool,
-                                   @Size(max = 400_000, message = "Logo image is too big") String logo) {}
+                                   @Size(max = 400_000, message = "Logo image is too big") String logo,
+                                   /* null = leave as is; "" = remove */ @Size(max = 800_000, message = "Banner image is too big") String banner,
+                                   /* null = leave as is; [] = remove all */
+                                   @Size(max = 6, message = "Up to 6 sponsor logos") List<@Size(max = 400_000, message = "A sponsor logo is too big") String> sponsors) {}
+
+    /** A tournament's banner and sponsor logos: fetched on their own so tournament lists stay small. */
+    public record BrandingDto(String banner, List<String> sponsors) {}
 
     public record OpenRegistration(boolean open) {}
 

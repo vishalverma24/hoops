@@ -1,7 +1,7 @@
 import { TournamentLogo } from './TournamentLogo';
 import clsx from 'clsx';
 import { Link, NavLink, Outlet, useOutletContext, useParams } from 'react-router-dom';
-import { useMyRegistrations, useTournament } from '../api/hooks';
+import { useMyRegistrations, useTournament, useBranding } from '../api/hooks';
 import { type Registration, type Tournament } from '../api/types';
 import { useAuth } from '../auth/AuthContext';
 import { formatDateRange } from '../lib/scoring';
@@ -24,6 +24,7 @@ export function useTournamentContext() {
 export default function TournamentLayout() {
   const { tournamentId = '' } = useParams();
   const { data: tournament, isLoading, error } = useTournament(tournamentId);
+  const branding = useBranding(tournamentId);
   const { role } = useAuth();
   const regs = useMyRegistrations();
   const myRegistrations = (regs.data ?? []).filter((r) => r.tournamentId === tournamentId && r.status !== 'REJECTED');
@@ -45,6 +46,9 @@ export default function TournamentLayout() {
       {tournament && (
         <div>
           <div className="border-b border-line bg-surface">
+            {branding.data?.banner && (
+              <img src={branding.data.banner} alt={`${tournament.name} banner`} className="aspect-[3/1] max-h-64 w-full object-cover" />
+            )}
             <div className="flex items-start gap-1 px-3 pt-4">
               <Link to="/" aria-label="All tournaments" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-control hover:bg-raised">
                 <BackIcon />

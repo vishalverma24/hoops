@@ -159,6 +159,8 @@ public class TournamentService {
         t.setCourts(in.courts() == null ? 2 : in.courts());
         t.setPrizePool(in.prizePool());
         t.setLogo(logo(in.logo()));
+        t.setBanner(image(in.banner(), "Banner"));
+        t.setSponsorLogos(sponsors(in.sponsors()));
         List<AgeGroupInput> groups = in.ageGroups() == null ? List.of() : in.ageGroups();
         java.util.Set<String> names = new java.util.HashSet<>();
         for (int i = 0; i < groups.size(); i++) {
@@ -175,6 +177,28 @@ public class TournamentService {
         String v = in.trim();
         if (v.matches("^/logos/[a-z0-9-]+\\.(webp|png|svg)$") || v.matches("^data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$")) return v;
         throw ApiException.badRequest("Logo must be one of the built-in logos or an uploaded PNG, JPEG or WebP image");
+    }
+
+    /** An uploaded image (data URL); blank = none. */
+    private static String image(String in, String what) {
+        if (in == null || in.isBlank()) return null;
+        String v = in.trim();
+        if (v.matches("^data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$")) return v;
+        throw ApiException.badRequest(what + " must be an uploaded PNG, JPEG or WebP image");
+    }
+
+    /** Sponsor logos (built-in paths or uploads), stored one per line. Empty = none. */
+    private static String sponsors(java.util.List<String> in) {
+        if (in == null) return null;
+        java.util.List<String> ok = in.stream().filter(x -> x != null && !x.isBlank()).map(TournamentService::logo).toList();
+        return ok.isEmpty() ? null : String.join("\n", ok);
+    }
+
+    public com.hoops.api.Dto.BrandingDto branding(UUID id) {
+        Tournament t = require(id);
+        java.util.List<String> sponsors = t.getSponsorLogos() == null ? java.util.List.of()
+                : java.util.Arrays.stream(t.getSponsorLogos().split("\n")).filter(x -> !x.isBlank()).toList();
+        return new com.hoops.api.Dto.BrandingDto(t.getBanner(), sponsors);
     }
 
     private static void validate(LocalDate start, LocalDate end, LocalDate deadline, GameType gameType, TournamentRules rules) {
@@ -228,6 +252,8 @@ public class TournamentService {
         if (in.courts() != null) t.setCourts(in.courts());
         t.setPrizePool(in.prizePool());
         t.setLogo(logo(in.logo()));
+        if (in.banner() != null) t.setBanner(image(in.banner(), "Banner"));
+        if (in.sponsors() != null) t.setSponsorLogos(sponsors(in.sponsors()));
         TournamentRules rules = in.rules();
         rules.setPointsWin(3);  // table points stay fixed
         rules.setPointsLoss(0);

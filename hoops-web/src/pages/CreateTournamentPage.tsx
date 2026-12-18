@@ -1,12 +1,13 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { DateInput } from '../components/DateInput';
 import { useNavigate, useParams } from 'react-router-dom';
-import { useAdminTournament, useCreateTournament, useUpdateTournament } from '../api/hooks';
+import { useAdminTournament, useBranding, useCreateTournament, useUpdateTournament } from '../api/hooks';
 import { AgeGroupsEditor } from '../components/AgeGroupsEditor';
 import { LogoPicker } from '../components/LogoPicker';
+import { BannerPicker, SponsorsPicker } from '../components/BrandingPicker';
 import { tournamentLogo } from '../lib/logos';
 import clsx from 'clsx';
-import { categoryName, defaultAgeGroups, GENDER_LABEL, type Gender, GAME_TYPE_LABEL, type GameType, type NewTournament, type Tournament } from '../api/types';
+import { type Branding, categoryName, defaultAgeGroups, GENDER_LABEL, type Gender, GAME_TYPE_LABEL, type GameType, type NewTournament, type Tournament } from '../api/types';
 import { DEFAULT_RULES } from '../lib/scoring';
 import { BackHeader, QueryState } from '../components/ui';
 
@@ -49,24 +50,29 @@ export default function CreateTournamentPage() {
 export function EditTournamentPage() {
   const { tournamentId = '' } = useParams();
   const { data, isLoading, error } = useAdminTournament(tournamentId);
+  const branding = useBranding(tournamentId);
   return (
-    <QueryState isLoading={isLoading} error={error}>
-      {data && <TournamentForm key={data.tournament.id} edit={{ tournament: data.tournament, drawn: data.matches.length > 0 }} />}
+    <QueryState isLoading={isLoading || branding.isLoading} error={error ?? branding.error}>
+      {data && branding.data && (
+        <TournamentForm key={data.tournament.id} edit={{ tournament: data.tournament, drawn: data.matches.length > 0, branding: branding.data }} />
+      )}
     </QueryState>
   );
 }
 
-function fromTournament(t: Tournament): NewTournament {
+function fromTournament(t: Tournament, b: Branding): NewTournament {
   return {
     name: t.name, gameType: t.gameType, format: t.format, startDate: t.startDate, endDate: t.endDate, venue: t.venue,
     maxTeams: t.maxTeams, courts: t.courts ?? 2, registrationDeadline: t.registrationDeadline ?? '', rules: { ...t.rules }, ageGroups: [],
     prizePool: t.prizePool ?? null,
     logo: tournamentLogo(t), // older tournaments: the built-in logo matching their name
+    banner: b.banner ?? null,
+    sponsors: b.sponsors,
   };
 }
 
-function TournamentForm({ edit }: { edit?: { tournament: Tournament; drawn: boolean } }) {
-  const [f, setF] = useState<NewTournament>(() => (edit ? fromTournament(edit.tournament) : initial));
+function TournamentForm({ edit }: { edit?: { tournament: Tournament; drawn: boolean; branding: Branding } }) {
+  const [f, setF] = useState<NewTournament>(() => (edit ? fromTournament(edit.tournament, edit.branding) : initial));
   const create = useCreateTournament();
   const update = useUpdateTournament(edit?.tournament.id ?? '');
   const navigate = useNavigate();
@@ -93,7 +99,9 @@ function TournamentForm({ edit }: { edit?: { tournament: Tournament; drawn: bool
     if (edit) {
       const { ageGroups: _skip, ...details } = f;
       update.mutate(
-        { ...details, name: f.name.trim(), venue: f.venue.trim(), registrationDeadline: f.registrationDeadline || undefined },
+        // Banner "" and sponsors [] tell the server to remove them (absent would mean "keep").
+        { ...details, name: f.name.trim(), venue: f.venue.trim(), registrationDeadline: f.registrationDeadline || undefined,
+          banner: f.banner ?? '', sponsors: f.sponsors ?? [] },
         { onSuccess: () => navigate(`/admin/t/${edit.tournament.id}`) },
       );
       return;
@@ -161,7 +169,18 @@ function TournamentForm({ edit }: { edit?: { tournament: Tournament; drawn: bool
             </Field>
             <Field label="Registration closes"><DateInput required={!edit} value={f.registrationDeadline} onChange={(v) => set('registrationDeadline', v)} aria-label="Registration closes" /></Field>
           </div>
+        </section>
+
+        <section className="card flex flex-col gap-5 p-5">
+          <div>
+            <h2 className="text-base font-extrabold">Logo &amp; branding</h2>
+            <p className="text-sm text-muted">
+              The logo shows large on the tournament card and page. Add a banner and your sponsors' logos to brand the tournament page.
+            </p>
+          </div>
           <LogoPicker value={f.logo} onChange={(logo) => set('logo', logo)} />
+          <BannerPicker value={f.banner} onChange={(banner) => set('banner', banner)} />
+          <SponsorsPicker value={f.sponsors ?? []} onChange={(sponsors) => set('sponsors', sponsors)} />
         </section>
 
         {!edit && (

@@ -166,6 +166,10 @@ export interface NewTournament {
   prizePool?: number | null;
   /** A built-in logo path ("/logos/agra.webp") or an uploaded image (data URL); absent = none. */
   logo?: string | null;
+  /** Wide banner for the tournament page (uploaded image). Update: absent = keep, "" = remove. */
+  banner?: string | null;
+  /** Sponsor / partner logos, up to 6. Update: absent = keep, [] = remove all. */
+  sponsors?: string[];
 }
 
 /** Admin edits a tournament's details; age groups are edited separately. */
@@ -694,3 +698,9 @@ export function jerseyLabel(nums: (number | null | undefined)[]): string {
 
 /** Per game, one decimal. */
 export const perGame = (total: number, games: number) => (games > 0 ? (total / games).toFixed(1) : '0.0');
+
+/** A tournament's banner and sponsor logos (fetched separately: they're big). */
+export interface Branding {
+  banner?: string | null;
+  sponsors: string[];
+}

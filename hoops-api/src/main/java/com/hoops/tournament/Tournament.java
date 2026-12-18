@@ -68,6 +68,14 @@ public class Tournament {
     @jakarta.persistence.Column(columnDefinition = "text")
     private String logo;
 
+    /** Wide banner shown on the tournament's page (data URL). Null = none. */
+    @jakarta.persistence.Column(columnDefinition = "text")
+    private String banner;
+
+    /** Sponsor / partner logos, one data URL (or built-in path) per line, in order. Null = none. */
+    @jakarta.persistence.Column(columnDefinition = "text")
+    private String sponsorLogos;
+
     /** Team limit of one category (its own, else the tournament's). */
     public int maxTeams(AgeGroup g) {
         return g != null && g.getMaxTeams() != null ? g.getMaxTeams() : maxTeams;
