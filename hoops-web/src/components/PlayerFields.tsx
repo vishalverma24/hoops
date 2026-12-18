@@ -20,7 +20,7 @@ export function toNewPlayer(d: PlayerDraft): NewPlayer {
     name: d.name.trim(),
     phone: d.phone,
     dob: d.dob,
-    jerseyNo: Number(d.jerseyNo),
+    jerseyNo: d.jerseyNo ? Number(d.jerseyNo) : undefined,
     position: d.position || undefined,
     email: d.email.trim().toLowerCase() || undefined,
   };
@@ -35,7 +35,7 @@ export function fromPlayer(p: Player): PlayerDraft {
 }
 
 export function toEditPlayer(d: PlayerDraft): EditPlayer {
-  return { name: d.name.trim(), phone: d.phone, dob: d.dob, jerseyNo: Number(d.jerseyNo), position: d.position || undefined };
+  return { name: d.name.trim(), phone: d.phone, dob: d.dob, jerseyNo: d.jerseyNo ? Number(d.jerseyNo) : null, position: d.position || undefined };
 }
 
 /** 10-digit phone number: digits only, nothing else can be typed. */
@@ -60,7 +60,7 @@ export function PhoneInput({ value, onChange, required = true, label = 'Phone nu
   );
 }
 
-/** Name, phone, date of birth and jersey number (required); email (required where the category keeps player stats); jersey and position. */
+/** Name, phone and date of birth (required); email (required where the category keeps player stats); jersey and position. */
 export function PlayerFields({ value, onChange, minDob, label = 'Player', emailRequired = false, emailLocked = false }: {
   value: PlayerDraft;
   onChange: (v: PlayerDraft) => void;
@@ -98,7 +98,7 @@ export function PlayerFields({ value, onChange, minDob, label = 'Player', emailR
         </label>
       </div>
       <div className="grid grid-cols-2 gap-3">
-        <input className="input" type="number" required min={0} max={99} placeholder="Jersey #" aria-label={`${label} jersey number`}
+        <input className="input" type="number" min={0} max={99} placeholder="Jersey # (optional)" aria-label={`${label} jersey number (optional)`}
           value={value.jerseyNo} onChange={(e) => set({ jerseyNo: e.target.value })} />
         <select className="input" aria-label={`${label} position (optional)`} value={value.position} onChange={(e) => set({ position: e.target.value })}>
           <option value="">Position (optional)</option>

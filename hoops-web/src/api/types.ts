@@ -215,7 +215,7 @@ export interface NewPlayer {
   phone: string;
   /** Date of birth, YYYY-MM-DD. */
   dob: string;
-  jerseyNo: number;
+  jerseyNo?: number;
   position?: string;
   /** The player's username (their account email, now or later): links their stats everywhere. */
   email?: string;
@@ -329,7 +329,8 @@ export interface Player {
 /** A roster entry's details as edited by the captain or the player. No email: it's the login and can't change. */
 export interface EditPlayer {
   name: string;
-  jerseyNo: number;
+  /** null = no number. */
+  jerseyNo?: number | null;
   position?: string;
   phone: string;
   dob: string;

@@ -55,7 +55,7 @@ export default function RegisterPage() {
       shortCode: shortCode.trim(),
       phone: phone.trim(),
       dob,
-      jerseyNo: Number(jerseyNo),
+      jerseyNo: jerseyNo ? Number(jerseyNo) : undefined,
       position: position || undefined,
       players: players.map(toNewPlayer),
     });
@@ -147,8 +147,8 @@ export default function RegisterPage() {
 
               <div className="grid grid-cols-2 gap-3">
                 <label className="flex flex-col gap-1.5 text-[13px] font-bold text-muted">
-                  Your jersey #
-                  <input className="input" type="number" required min={0} max={99} value={jerseyNo} onChange={(e) => setJerseyNo(e.target.value)} placeholder="23" />
+                  Jersey # (optional)
+                  <input className="input" type="number" min={0} max={99} value={jerseyNo} onChange={(e) => setJerseyNo(e.target.value)} placeholder="23" />
                 </label>
                 <label className="flex flex-col gap-1.5 text-[13px] font-bold text-muted">
                   Position (optional)

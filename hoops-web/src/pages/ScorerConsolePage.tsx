@@ -133,7 +133,9 @@ export default function ScorerConsolePage() {
   // Players of the side being scored, with their points so far (from the box score).
   // Only in categories where the Admin turned player stats on; elsewhere scoring is by team.
   const box = useBoxScore(matchId, !!m?.playerStats);
-  const roster = (m?.playerStats ? (side === 'home' ? box.data?.home.players : box.data?.away.players) : undefined) ?? [];
+  // In jersey order (players without a number last), so chips don't move around as points change.
+  const roster = [...((m?.playerStats ? (side === 'home' ? box.data?.home.players : box.data?.away.players) : undefined) ?? [])]
+    .sort((a, b) => (a.jerseyNo ?? 1000) - (b.jerseyNo ?? 1000) || a.name.localeCompare(b.name));
   const [playerId, setPlayerId] = useState<string | null>(null);
   useEffect(() => setPlayerId(null), [side]);
   const player = roster.find((p) => p.memberId === playerId) ?? null;
@@ -300,17 +302,26 @@ export default function ScorerConsolePage() {
                 {roster.map((p) => (
                   <button key={p.memberId} type="button" role="radio" aria-checked={playerId === p.memberId}
                     onClick={() => setPlayerId(playerId === p.memberId ? null : p.memberId ?? null)}
-                    className={clsx('min-h-[40px] rounded-full border px-3 text-sm font-bold',
+                    aria-label={`${p.jerseyNo != null ? `Number ${p.jerseyNo}, ` : ''}${p.name}, ${p.points} points`}
+                    className={clsx('flex min-h-[44px] items-center gap-2 rounded-full border py-1 pl-1 pr-3 text-sm font-bold',
                       playerId === p.memberId ? clsx('border-transparent text-accent-on', side === 'home' ? 'bg-home' : 'bg-away') : 'border-line bg-surface text-ink')}>
-                    {p.jerseyNo != null ? `#${p.jerseyNo} ` : ''}{p.name}
-                    <span className="ml-1.5 num text-xs opacity-80">{p.points}</span>
+                    <span className={clsx('num flex h-8 min-w-[2rem] items-center justify-center rounded-full px-1.5 text-[15px] font-extrabold',
+                      playerId === p.memberId ? 'bg-black/20' : side === 'home' ? 'bg-home-soft text-home' : 'bg-away-soft text-away')}>
+                      {p.jerseyNo ?? '–'}
+                    </span>
+                    {p.name}
+                    <span className="num text-xs opacity-80">{p.points} pts</span>
                   </button>
                 ))}
               </div>
             )}
-            {canScore && roster.length > 0 && !playerId && (
+            {canScore && roster.length > 0 && (player ? (
+              <p className="mx-4 mt-1.5 text-sm font-bold">
+                Scoring for <span className={side === 'home' ? 'text-home' : 'text-away'}>{player.jerseyNo != null ? `#${player.jerseyNo} ` : ''}{player.name}</span>
+              </p>
+            ) : (
               <p className="mx-4 mt-1.5 text-xs font-semibold text-muted">Pick a player first, or tap an action to give it to the team only.</p>
-            )}
+            ))}
 
             {/* Event buttons */}
             <div className="grid grid-cols-3 gap-2.5 px-4 pt-4">

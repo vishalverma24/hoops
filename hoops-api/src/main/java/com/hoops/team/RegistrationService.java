@@ -76,7 +76,6 @@ public class RegistrationService {
         }
         TeamMember member;
         if (req.mode() == RegistrationMode.CREATE_TEAM) {
-            if (req.jerseyNo() == null) throw ApiException.badRequest("Pick your jersey number");
             String name = req.teamName() == null ? "" : req.teamName().trim();
             if (name.length() < 3) throw ApiException.badRequest("Team name needs at least 3 characters");
             if (teams.existsByTournamentIdAndNameIgnoreCase(tournamentId, name)) throw ApiException.conflict("A team with that name already exists");
@@ -297,7 +296,7 @@ public class RegistrationService {
                 .anyMatch(x -> x.isCaptain() && x.getUser() != null && x.getUser().getId().equals(me.id()));
         if (!self && !captain) throw ApiException.forbidden("Only the team captain or the player can edit these details");
         String name = in.name().trim();
-        boolean jerseyTaken = members.findByTeamIdOrderByJerseyNo(team.getId()).stream()
+        boolean jerseyTaken = in.jerseyNo() != null && members.findByTeamIdOrderByJerseyNo(team.getId()).stream()
                 .anyMatch(x -> !x.getId().equals(m.getId()) && x.getStatus() == RegistrationStatus.APPROVED
                         && in.jerseyNo().equals(x.getJerseyNo()));
         if (jerseyTaken) throw ApiException.conflict("Jersey #" + in.jerseyNo() + " is already taken on " + team.getName());

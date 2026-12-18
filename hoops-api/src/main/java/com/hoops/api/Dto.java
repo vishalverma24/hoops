@@ -126,14 +126,13 @@ public final class Dto {
 
     /** Captain adds a player by name; jersey and position are optional. */
     /** email: the player's username (their account email, now or later); links their stats everywhere. */
-    public record NewPlayer(@NotBlank @Size(max = 80) String name,
-                            @NotNull(message = "Jersey number is required") @Min(0) @Max(99) Integer jerseyNo,
+    public record NewPlayer(@NotBlank @Size(max = 80) String name, @Min(0) @Max(99) Integer jerseyNo,
                             @Size(max = 4) String position, @NotBlank @Pattern(regexp = "^[0-9]{10}$", message = "Phone number must be 10 digits") String phone,
                             @NotNull @Past LocalDate dob, @Email(message = "That email doesn't look right") @Size(max = 254) String email) {}
 
     /** A roster entry's details, edited by the team's captain or the player themself. The email can't change. */
-    public record EditPlayer(@NotBlank @Size(max = 80) String name,
-                             @NotNull(message = "Jersey number is required") @Min(0) @Max(99) Integer jerseyNo,
+    /** jerseyNo: optional; null clears it. */
+    public record EditPlayer(@NotBlank @Size(max = 80) String name, @Min(0) @Max(99) Integer jerseyNo,
                              @Size(max = 4) String position,
                              @NotBlank @Pattern(regexp = "^[0-9]{10}$", message = "Phone number must be 10 digits") String phone,
                              @NotNull @Past LocalDate dob) {}
