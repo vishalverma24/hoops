@@ -24,7 +24,7 @@ export function AdminUsers() {
         <div>
           <h2 className="text-xl font-extrabold">Users</h2>
           <p className="text-sm text-muted">
-            {data ? counts.map(([r, n]) => `${n} ${ROLE_LABEL[r].toLowerCase()}${n === 1 ? '' : 's'}`).join(' · ') : 'Every account on Hoops.'}
+            {data ? counts.map(([r, n]) => `${n} ${ROLE_LABEL[r].toLowerCase()}${n === 1 ? '' : 's'}`).join(' · ') : 'Every account on weBall.'}
           </p>
         </div>
         <button className="btn-primary" onClick={() => setAdding((x) => !x)}>{adding ? 'Close' : 'Add user'}</button>

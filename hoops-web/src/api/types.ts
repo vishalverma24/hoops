@@ -61,6 +61,8 @@ export interface Tournament {
   rules: TournamentRules;
   /** Cash prize pool in rupees; absent = not announced. */
   prizePool?: number | null;
+  /** A built-in logo path ("/logos/agra.webp") or an uploaded image (data URL); absent = none. */
+  logo?: string | null;
   progressLabel: string;
   /** Courts the venue has (default for the draw). */
   courts: number;
@@ -162,6 +164,8 @@ export interface NewTournament {
   courts: number;
   /** Cash prize pool in rupees; null = not announced. */
   prizePool?: number | null;
+  /** A built-in logo path ("/logos/agra.webp") or an uploaded image (data URL); absent = none. */
+  logo?: string | null;
 }
 
 /** Admin edits a tournament's details; age groups are edited separately. */
@@ -440,7 +444,7 @@ export interface AdminUser {
   captainOf: number;
 }
 
-/** A roster entry as the Admin sees it. hasAccount: the player has a Hoops login (they're also under Users). */
+/** A roster entry as the Admin sees it. hasAccount: the player has a weBall login (they're also under Users). */
 export interface AdminPlayer {
   id: string;
   name: string;

@@ -61,7 +61,8 @@ public class TournamentService {
         return new TournamentDto(t.getId().toString(), t.getName(), t.getShortCode(), t.getGameType(), t.getFormat(), t.getStatus(),
                 t.getStartDate(), t.getEndDate(), t.getVenue(), teamCount, t.getMaxTeams(), t.isRegistrationOpen(),
                 t.getRegistrationDeadline(), t.getRules(), progressLabel(t),
-                t.getAgeGroups().stream().map(g -> ageGroupDto(g, approvedIn(t, g), formatOf(t, g))).toList(), t.getCourts(), t.getPrizePool());
+                t.getAgeGroups().stream().map(g -> ageGroupDto(g, approvedIn(t, g), formatOf(t, g))).toList(), t.getCourts(), t.getPrizePool(),
+                t.getLogo());
     }
 
     private long approvedIn(Tournament t, AgeGroup g) {
@@ -157,6 +158,7 @@ public class TournamentService {
         t.setRules(rules);
         t.setCourts(in.courts() == null ? 2 : in.courts());
         t.setPrizePool(in.prizePool());
+        t.setLogo(logo(in.logo()));
         List<AgeGroupInput> groups = in.ageGroups() == null ? List.of() : in.ageGroups();
         java.util.Set<String> names = new java.util.HashSet<>();
         for (int i = 0; i < groups.size(); i++) {
@@ -165,6 +167,14 @@ public class TournamentService {
             t.getAgeGroups().add(newGroup(t, groups.get(i), i));
         }
         return toDto(tournaments.save(t));
+    }
+
+    /** A built-in logo path or an uploaded image (data URL); anything else is refused. Blank = no logo. */
+    private static String logo(String in) {
+        if (in == null || in.isBlank()) return null;
+        String v = in.trim();
+        if (v.matches("^/logos/[a-z0-9-]+\\.(webp|png|svg)$") || v.matches("^data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$")) return v;
+        throw ApiException.badRequest("Logo must be one of the built-in logos or an uploaded PNG, JPEG or WebP image");
     }
 
     private static void validate(LocalDate start, LocalDate end, LocalDate deadline, GameType gameType, TournamentRules rules) {
@@ -217,6 +227,7 @@ public class TournamentService {
         t.setRegistrationDeadline(in.registrationDeadline());
         if (in.courts() != null) t.setCourts(in.courts());
         t.setPrizePool(in.prizePool());
+        t.setLogo(logo(in.logo()));
         TournamentRules rules = in.rules();
         rules.setPointsWin(3);  // table points stay fixed
         rules.setPointsLoss(0);

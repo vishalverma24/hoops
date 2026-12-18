@@ -83,7 +83,7 @@ export function TournamentScorers({ tournamentId, scorers }: { tournamentId: str
         <button className="btn-primary" disabled={add.isPending}>{add.isPending ? 'Adding…' : 'Add scorer'}</button>
       </form>
       <p className="-mt-2 text-xs text-muted">
-        Already has a Hoops account (a player, or a scorer elsewhere)? Just enter their name and email; they keep the same
+        Already has a weBall account (a player, or a scorer elsewhere)? Just enter their name and email; they keep the same
         login. Nobody can score a match their own team plays in.
       </p>
       {done && <p className="text-sm font-semibold text-success">{done}</p>}

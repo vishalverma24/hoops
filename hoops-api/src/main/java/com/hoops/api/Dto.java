@@ -40,7 +40,8 @@ public final class Dto {
                                 TournamentStatus status,
                                 LocalDate startDate, LocalDate endDate, String venue, long teamCount, int maxTeams,
                                 boolean registrationOpen, LocalDate registrationDeadline, TournamentRules rules,
-                                String progressLabel, List<AgeGroupDto> ageGroups, int courts, Long prizePool) {}
+                                String progressLabel, List<AgeGroupDto> ageGroups, int courts, Long prizePool,
+                                String logo) {}
 
     /** maxTeams: this category's limit (null = the tournament's); teamCount: approved teams in it. */
     /** format: league / knockout / both, set when this category is drawn; null until then. */
@@ -59,7 +60,7 @@ public final class Dto {
                                 @NotBlank @Size(max = 120) String venue, @Min(8) @Max(64) int maxTeams,
                                 LocalDate registrationDeadline, @Valid @NotNull TournamentRules rules,
                                 @Valid @Size(max = 12) List<AgeGroupInput> ageGroups, @Min(1) @Max(8) Integer courts,
-                                @Min(0) Long prizePool) {}
+                                @Min(0) Long prizePool, @Size(max = 400_000, message = "Logo image is too big") String logo) {}
 
     /**
      * Admin's draw settings for one competition. League + Knockout: pools, perPool qualifiers from each pool and
@@ -89,7 +90,8 @@ public final class Dto {
                                    @NotNull LocalDate startDate, @NotNull LocalDate endDate,
                                    @NotBlank @Size(max = 120) String venue, @Min(8) @Max(64) int maxTeams,
                                    LocalDate registrationDeadline, @Valid @NotNull TournamentRules rules,
-                                   @Min(1) @Max(8) Integer courts, @Min(0) Long prizePool) {}
+                                   @Min(1) @Max(8) Integer courts, @Min(0) Long prizePool,
+                                   @Size(max = 400_000, message = "Logo image is too big") String logo) {}
 
     public record OpenRegistration(boolean open) {}
 

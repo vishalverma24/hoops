@@ -64,6 +64,10 @@ public class Tournament {
     /** Cash prize pool in whole rupees; null = not announced. */
     private Long prizePool;
 
+    /** Logo: a built-in image path from the website ("/logos/agra.webp") or a small uploaded image as a data URL. Null = none. */
+    @jakarta.persistence.Column(columnDefinition = "text")
+    private String logo;
+
     /** Team limit of one category (its own, else the tournament's). */
     public int maxTeams(AgeGroup g) {
         return g != null && g.getMaxTeams() != null ? g.getMaxTeams() : maxTeams;

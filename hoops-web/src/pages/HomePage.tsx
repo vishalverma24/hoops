@@ -1,3 +1,4 @@
+import { TournamentLogo } from '../components/TournamentLogo';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useLiveMatches, useTournaments } from '../api/hooks';
@@ -60,10 +61,8 @@ function TournamentList({ items, showRegister }: { items: ReturnType<typeof useT
     <div className="grid gap-2.5 px-5 md:grid-cols-2 lg:grid-cols-3">
       {items?.map((t) => (
         <div key={t.id} className="card flex flex-col">
-          <Link to={`/t/${t.id}`} className="flex items-center gap-3.5 px-4 py-3.5 hover:bg-raised/50">
-            <div aria-hidden="true" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-control bg-accent-soft font-extrabold text-accent">
-              {t.shortCode}
-            </div>
+          <Link to={`/t/${t.id}`} className="flex items-center gap-4 px-4 py-4 hover:bg-raised/50">
+            <TournamentLogo t={t} size={88} />
             <div className="flex min-w-0 flex-1 flex-col gap-0.5">
               <span className="truncate text-[15px] font-bold">{t.name}</span>
               <span className="text-[13px] text-muted">

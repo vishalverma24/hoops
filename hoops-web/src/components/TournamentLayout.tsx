@@ -1,3 +1,4 @@
+import { TournamentLogo } from './TournamentLogo';
 import clsx from 'clsx';
 import { Link, NavLink, Outlet, useOutletContext, useParams } from 'react-router-dom';
 import { useMyRegistrations, useTournament } from '../api/hooks';
@@ -48,6 +49,7 @@ export default function TournamentLayout() {
               <Link to="/" aria-label="All tournaments" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-control hover:bg-raised">
                 <BackIcon />
               </Link>
+              <TournamentLogo t={tournament} size={56} className="mr-2" />
               <div className="flex min-w-0 flex-1 flex-col gap-1 pt-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <h1 className="truncate text-xl font-extrabold">{tournament.name}</h1>

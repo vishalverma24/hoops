@@ -3,6 +3,8 @@ import { DateInput } from '../components/DateInput';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useAdminTournament, useCreateTournament, useUpdateTournament } from '../api/hooks';
 import { AgeGroupsEditor } from '../components/AgeGroupsEditor';
+import { LogoPicker } from '../components/LogoPicker';
+import { tournamentLogo } from '../lib/logos';
 import clsx from 'clsx';
 import { categoryName, defaultAgeGroups, GENDER_LABEL, type Gender, GAME_TYPE_LABEL, type GameType, type NewTournament, type Tournament } from '../api/types';
 import { DEFAULT_RULES } from '../lib/scoring';
@@ -59,6 +61,7 @@ function fromTournament(t: Tournament): NewTournament {
     name: t.name, gameType: t.gameType, format: t.format, startDate: t.startDate, endDate: t.endDate, venue: t.venue,
     maxTeams: t.maxTeams, courts: t.courts ?? 2, registrationDeadline: t.registrationDeadline ?? '', rules: { ...t.rules }, ageGroups: [],
     prizePool: t.prizePool ?? null,
+    logo: tournamentLogo(t), // older tournaments: the built-in logo matching their name
   };
 }
 
@@ -158,6 +161,7 @@ function TournamentForm({ edit }: { edit?: { tournament: Tournament; drawn: bool
             </Field>
             <Field label="Registration closes"><DateInput required={!edit} value={f.registrationDeadline} onChange={(v) => set('registrationDeadline', v)} aria-label="Registration closes" /></Field>
           </div>
+          <LogoPicker value={f.logo} onChange={(logo) => set('logo', logo)} />
         </section>
 
         {!edit && (
