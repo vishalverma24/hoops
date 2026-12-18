@@ -54,6 +54,7 @@ public class UserAdminService {
         String email = in.email().trim().toLowerCase(Locale.ROOT);
         if (users.existsByEmailIgnoreCase(email)) throw ApiException.conflict("That email already has an account");
         AppUser u = new AppUser(in.name().trim(), email, encoder.encode(in.password()), in.role());
+        users.requirePhoneFree(in.phone(), null);
         u.setPhone(in.phone() == null || in.phone().isBlank() ? null : in.phone());
         return toDto(users.save(u));
     }
@@ -61,7 +62,10 @@ public class UserAdminService {
     @Transactional
     public AdminUserDto update(UUID id, UpdateUser in) {
         AppUser u = users.findById(id).orElseThrow(() -> ApiException.notFound("User"));
-        if (in.phone() != null) u.setPhone(in.phone().isBlank() ? null : in.phone());
+        if (in.phone() != null) {
+            users.requirePhoneFree(in.phone(), u.getId());
+            u.setPhone(in.phone().isBlank() ? null : in.phone());
+        }
         return toDto(u);
     }
 

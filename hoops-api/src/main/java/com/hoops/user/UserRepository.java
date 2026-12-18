@@ -13,6 +13,29 @@ public interface UserRepository extends JpaRepository<AppUser, UUID> {
 
     boolean existsByEmailIgnoreCase(String email);
 
+    /** Phone numbers are unique per account, like emails. */
+    Optional<AppUser> findByPhone(String phone);
+
+    /** Throws if another account already has this phone number. owner: the account setting it (null for a new one). */
+    default void requirePhoneFree(String phone, UUID owner) {
+        if (phone == null || phone.isBlank()) return;
+        findByPhone(phone).filter(u -> !u.getId().equals(owner)).ifPresent(u -> {
+            throw com.hoops.common.ApiException.conflict("Phone " + phone + " already belongs to another account");
+        });
+    }
+
+    /**
+     * A roster player's phone may belong to an account only if it's the same person (same email): one person, one
+     * phone. email: the player's email, or null.
+     */
+    default void requirePhoneMatchesEmail(String phone, String email, String who) {
+        if (phone == null || phone.isBlank()) return;
+        findByPhone(phone).filter(u -> email == null || !u.getEmail().equalsIgnoreCase(email.trim())).ifPresent(u -> {
+            throw com.hoops.common.ApiException.conflict(who + ": phone " + phone + " belongs to another user's account"
+                    + (email == null ? ". Add this player's email if it's them." : "."));
+        });
+    }
+
     boolean existsByRole(Role role);
 
     List<AppUser> findByRoleOrderByName(Role role);

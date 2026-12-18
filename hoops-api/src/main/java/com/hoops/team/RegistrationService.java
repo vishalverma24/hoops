@@ -101,6 +101,7 @@ public class RegistrationService {
             Team created = new Team(t, name, code, RegistrationStatus.PENDING);
             created.setAgeGroup(group);
             requireNotOnAnotherTeam(created, phone(req.phone()), "You");
+            users.requirePhoneFree(phone(req.phone()), user.getId());
             Team team = teams.save(created);
             member = new TeamMember(team, user, req.jerseyNo(), blankToNull(req.position()), true, RegistrationStatus.APPROVED);
             member.setPhone(phone(req.phone()));
@@ -203,6 +204,7 @@ public class RegistrationService {
         }
         requireNotOnAnotherTeam(team, phone(in.phone()), in.name().trim());
         String email = in.email() == null || in.email().isBlank() ? null : in.email().trim().toLowerCase(java.util.Locale.ROOT);
+        users.requirePhoneMatchesEmail(phone(in.phone()), email, in.name().trim());
         if (email == null && group != null && group.isPlayerStats()) {
             throw ApiException.badRequest(in.name().trim() + " needs an email: " + group.getName() + " keeps player stats");
         }
@@ -305,6 +307,7 @@ public class RegistrationService {
             throw ApiException.badRequest(name + " can't play in " + group.getName() + ": it's " + group.ruleText());
         }
         requireNotOnAnotherTeam(team, phone(in.phone()), name, m.getId());
+        users.requirePhoneMatchesEmail(phone(in.phone()), m.getEmail(), name);
         m.setName(name);
         m.setJerseyNo(in.jerseyNo());
         m.setPosition(blankToNull(in.position()));
@@ -337,7 +340,9 @@ public class RegistrationService {
         AppUser u = users.findById(me.id()).orElseThrow(() -> ApiException.notFound("User"));
         String name = in.name().trim();
         u.setName(name);
-        u.setPhone(in.phone() == null || in.phone().isBlank() ? null : phone(in.phone()));
+        String newPhone = in.phone() == null || in.phone().isBlank() ? null : phone(in.phone());
+        users.requirePhoneFree(newPhone, u.getId());
+        u.setPhone(newPhone);
         members.findByUserIdOrderByCreatedAtDesc(u.getId()).forEach(x -> x.setName(name));
         return profile(me);
     }

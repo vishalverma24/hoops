@@ -39,6 +39,9 @@ public class GlobalExceptionHandler {
     ResponseEntity<Map<String, String>> integrity(DataIntegrityViolationException e) {
         String cause = String.valueOf(e.getMostSpecificCause().getMessage());
         log.warn("Integrity violation: {}", cause);
+        if (cause.contains("app_user_phone")) {
+            return body(HttpStatus.CONFLICT, "That phone number already belongs to another account");
+        }
         if (cause.contains("app_user_email") || cause.contains("app_user") && cause.contains("email")) {
             return body(HttpStatus.CONFLICT, "That email already has an account");
         }
