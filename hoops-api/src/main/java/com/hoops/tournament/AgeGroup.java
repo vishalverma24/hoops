@@ -43,6 +43,9 @@ public class AgeGroup {
     /** Captains can register teams in this category (the tournament-wide switch must be open too). */
     private boolean registrationOpen = true;
 
+    /** Scorers credit each event to a player, and box scores / player stats are kept. Chosen by the Admin per category. */
+    private boolean playerStats;
+
     public AgeGroup(Tournament tournament, String name, LocalDate bornOnOrAfter, int sort) {
         this.tournament = tournament;
         this.name = name;

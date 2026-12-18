@@ -106,8 +106,13 @@ public class StatsService {
     }
 
     private static boolean counts(Match m) {
-        return m.isPublished() && m.getWalkoverWinner() == null
+        return m.isPublished() && m.getWalkoverWinner() == null && tracked(m)
                 && (m.getStatus() == MatchStatus.LIVE || m.getStatus() == MatchStatus.FINAL);
+    }
+
+    /** Player stats are kept only in categories where the Admin turned them on. */
+    private static boolean tracked(Match m) {
+        return m.getAgeGroup() != null && m.getAgeGroup().isPlayerStats();
     }
 
     private static boolean scoring(EventType t) {
@@ -122,6 +127,7 @@ public class StatsService {
 
     public BoxScoreDto boxScore(UUID matchId) {
         Match m = matches.findById(matchId).filter(Match::isPublished).orElseThrow(() -> ApiException.notFound("Match"));
+        if (!tracked(m)) throw ApiException.notFound("Box score (player stats are off for this category)");
         GameType gt = m.getTournament().getGameType();
         List<MatchEvent> evs = events.findByMatchIdOrderByCreatedAtDesc(matchId);
         return new BoxScoreDto(m.getId().toString(), teamBox(m, Side.home, evs, gt), teamBox(m, Side.away, evs, gt));

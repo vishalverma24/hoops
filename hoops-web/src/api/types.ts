@@ -86,6 +86,8 @@ export interface AgeGroup {
   registrationOpen?: boolean;
   /** League / knockout / both: set when this category is drawn; absent until then. */
   format?: TournamentFormat | null;
+  /** Scorers credit each event to a player; box scores and player stats are kept. */
+  playerStats?: boolean;
 }
 
 export interface AgeGroupInput {
@@ -95,6 +97,8 @@ export interface AgeGroupInput {
   maxTeams?: number | null;
   /** Leave out to keep as is. */
   registrationOpen?: boolean;
+  /** Keep stats per player in this category. Leave out to keep as is (new categories: off). */
+  playerStats?: boolean;
 }
 
 /** "Under 19" + Girls → "Under 19 Girls"; switching gender swaps the ending. */
@@ -271,6 +275,8 @@ export interface Match {
   /** Game clock, kept by the server. clockRemainingMs is the time left when this copy was fetched. */
   /** Timeouts each team has called in this match. */
   homeTimeouts?: number;
+  /** This match's category keeps player stats: score by player, box score. */
+  playerStats?: boolean;
   awayTimeouts?: number;
   clockRunning?: boolean;
   clockRemainingMs?: number | null;

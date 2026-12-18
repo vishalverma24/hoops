@@ -19,7 +19,7 @@ export default function MatchLivePage() {
   useMatchStream(matchId, !!match.data && match.data.status !== 'FINAL');
 
   const m = match.data;
-  const box = useBoxScore(matchId);
+  const box = useBoxScore(matchId, !!match.data?.playerStats);
   const clockMs = useClockMs(m, match.dataUpdatedAt);
 
   return (
@@ -95,7 +95,7 @@ export default function MatchLivePage() {
             </table>
           </div>
 
-          {box.data && m.status !== 'SCHEDULED' && (
+          {m.playerStats && box.data && m.status !== 'SCHEDULED' && (
             <>
               <SectionTitle>Box score</SectionTitle>
               <BoxScoreTables box={box.data} />

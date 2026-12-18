@@ -131,8 +131,9 @@ export default function ScorerConsolePage() {
   const last = myLast ?? serverLast;
 
   // Players of the side being scored, with their points so far (from the box score).
-  const box = useBoxScore(matchId);
-  const roster = (side === 'home' ? box.data?.home.players : box.data?.away.players) ?? [];
+  // Only in categories where the Admin turned player stats on; elsewhere scoring is by team.
+  const box = useBoxScore(matchId, !!m?.playerStats);
+  const roster = (m?.playerStats ? (side === 'home' ? box.data?.home.players : box.data?.away.players) : undefined) ?? [];
   const [playerId, setPlayerId] = useState<string | null>(null);
   useEffect(() => setPlayerId(null), [side]);
   const player = roster.find((p) => p.memberId === playerId) ?? null;

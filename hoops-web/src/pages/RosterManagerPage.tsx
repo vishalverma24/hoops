@@ -48,7 +48,7 @@ export default function RosterManagerPage() {
           ) : (
             <form onSubmit={onAdd} className="card mx-5 mt-4 flex flex-col gap-3 p-4">
               <span className="text-[13px] font-bold text-muted">Add a player</span>
-              <PlayerFields value={f} onChange={setF} minDob={data.ageGroup?.bornOnOrAfter} />
+              <PlayerFields value={f} onChange={setF} minDob={data.ageGroup?.bornOnOrAfter} emailRequired={!!data.ageGroup?.playerStats} />
               <button type="submit" className="btn-primary self-start" disabled={add.isPending || full || !!dobError}>
                 {add.isPending ? 'Adding…' : 'Add player'}
               </button>

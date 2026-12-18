@@ -77,7 +77,7 @@ function TournamentForm({ edit }: { edit?: { tournament: Tournament; drawn: bool
   const setGroup = (i: number, patch: Partial<NewTournament['ageGroups'][number]>) =>
     setF((x) => ({ ...x, ageGroups: x.ageGroups.map((g, j) => (j === i ? { ...g, ...patch } : g)) }));
   const removeGroup = (i: number) => setF((x) => ({ ...x, ageGroups: x.ageGroups.filter((_, j) => j !== i) }));
-  const addGroup = () => setF((x) => ({ ...x, ageGroups: [...x.ageGroups, { name: '', bornOnOrAfter: null, gender: 'OPEN' as Gender, maxTeams: null }] }));
+  const addGroup = () => setF((x) => ({ ...x, ageGroups: [...x.ageGroups, { name: '', bornOnOrAfter: null, gender: 'OPEN' as Gender, maxTeams: null, playerStats: false }] }));
   const groupNames = f.ageGroups.map((g) => g.name.trim().toLowerCase());
   const groupError = groupNames.some((n, i) => n && groupNames.indexOf(n) !== i) ? 'Two age groups have the same name.' : null;
 
@@ -96,7 +96,7 @@ function TournamentForm({ edit }: { edit?: { tournament: Tournament; drawn: bool
       return;
     }
     const ageGroups = f.ageGroups
-      .map((g) => ({ name: g.name.trim(), bornOnOrAfter: g.bornOnOrAfter || null, gender: g.gender ?? 'OPEN', maxTeams: g.maxTeams || null }))
+      .map((g) => ({ name: g.name.trim(), bornOnOrAfter: g.bornOnOrAfter || null, gender: g.gender ?? 'OPEN', maxTeams: g.maxTeams || null, playerStats: !!g.playerStats }))
       .filter((g) => g.name);
     create.mutate({ ...f, name: f.name.trim(), venue: f.venue.trim(), ageGroups }, { onSuccess: (t) => navigate(`/admin/t/${t.id}`) });
   }
@@ -167,13 +167,15 @@ function TournamentForm({ edit }: { edit?: { tournament: Tournament; drawn: bool
               <p className="text-sm text-muted">
                 Each category is its own competition with its own teams, draw, table and final. Run the same age for boys and
                 girls by adding it twice with Boys and Girls; each can have its own team limit. Players must be born on or after
-                the date. Remove them all for one open competition.
+                the date. Remove them all for one open competition. Tick Player stats for the categories where scorers should
+                credit every point, rebound and assist to a player (box scores, stat leaders, player profiles); every player
+                in those categories needs an email.
               </p>
             </div>
             {f.ageGroups.length > 0 && (
               <ul className="flex flex-col gap-2">
                 {f.ageGroups.map((g, i) => (
-                  <li key={i} className="grid grid-cols-2 items-center gap-2 md:grid-cols-[1fr_110px_150px_96px_auto]">
+                  <li key={i} className="grid grid-cols-2 items-center gap-2 md:grid-cols-[1fr_110px_150px_96px_auto_auto]">
                     <input className="input col-span-2 md:col-span-1" required maxLength={40} placeholder="Name, e.g. Under 16" aria-label={`Category ${i + 1} name`}
                       value={g.name} onChange={(e) => setGroup(i, { name: e.target.value })} />
                     <select className="input" aria-label={`Category ${i + 1}: boys or girls`} value={g.gender ?? 'OPEN'}
@@ -185,6 +187,11 @@ function TournamentForm({ edit }: { edit?: { tournament: Tournament; drawn: bool
                     <input className="input" type="number" min={2} max={64} placeholder={`${f.maxTeams} teams`} title="Max teams in this category (empty = the default above)"
                       aria-label={`Category ${i + 1}: max teams`} value={g.maxTeams ?? ''}
                       onChange={(e) => setGroup(i, { maxTeams: e.target.value === '' ? null : num(e.target.value) })} />
+                    <label className="flex min-h-tap items-center gap-2 text-[13px] font-semibold" title="Scorers credit each basket, rebound, assist… to a player. Players then need an email.">
+                      <input type="checkbox" checked={!!g.playerStats} onChange={(e) => setGroup(i, { playerStats: e.target.checked })}
+                        aria-label={`Category ${i + 1}: player stats`} />
+                      Player stats
+                    </label>
                     <button type="button" className="min-h-tap px-2 text-[13px] font-bold text-live" onClick={() => removeGroup(i)}
                       aria-label={`Remove ${g.name || 'age group'}`}>
                       Remove

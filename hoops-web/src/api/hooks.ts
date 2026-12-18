@@ -94,19 +94,21 @@ export function useTournamentMatches(tid: string) {
 }
 
 /** Box score of one game: refreshed with the live score. */
-export function useBoxScore(matchId: string) {
+/** Only for categories that keep player stats (match.playerStats). */
+export function useBoxScore(matchId: string, enabled = true) {
   return useQuery({
     queryKey: qk.boxScore(matchId),
     queryFn: () => api<BoxScore>(`/public/matches/${matchId}/boxscore`),
-    enabled: !USE_MOCKS && !!matchId,
+    enabled: !USE_MOCKS && !!matchId && enabled,
     refetchInterval: (q) => (q.state.data ? 10_000 : false),
   });
 }
 
 /** Player stats of a tournament (one category, or all). */
-export function useTournamentPlayers(tid: string, group?: string | null) {
+export function useTournamentPlayers(tid: string, group?: string | null, enabled = true) {
   return useQuery({
     queryKey: qk.players(tid, group),
+    enabled,
     queryFn: () => (USE_MOCKS ? mock.delay([] as StatLine[]) : api<StatLine[]>(`/public/tournaments/${tid}/players${groupQuery(group)}`)),
   });
 }

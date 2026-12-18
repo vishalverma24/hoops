@@ -174,7 +174,7 @@ export default function RegisterPage() {
                       <button type="button" className="text-[13px] font-bold text-live"
                         onClick={() => setPlayers(players.filter((_, j) => j !== i))}>Remove</button>
                     </div>
-                    <PlayerFields label={`Player ${i + 2}`} value={p} minDob={group?.bornOnOrAfter}
+                    <PlayerFields label={`Player ${i + 2}`} value={p} minDob={group?.bornOnOrAfter} emailRequired={!!group?.playerStats}
                       onChange={(v) => setPlayers(players.map((x, j) => (j === i ? v : x)))} />
                     {playerErrors[i] && <p role="alert" className="text-sm font-semibold text-live">{playerErrors[i]}</p>}
                   </div>

@@ -174,7 +174,8 @@ public class MatchService {
         e.setClock(in.clock() != null ? in.clock() : clockText(remainingMs(m)));
         e.setNote(in.note());
         e.setCreatedBy(me.id());
-        if (in.playerId() != null && in.type() != EventType.TIMEOUT) {
+        boolean playerStats = m.getAgeGroup() != null && m.getAgeGroup().isPlayerStats();
+        if (playerStats && in.playerId() != null && in.type() != EventType.TIMEOUT) {
             TeamMember member = members.findById(UUID.fromString(in.playerId()))
                     .filter(x -> x.getTeam().getId().equals(m.team(in.side()).getId()))
                     .orElseThrow(() -> ApiException.badRequest("That player isn't on the " + in.side() + " team"));
@@ -938,7 +939,8 @@ public class MatchService {
                 m.getWalkoverWinner(),
                 m.getAgeGroup() == null ? null : m.getAgeGroup().getId().toString(),
                 m.getAgeGroup() == null ? null : m.getAgeGroup().getName(), m.isPublished(),
-                m.getClockStartedAt() != null, remainingMs(m), periodMs(m, m.getPeriod()), homeTimeouts, awayTimeouts);
+                m.getClockStartedAt() != null, remainingMs(m), periodMs(m, m.getPeriod()), homeTimeouts, awayTimeouts,
+                m.getAgeGroup() != null && m.getAgeGroup().isPlayerStats());
     }
 
     // ---------- Game clock ----------

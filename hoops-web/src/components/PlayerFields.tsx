@@ -48,13 +48,15 @@ export function PhoneInput({ value, onChange, required = true, label = 'Phone nu
   );
 }
 
-/** Name, email, phone and date of birth (required), jersey and position (optional). */
-export function PlayerFields({ value, onChange, minDob, label = 'Player' }: {
+/** Name, phone and date of birth (required); email (required where the category keeps player stats); jersey and position. */
+export function PlayerFields({ value, onChange, minDob, label = 'Player', emailRequired = false }: {
   value: PlayerDraft;
   onChange: (v: PlayerDraft) => void;
   /** The age group's "born on or after" date, if any. */
   minDob?: string | null;
   label?: string;
+  /** The category keeps player stats: the email links the player's stats to their account. */
+  emailRequired?: boolean;
 }) {
   const today = new Date().toISOString().slice(0, 10);
   const set = (patch: Partial<PlayerDraft>) => onChange({ ...value, ...patch });
@@ -62,7 +64,8 @@ export function PlayerFields({ value, onChange, minDob, label = 'Player' }: {
     <div className="flex flex-col gap-3">
       <input className="input" required maxLength={80} placeholder="Full name" aria-label={`${label} name`}
         value={value.name} onChange={(e) => set({ name: e.target.value })} />
-      <input className="input" type="email" required maxLength={254} autoComplete="off" placeholder="Email (their username for stats)"
+      <input className="input" type="email" required={emailRequired} maxLength={254} autoComplete="off"
+        placeholder={emailRequired ? 'Email (their username for stats)' : 'Email (optional)'}
         aria-label={`${label} email`} title="The player's email: they sign in with it and their stats follow them across tournaments"
         value={value.email} onChange={(e) => set({ email: e.target.value })} />
       <div className="grid gap-3 sm:grid-cols-2">

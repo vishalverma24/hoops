@@ -95,6 +95,24 @@ export default function AdminTournamentPage() {
                 })}
               </div>
             )}
+            {data.tournament.ageGroups.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2 text-sm">
+                <span className="text-xs font-bold text-muted">Player stats:</span>
+                {data.tournament.ageGroups.map((g) => {
+                  const on = !!g.playerStats;
+                  return (
+                    <button key={g.id} type="button" disabled={updateGroup.isPending}
+                      title={on ? `Stop keeping player stats in ${g.name}` : `Keep player stats in ${g.name}: scorers credit each event to a player`}
+                      onClick={() => updateGroup.mutate({ id: g.id, name: g.name, bornOnOrAfter: g.bornOnOrAfter ?? null, gender: g.gender, maxTeams: g.maxTeams ?? null, playerStats: !on })}
+                      className={on
+                        ? 'rounded-full border border-success/50 bg-success-soft px-3 py-1 text-xs font-bold text-success'
+                        : 'rounded-full border border-line bg-raised px-3 py-1 text-xs font-bold text-muted'}>
+                      {g.name} · {on ? 'on' : 'off'}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
             {updateGroup.error && <p role="alert" className="text-sm font-semibold text-live">{(updateGroup.error as Error).message}</p>}
             {actionError && <p role="alert" className="text-sm font-semibold text-live">{actionError.message}</p>}
             {data.registrations.length === 0 && <p className="text-sm text-muted">No registrations yet.</p>}

@@ -45,12 +45,13 @@ public final class Dto {
     /** maxTeams: this category's limit (null = the tournament's); teamCount: approved teams in it. */
     /** format: league / knockout / both, set when this category is drawn; null until then. */
     public record AgeGroupDto(String id, String name, LocalDate bornOnOrAfter, Gender gender, Integer maxTeams, long teamCount,
-                              boolean registrationOpen, TournamentFormat format) {}
+                              boolean registrationOpen, TournamentFormat format, boolean playerStats) {}
 
     /** bornOnOrAfter: players must be born on or after this date; null = no limit, e.g. Senior. */
     /** registrationOpen: null = leave as is (new categories start open). */
+    /** playerStats: record stats per player in this category; null = leave as is (new categories: off). */
     public record AgeGroupInput(@NotBlank @Size(max = 40) String name, LocalDate bornOnOrAfter, Gender gender,
-                                @Min(2) @Max(64) Integer maxTeams, Boolean registrationOpen) {}
+                                @Min(2) @Max(64) Integer maxTeams, Boolean registrationOpen, Boolean playerStats) {}
 
     public record NewTournament(@NotBlank @Size(min = 3, max = 80) String name, GameType gameType,
                                 TournamentFormat format,
@@ -155,14 +156,15 @@ public final class Dto {
                            TeamRef away, int homeScore, int awayScore, int homeFouls, int awayFouls,
                            PeriodScores periodScores, String scorerId, String scorerName, int version,
                            Side walkoverWinner, String ageGroupId, String ageGroupName, boolean published,
-                           boolean clockRunning, Long clockRemainingMs, long periodMs, int homeTimeouts, int awayTimeouts) {
+                           boolean clockRunning, Long clockRemainingMs, long periodMs, int homeTimeouts, int awayTimeouts,
+                           boolean playerStats) {
 
         /** For public pages: who scores a match is visible to Admins only. */
         public MatchDto withoutScorerName() {
             return new MatchDto(id, tournamentId, tournamentName, round, stage, pool, bracketRound, court, scheduledAt, status,
                     period, clock, home, away, homeScore, awayScore, homeFouls, awayFouls, periodScores, scorerId, null,
                     version, walkoverWinner, ageGroupId, ageGroupName, published, clockRunning, clockRemainingMs, periodMs,
-                    homeTimeouts, awayTimeouts);
+                    homeTimeouts, awayTimeouts, playerStats);
         }
     }
 

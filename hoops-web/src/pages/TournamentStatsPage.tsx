@@ -4,11 +4,15 @@ import { PlayerStatsTable } from '../components/StatTables';
 import { useTournamentContext } from '../components/TournamentLayout';
 import { QueryState, SectionTitle } from '../components/ui';
 
-/** Player stats for the tournament, one category at a time. */
+/** Player stats for the tournament, one category at a time: only categories where the Admin turned them on. */
 export default function TournamentStatsPage() {
-  const { tournament } = useTournamentContext();
+  const { tournament: full } = useTournamentContext();
+  const tournament = { ...full, ageGroups: full.ageGroups.filter((g) => g.playerStats) };
   const [group, setGroup] = useAgeGroupFilter(tournament, true);
-  const players = useTournamentPlayers(tournament.id, group);
+  const players = useTournamentPlayers(tournament.id, group, tournament.ageGroups.length > 0);
+  if (tournament.ageGroups.length === 0) {
+    return <p className="px-5 py-6 text-sm text-muted">Player stats aren't kept in this tournament.</p>;
+  }
   return (
     <>
       <AgeGroupTabs tournament={tournament} value={group} onChange={setGroup} />

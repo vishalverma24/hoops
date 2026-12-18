@@ -199,6 +199,9 @@ public class RegistrationService {
         }
         requireNotOnAnotherTeam(team, phone(in.phone()), in.name().trim());
         String email = in.email() == null || in.email().isBlank() ? null : in.email().trim().toLowerCase(java.util.Locale.ROOT);
+        if (email == null && group != null && group.isPlayerStats()) {
+            throw ApiException.badRequest(in.name().trim() + " needs an email: " + group.getName() + " keeps player stats");
+        }
         if (email != null && roster.stream().anyMatch(x -> email.equals(x.getEmail()))) {
             throw ApiException.conflict(email + " is already on this team");
         }
