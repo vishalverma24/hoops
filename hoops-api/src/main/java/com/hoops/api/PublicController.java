@@ -106,6 +106,12 @@ public class PublicController {
         return standings.forTournament(tid, group);
     }
 
+    /** The super league table (second league for the top teams), once drawn and published; empty otherwise. */
+    @GetMapping("/tournaments/{tid}/super-league")
+    public List<StandingDto> superLeague(@PathVariable UUID tid, @RequestParam(name = "group", required = false) String group) {
+        return standings.secondLeague(tid, group);
+    }
+
     @GetMapping("/matches")
     public List<MatchDto> matchesByStatus(@RequestParam(defaultValue = "LIVE") MatchStatus status) {
         return matches.byStatus(status).stream().map(MatchDto::withoutScorerName).toList();

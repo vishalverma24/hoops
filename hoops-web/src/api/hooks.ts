@@ -190,6 +190,14 @@ export function useQualifiers(tid: string, group?: string | null, enabled = true
   });
 }
 
+/** The super league table (second league for the top teams): empty until it's drawn and published. */
+export function useSuperLeague(tid: string, group?: string | null) {
+  return useQuery({
+    queryKey: [...qk.standings(tid), 'super', group ?? ''],
+    queryFn: () => (USE_MOCKS ? mock.delay<Standing[]>([]) : api<Standing[]>(`/public/tournaments/${tid}/super-league${groupQuery(group)}`)),
+  });
+}
+
 export function useStandings(tid: string, group?: string | null) {
   return useQuery({
     queryKey: [...qk.standings(tid), group ?? ''],

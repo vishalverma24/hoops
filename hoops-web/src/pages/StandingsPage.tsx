@@ -1,6 +1,6 @@
 import clsx from 'clsx';
-import { useQualifiers, useStandings, useTournamentMatches } from '../api/hooks';
-import type { Match, Qualifiers, Standing } from '../api/types';
+import { useQualifiers, useStandings, useSuperLeague, useTournamentMatches } from '../api/hooks';
+import { THIRD_PLACE, type Match, type Qualifiers, type Standing } from '../api/types';
 import { AgeGroupTabs, useAgeGroupFilter } from '../components/AgeGroupTabs';
 import MatchRow from '../components/MatchRow';
 import { useTournamentContext } from '../components/TournamentLayout';
@@ -60,7 +60,7 @@ function QualifyingBoard({ q }: { q: Qualifiers }) {
     <section>
       <SectionTitle>Overall qualifying</SectionTitle>
       <p className="px-5 pb-2 text-xs text-muted">
-        {q.poolsComplete ? 'Pools finished: these are the knockout seeds.' : 'Provisional: changes as pool games finish.'}{' '}
+        {q.poolsComplete ? 'Pools finished: these teams go through, in seed order.' : 'Provisional: changes as pool games finish.'}{' '}
         Pool {q.perPool === 1 ? 'winners' : `top ${q.perPool}`} ranked by points, then PPG, then +/-{q.bestOthers > 0 ? `, then the best ${q.bestOthers} of the rest` : ''}.
       </p>
       <div className="mx-3 overflow-x-auto md:mx-5">
@@ -102,24 +102,30 @@ function QualifyingBoard({ q }: { q: Qualifiers }) {
   );
 }
 
-/** Knockout rounds in order, each with its games. */
+/** Knockout rounds in order, each with its games; the 3rd-place match gets its own heading, before the Final. */
 function Bracket({ matches }: { matches: Match[] }) {
   const knockout = matches.filter((m) => m.stage === 'KNOCKOUT');
   const rounds = [...new Set(knockout.map((m) => m.bracketRound ?? 1))].sort((a, b) => a - b);
   if (rounds.length === 0) return null;
+  const sections = rounds.flatMap((r) => {
+    const inRound = knockout.filter((m) => (m.bracketRound ?? 1) === r);
+    const third = inRound.filter((m) => m.round === THIRD_PLACE);
+    const main = inRound.filter((m) => m.round !== THIRD_PLACE);
+    return [
+      ...(third.length ? [{ key: `${r}-3rd`, title: THIRD_PLACE, games: third }] : []),
+      ...(main.length ? [{ key: `${r}`, title: main[0].round, games: main }] : []),
+    ];
+  });
   return (
     <>
-      {rounds.map((r) => {
-        const games = knockout.filter((m) => (m.bracketRound ?? 1) === r);
-        return (
-          <section key={r}>
-            <SectionTitle>{games[0].round}</SectionTitle>
-            <div className="grid gap-3 px-5 md:grid-cols-2">
-              {games.map((m) => <MatchRow key={m.id} m={m} />)}
-            </div>
-          </section>
-        );
-      })}
+      {sections.map((s) => (
+        <section key={s.key}>
+          <SectionTitle>{s.title === 'Final' ? '★ Final' : s.title}</SectionTitle>
+          <div className="grid gap-3 px-5 md:grid-cols-2">
+            {s.games.map((m) => <MatchRow key={m.id} m={m} />)}
+          </div>
+        </section>
+      ))}
     </>
   );
 }
@@ -129,6 +135,8 @@ export default function StandingsPage() {
   const { tournament } = useTournamentContext();
   const [group, setGroup] = useAgeGroupFilter(tournament, true);
   const standings = useStandings(tournament.id, group);
+  const superLeague = useSuperLeague(tournament.id, group);
+  const superRows = superLeague.data ?? [];
   const allMatches = useTournamentMatches(tournament.id);
   const matches = { ...allMatches, data: allMatches.data?.filter((m) => !group || m.ageGroupId === group) };
   const rows = standings.data ?? [];
@@ -149,8 +157,20 @@ export default function StandingsPage() {
         {!isKnockout && (
           <>
             {rows.length === 0 && <p className="px-5 pt-4 text-sm text-muted">The table appears once the fixtures are drawn.</p>}
-            {/* Once the pools are done, the overall board leads: it's what decides the knockout. */}
-            {board?.poolsComplete && <QualifyingBoard q={board} />}
+            {/* The super league is the later stage, so it leads once it's drawn. */}
+            {superRows.length > 0 && (
+              <section>
+                <SectionTitle>Super league</SectionTitle>
+                <Table rows={superRows} />
+                <p className="px-5 pt-2 text-xs text-muted">
+                  {superRows.some((s) => s.qualifies)
+                    ? `Top ${superRows.filter((s) => s.qualifies).length} go to the knockout.`
+                    : 'The super league table decides the winner.'}
+                </p>
+              </section>
+            )}
+            {/* Once the pools are done, the overall board leads: it's what decides who goes through. */}
+            {board?.poolsComplete && superRows.length === 0 && <QualifyingBoard q={board} />}
             {pools.length > 0
               ? pools.map((p) => (
                   <section key={p}>
@@ -166,7 +186,7 @@ export default function StandingsPage() {
                 {qualifying > 0 && (
                   <span className="flex items-center gap-2">
                     <span className="h-2.5 w-2.5 rounded-sm bg-success" />
-                    {pools.length > 1 ? `Top ${qualifying / pools.length} of each pool go to the quarter-final` : `Top ${qualifying} go to the quarter-final`}
+                    {pools.length > 1 ? `Top ${Math.round(qualifying / pools.length)} of each pool go through` : `Top ${qualifying} go through`}
                   </span>
                 )}
                 <span>Win {tournament.rules.pointsWin} · Loss {tournament.rules.pointsLoss} · Ties: points per game (PPG), then +/- per game</span>

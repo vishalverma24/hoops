@@ -256,7 +256,8 @@ export interface Match {
   tournamentId: string;
   tournamentName: string;
   round: string;
-  stage?: 'LEAGUE' | 'KNOCKOUT';
+  /** LEAGUE: pools / first table; SUPER_LEAGUE: second league for the top teams; KNOCKOUT: the bracket. */
+  stage?: 'LEAGUE' | 'SUPER_LEAGUE' | 'KNOCKOUT';
   /** League games inside a pool (League + Knockout). */
   pool?: string;
   /** Knockout: 1 = first round. */
@@ -508,8 +509,10 @@ export interface AdminTournamentDashboard {
 }
 
 /**
- * The Admin's draw settings for one competition. League + Knockout: pools × perPool + bestOthers must equal
- * knockoutTeams (4, 8, 16 or 32). League: the top knockoutTeams of the table. Knockout: every team.
+ * The Admin's draw settings for one competition, as a chain of stages:
+ * first stage (pools, one table, or a straight knockout) → optional super league for the top N
+ * (secondLeagueTeams; for pools it must equal pools × perPool + bestOthers) → optional knockout of
+ * knockoutTeams (2 = Final … 32; 0 = none, the last table decides) → optional 3rd-place match.
  */
 export interface DrawRequest {
   pools?: number;
@@ -527,6 +530,10 @@ export interface DrawRequest {
   poolOf?: Record<string, string>;
   /** League, knockout or both for this category. */
   format?: TournamentFormat;
+  /** Super league for the top N after the first stage; 0 / absent = none. */
+  secondLeagueTeams?: number;
+  /** 3rd-place match between the semi-final losers. */
+  thirdPlace?: boolean;
 }
 
 export interface DrawPreview {
@@ -552,7 +559,7 @@ export interface EditMatch {
   awayTeamId?: string;
 }
 
-export const KNOCKOUT_SIZES = [4, 8, 16, 32] as const;
+export const KNOCKOUT_SIZES = [2, 4, 8, 16, 32] as const;
 
 /** One competition's draw: how it works out now, and what its schedule button does next. */
 export interface Division {
@@ -594,10 +601,15 @@ export interface TournamentResult {
   winnerScore?: number | null;
   runnerUpScore?: number | null;
   walkover: boolean;
+  /** 3rd place: winner of the 3rd-place match, or 3rd in the table when a league decides. */
+  third?: TeamRef | null;
 }
 
 /** The Final of a knockout gets a star. */
 export const isFinal = (m: { stage?: string; round: string }) => m.stage === 'KNOCKOUT' && m.round === 'Final';
+
+/** The 3rd-place match between the semi-final losers. */
+export const THIRD_PLACE = '3rd place';
 
 /** One team on the combined qualifying leaderboard. seed: its knockout seed if it qualifies; how: why. */
 export interface QualifierRow {

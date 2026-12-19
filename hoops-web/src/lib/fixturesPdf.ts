@@ -46,7 +46,9 @@ function result(m: Match): string {
 /** Rounds in playing order: pool rounds first, then the knockout from the earliest round. */
 function sections(matches: Match[]): { title: string; games: Match[] }[] {
   const byKey = new Map<string, Match[]>();
-  const rank = (m: Match) => [m.stage === 'KNOCKOUT' ? 1 : 0, m.bracketRound ?? Number((m.round.match(/\d+/) ?? ['0'])[0]), m.pool ?? ''] as const;
+  // League, then super league, then knockout (3rd place before the Final).
+  const stageOrder = (m: Match) => (m.stage === 'KNOCKOUT' ? 2 : m.stage === 'SUPER_LEAGUE' ? 1 : 0);
+  const rank = (m: Match) => [stageOrder(m), m.bracketRound ?? Number((m.round.match(/\d+/) ?? ['0'])[0]), m.round === '3rd place' ? '' : m.pool ?? m.round] as const;
   const order = [...matches].sort((a, b) => {
     const [x, y] = [rank(a), rank(b)];
     return x[0] - y[0] || x[1] - y[1] || x[2].localeCompare(y[2]) || a.scheduledAt.localeCompare(b.scheduledAt);

@@ -1,3 +1,4 @@
 package com.hoops.match;
 
-public enum Stage { LEAGUE, KNOCKOUT }
+/** LEAGUE: pools / the first table. SUPER_LEAGUE: the second league for the top teams. KNOCKOUT: the bracket. */
+public enum Stage { LEAGUE, SUPER_LEAGUE, KNOCKOUT }

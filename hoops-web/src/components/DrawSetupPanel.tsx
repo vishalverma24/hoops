@@ -2,29 +2,30 @@ import { useState } from 'react';
 import { useGenerateSchedule, usePreviewDraw } from '../api/hooks';
 import { FORMAT_LABEL, KNOCKOUT_SIZES, type Division, type DrawPreview, type DrawRequest, type Tournament, type TournamentFormat } from '../api/types';
 
-const ROUND_NAME: Record<number, string> = { 2: 'Final', 4: 'Semi-final', 8: 'Quarter-final', 16: 'Round of 16', 32: 'Round of 32' };
+const ROUND_NAME: Record<number, string> = { 2: 'Final', 4: 'Semi-final', 8: 'Quarter-final', 16: 'Pre-quarter (Round of 16)', 32: 'Round of 32' };
 
 const FORMAT_HINT: Record<TournamentFormat, string> = {
-  LEAGUE: 'Everyone plays everyone in one table; the top teams then play a knockout.',
+  LEAGUE: 'Everyone plays everyone in one table. Then choose what the top teams play next.',
   KNOCKOUT: 'Straight bracket from the first game; the top seeds get byes if needed.',
-  LEAGUE_KNOCKOUT: 'Pools play round robin; the best of each pool (and the best of the rest) go to the knockout.',
+  LEAGUE_KNOCKOUT: 'Pools play round robin; the best of each pool (and the best of the rest) go through to the next stage.',
 };
 
 /** Sensible starting settings for a format and this many teams. */
 function defaults(format: TournamentFormat, teams: number, courts: number): DrawRequest {
   const sizes = [...KNOCKOUT_SIZES].sort((a, b) => b - a);
   const fit = (n: number) => sizes.find((x) => x <= n) ?? 4;
-  if (format === 'KNOCKOUT') return { format, courts };
-  if (format === 'LEAGUE') return { format, courts, knockoutTeams: fit(Math.min(teams, 8)) };
+  if (format === 'KNOCKOUT') return { format, courts, thirdPlace: false };
+  if (format === 'LEAGUE') return { format, courts, knockoutTeams: fit(Math.min(teams, 8)), secondLeagueTeams: 0, thirdPlace: false };
   const pools = Math.max(1, Math.round(teams / 4));
   const ko = fit(Math.max(4, pools * 2));
   const perPool = Math.max(1, Math.floor(ko / pools));
-  return { format, courts, pools, perPool, bestOthers: Math.max(0, ko - pools * perPool), knockoutTeams: ko };
+  return { format, courts, pools, perPool, bestOthers: Math.max(0, ko - pools * perPool), knockoutTeams: ko, secondLeagueTeams: 0, thirdPlace: false };
 }
 
 /**
- * Admin sets up one category's draw, after registration: the format (league, knockout or both), pools and who
- * qualifies, knockout size, and courts.
+ * Admin sets up one category's draw, after registration, as a chain of stages: the first stage (pools, one league
+ * or a straight knockout), then optionally a super league for the teams that go through, then a knockout of any
+ * size (or none: the table decides), plus an optional 3rd-place match. Also courts.
  * Preview shows a random pool draw; any team can be moved to another pool before confirming.
  */
 export function DrawSetupPanel({ tournament, d, onClose }: { tournament: Tournament; d: Division; onClose: () => void }) {
@@ -40,6 +41,8 @@ export function DrawSetupPanel({ tournament, d, onClose }: { tournament: Tournam
     perPool: pooled ? d.plan.qualifiersPerPool || 2 : undefined,
     bestOthers: pooled ? 0 : undefined,
     knockoutTeams: format === 'KNOCKOUT' ? undefined : (format === 'LEAGUE' ? d.plan.qualifiersPerPool : d.plan.bracketSize) || 8,
+    secondLeagueTeams: 0,
+    thirdPlace: false,
     courts: tournament.courts ?? 2,
   }));
   function chooseFormat(f: TournamentFormat) {
@@ -52,7 +55,14 @@ export function DrawSetupPanel({ tournament, d, onClose }: { tournament: Tournam
 
   const key = (x: DrawRequest) => JSON.stringify({ ...x, poolOf: undefined });
   const stale = !!result && previewedFor !== key(s);
-  const set = (patch: Partial<DrawRequest>) => setS((x) => ({ ...x, ...patch }));
+  const set = (patch: Partial<DrawRequest>) => setS((x) => {
+    const n = { ...x, ...patch };
+    // Pools + super league: everyone who goes through plays in it, so its size follows the pool settings.
+    if (n.format === 'LEAGUE_KNOCKOUT' && (n.secondLeagueTeams ?? 0) > 0) {
+      n.secondLeagueTeams = Math.max(1, (n.pools ?? 0) * (n.perPool ?? 0) + (n.bestOthers ?? 0));
+    }
+    return n;
+  });
 
   function runPreview(poolOf?: Record<string, string>) {
     const req = { ...s, poolOf };
@@ -66,6 +76,17 @@ export function DrawSetupPanel({ tournament, d, onClose }: { tournament: Tournam
 
   const sum = (s.pools ?? 0) * (s.perPool ?? 0) + (s.bestOthers ?? 0);
   const k = s.knockoutTeams ?? 0;
+  const superOn = (s.secondLeagueTeams ?? 0) > 0;
+  // Pools send `sum` teams on: into the super league if there is one, else into the knockout.
+  const poolTarget = superOn ? (s.secondLeagueTeams ?? 0) : k;
+  function setSuper(on: boolean) {
+    const n = on ? (pooled ? sum : Math.min(Math.max(4, k || 6), Math.max(3, d.plan.teams - 1))) : 0;
+    // Keep the knockout possible: no bigger than the super league.
+    const fitIn = (m: number) => [...KNOCKOUT_SIZES].reverse().find((x) => x <= m) ?? 0;
+    // On: keep the knockout no bigger than the super league. Off after pools: a knockout is needed again.
+    const ko = on ? (k > n ? fitIn(n) : k) : pooled && k === 0 ? Math.max(fitIn(sum), 2) : k;
+    set({ secondLeagueTeams: n, knockoutTeams: ko, thirdPlace: ko >= 4 && !!s.thirdPlace });
+  }
   const error = (preview.error ?? draw.error) as Error | null;
   const ready = !!result && !stale && result.problems.length === 0;
 
@@ -95,11 +116,10 @@ export function DrawSetupPanel({ tournament, d, onClose }: { tournament: Tournam
             <Num label="Pools" min={1} max={8} value={s.pools ?? 1} onChange={(pools) => set({ pools })} />
             <Num label="Qualify from each pool" min={1} max={8} value={s.perPool ?? 1} onChange={(perPool) => set({ perPool })} />
             <Num label="Best of the rest" min={0} max={16} value={s.bestOthers ?? 0} onChange={(bestOthers) => set({ bestOthers })} />
-            <KnockoutSelect value={k} onChange={(knockoutTeams) => set({ knockoutTeams })} />
           </div>
-          <p className={`text-sm font-semibold ${sum === k ? 'text-success' : 'text-live'}`}>
-            {s.pools} pool{s.pools === 1 ? '' : 's'} × {s.perPool} + {s.bestOthers} best of the rest = {sum}
-            {sum === k ? ` ✓ ${ROUND_NAME[k] ?? ''}` : ` (needs to be ${k})`}
+          <p className={`text-sm font-semibold ${sum === poolTarget ? 'text-success' : 'text-live'}`}>
+            {s.pools} pool{s.pools === 1 ? '' : 's'} × {s.perPool} + {s.bestOthers} best of the rest = {sum} go through
+            {sum === poolTarget ? ` ✓ ${superOn ? 'super league' : ROUND_NAME[k] ?? ''}` : ` (the ${superOn ? 'super league' : 'knockout'} needs ${poolTarget})`}
           </p>
           <p className="text-xs text-muted">
             Best of the rest: from the teams that didn't qualify directly, ranked by place in their pool, then points,
@@ -108,15 +128,57 @@ export function DrawSetupPanel({ tournament, d, onClose }: { tournament: Tournam
         </fieldset>
       )}
 
-      {format === 'LEAGUE' && (
-        <div className="grid grid-cols-2 gap-3 sm:w-1/2">
-          <KnockoutSelect value={k} onChange={(knockoutTeams) => set({ knockoutTeams })} label="Top of the table to the knockout" />
-        </div>
+      {format !== 'KNOCKOUT' && (
+        <fieldset className="flex flex-col gap-3">
+          <legend className="mb-2 text-[13px] font-bold text-muted">After the {pooled ? 'pools' : 'league'}</legend>
+
+          <label className="flex items-start gap-2.5 text-sm">
+            <input type="checkbox" className="mt-0.5" checked={superOn} onChange={(e) => setSuper(e.target.checked)} />
+            <span>
+              <span className="font-bold">Super league</span>
+              <span className="block text-xs text-muted">The teams that go through play each other once more in a new table.</span>
+            </span>
+          </label>
+          {superOn && !pooled && (
+            <div className="grid grid-cols-2 gap-3 sm:w-1/2">
+              <Num label="Top of the table in the super league" min={3} max={Math.max(3, d.plan.teams - 1)} value={s.secondLeagueTeams ?? 3}
+                onChange={(secondLeagueTeams) => set({ secondLeagueTeams })} />
+            </div>
+          )}
+          {superOn && pooled && (
+            <p className="text-xs font-semibold text-success">All {sum} teams that go through play the super league.</p>
+          )}
+
+          <div className="grid grid-cols-2 gap-3 sm:w-1/2">
+            <KnockoutSelect
+              value={k}
+              allowNone={pooled ? superOn : true}
+              label={superOn ? 'Then from the super league' : pooled ? 'Then the knockout' : 'Then from the table'}
+              onChange={(knockoutTeams) => set({ knockoutTeams, thirdPlace: knockoutTeams >= 4 && !!s.thirdPlace })}
+            />
+          </div>
+          {k === 0 && (
+            <p className="text-xs text-muted">No knockout: the {superOn ? 'super league' : 'league'} table decides the winner, runner-up and 3rd place.</p>
+          )}
+        </fieldset>
       )}
 
       {format === 'KNOCKOUT' && (
         <p className="text-sm text-muted">All {d.plan.teams} approved teams go into the bracket; the top seeds get byes if needed.</p>
       )}
+
+      {(format === 'KNOCKOUT' || k >= 4) && (
+        <label className="flex items-start gap-2.5 text-sm">
+          <input type="checkbox" className="mt-0.5" checked={!!s.thirdPlace} onChange={(e) => set({ thirdPlace: e.target.checked })} />
+          <span>
+            <span className="font-bold">3rd-place match</span>
+            <span className="block text-xs text-muted">The two semi-final losers play for 3rd, drawn together with the Final.</span>
+          </span>
+        </label>
+      )}
+
+      <StageChain format={format} pools={s.pools ?? 0} superTeams={superOn ? s.secondLeagueTeams ?? 0 : 0} knockout={format === 'KNOCKOUT' ? 0 : k}
+        third={!!s.thirdPlace && (format === 'KNOCKOUT' || k >= 4)} teams={d.plan.teams} />
 
       <fieldset className="flex flex-col gap-3">
         <legend className="mb-2 text-[13px] font-bold text-muted">Schedule</legend>
@@ -202,13 +264,41 @@ function Num({ label, value, onChange, min, max }: { label: string; value: numbe
   );
 }
 
-function KnockoutSelect({ value, onChange, label = 'Knockout' }: { value: number; onChange: (v: number) => void; label?: string }) {
+function KnockoutSelect({ value, onChange, label = 'Knockout', allowNone = false }: { value: number; onChange: (v: number) => void; label?: string; allowNone?: boolean }) {
   return (
     <label className="flex flex-col gap-1.5 text-xs font-bold text-muted">
       {label}
       <select className="input" value={value} onChange={(e) => onChange(Number(e.target.value))}>
-        {KNOCKOUT_SIZES.map((n) => <option key={n} value={n}>{n} teams · {ROUND_NAME[n]}</option>)}
+        {allowNone && <option value={0}>No knockout · the table decides</option>}
+        {KNOCKOUT_SIZES.map((n) => <option key={n} value={n}>{n === 2 ? 'Top 2' : `Top ${n}`} · {ROUND_NAME[n]}</option>)}
       </select>
     </label>
+  );
+}
+
+/** The stages at a glance: Pools → Super league → Semi-final → Final (+ 3rd place). */
+function StageChain({ format, pools, superTeams, knockout, third, teams }: {
+  format: TournamentFormat; pools: number; superTeams: number; knockout: number; third: boolean; teams: number;
+}) {
+  const steps: string[] = [];
+  if (format === 'LEAGUE_KNOCKOUT') steps.push(`${pools} pool${pools === 1 ? '' : 's'}`);
+  else if (format === 'LEAGUE') steps.push(`League of ${teams}`);
+  else steps.push(`Knockout of ${teams}`);
+  if (superTeams > 0) steps.push(`Super league of ${superTeams}`);
+  if (format !== 'KNOCKOUT') {
+    for (let n = knockout; n >= 2; n /= 2) steps.push(ROUND_NAME[n]?.replace(' (Round of 16)', '') ?? `Round of ${n}`);
+    if (knockout === 0) steps.push('Table decides');
+  }
+  return (
+    <div className="flex flex-wrap items-center gap-1.5 text-xs font-bold">
+      <span className="text-muted">Stages:</span>
+      {steps.map((x, i) => (
+        <span key={`${x}-${i}`} className="flex items-center gap-1.5">
+          {i > 0 && <span aria-hidden="true" className="text-muted">→</span>}
+          <span className="rounded-full border border-line bg-surface px-2.5 py-1">{x}</span>
+        </span>
+      ))}
+      {third && <span className="rounded-full border border-bronze/50 bg-bronze-soft px-2.5 py-1">+ 3rd place</span>}
+    </div>
   );
 }

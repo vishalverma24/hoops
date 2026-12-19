@@ -61,32 +61,66 @@ public final class ScheduleGenerator {
         return String.valueOf((char) ('A' + index));
     }
 
-    /**
-     * Everything wrong with these draw settings (empty = fine). knockoutTeams must equal
-     * pools × perPool + bestOthers for League + Knockout; poolSizes are the actual pool sizes.
-     */
+    /** Knockout sizes the Admin can pick after a league stage: Final, semi, quarter, round of 16, round of 32. */
+    public static final List<Integer> AFTER_LEAGUE_SIZES = List.of(2, 4, 8, 16, 32);
+
+    /** Older callers: no second league, no 3rd-place match. */
     public static List<String> problems(TournamentFormat format, int teams, int pools, int perPool, int bestOthers,
                                         int knockoutTeams, List<Integer> poolSizes) {
+        return problems(format, teams, pools, perPool, bestOthers, knockoutTeams, poolSizes, 0, false);
+    }
+
+    /**
+     * Everything wrong with these draw settings (empty = fine). Stages: the first stage (pools, one table or a
+     * straight knockout) → optionally a second league for the top N → optionally a knockout of knockoutTeams
+     * (0 = none: the last table decides). Pools send pools × perPool + bestOthers on: that must be the second
+     * league's size, or the knockout's when there is no second league. poolSizes are the actual pool sizes.
+     */
+    public static List<String> problems(TournamentFormat format, int teams, int pools, int perPool, int bestOthers,
+                                        int knockoutTeams, List<Integer> poolSizes, int secondLeague, boolean thirdPlace) {
         List<String> out = new ArrayList<>();
         if (teams < MIN_TEAMS) {
             out.add("Approve at least " + MIN_TEAMS + " teams first (" + teams + " approved)");
             return out;
         }
-        if (format == TournamentFormat.KNOCKOUT) return out;
-        if (!BRACKET_SIZES.contains(knockoutTeams)) {
-            out.add("The knockout must have 4, 8, 16 or 32 teams");
+        if (format == TournamentFormat.KNOCKOUT) {
+            if (secondLeague > 0) out.add("A straight knockout has no league stage");
+            return out;
+        }
+        int qualifiers = format == TournamentFormat.LEAGUE_KNOCKOUT ? pools * perPool + bestOthers
+                : secondLeague > 0 ? secondLeague : knockoutTeams;
+
+        // Second league: at least 3 teams, fewer than everyone (or it's the same league again).
+        if (secondLeague > 0) {
+            if (secondLeague < 3) out.add("The second league needs at least 3 teams");
+            else if (secondLeague >= teams) out.add("The second league must be smaller than the " + teams + " approved teams");
+            if (format == TournamentFormat.LEAGUE_KNOCKOUT && pools >= 1 && perPool >= 1 && qualifiers != secondLeague) {
+                out.add(pools + " pool" + (pools == 1 ? "" : "s") + " × " + perPool + " + " + bestOthers + " best of the rest = "
+                        + qualifiers + ", but the second league has " + secondLeague + " teams");
+            }
+        }
+        // Knockout after the last league: none, or Final … Round of 32, no bigger than the teams going into it.
+        if (knockoutTeams == 0) {
+            if (format == TournamentFormat.LEAGUE_KNOCKOUT && secondLeague == 0) {
+                out.add("After pools, add a second league or a knockout to decide the winner");
+            }
+        } else if (!AFTER_LEAGUE_SIZES.contains(knockoutTeams)) {
+            out.add("The knockout must have 2, 4, 8, 16 or 32 teams");
         } else if (knockoutTeams > teams) {
             out.add("A knockout of " + knockoutTeams + " needs at least " + knockoutTeams + " teams (" + teams + " approved)");
+        } else if (secondLeague > 0 && knockoutTeams > secondLeague) {
+            out.add("A knockout of " + knockoutTeams + " needs at least " + knockoutTeams + " teams (" + secondLeague + " in the second league)");
+        } else if (format == TournamentFormat.LEAGUE_KNOCKOUT && secondLeague == 0 && pools >= 1 && perPool >= 1
+                && qualifiers != knockoutTeams) {
+            out.add(pools + " pool" + (pools == 1 ? "" : "s") + " × " + perPool + " + " + bestOthers + " best of the rest = " + qualifiers
+                    + ", but the knockout has " + knockoutTeams + " teams");
         }
+        if (thirdPlace && knockoutTeams < 4) out.add("A 3rd-place match needs a knockout with semi-finals (4 teams or more)");
+
         if (format == TournamentFormat.LEAGUE) return out;
         if (pools < 1) out.add("Have at least 1 pool");
         if (perPool < 1) out.add("At least 1 team must qualify from each pool");
         if (bestOthers < 0) out.add("Best of the rest can't be negative");
-        int total = pools * perPool + bestOthers;
-        if (pools >= 1 && perPool >= 1 && total != knockoutTeams) {
-            out.add(pools + " pool" + (pools == 1 ? "" : "s") + " × " + perPool + " + " + bestOthers + " best of the rest = " + total
-                    + ", but the knockout has " + knockoutTeams + " teams");
-        }
         for (int i = 0; i < poolSizes.size(); i++) {
             int size = poolSizes.get(i);
             if (size < 2) out.add("Pool " + poolName(i) + " needs at least 2 teams");

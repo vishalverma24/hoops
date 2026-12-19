@@ -239,8 +239,9 @@ public class MatchService {
         m.setStatus(MatchStatus.FINAL);
         pauseClock(m);
         m.setClock(null);
-        // Every competition ends with a final; the tournament completes once all of them have.
-        if (m.getStage() == Stage.KNOCKOUT && "Final".equals(m.getRound())) maybeComplete(m.getTournament());
+        // A competition ends with its Final (and 3rd-place match), or with the last league game when a table decides;
+        // the tournament completes once every competition has.
+        if (m.getStage() == Stage.KNOCKOUT || m.isPublished()) maybeComplete(m.getTournament());
         UUID id = m.getId();
         afterCommit(() -> live.publish(id, "score"));
     }
@@ -343,8 +344,8 @@ public class MatchService {
         List<Match> all = matchesIn(t, g);
         if (all.isEmpty()) throw ApiException.conflict("There's no draft to discard");
         if (all.stream().anyMatch(Match::isPublished)) {
-            // A drafted knockout round: drop just that round, so it can be drawn again.
-            List<Match> drafts = all.stream().filter(m -> !m.isPublished() && m.getStage() == Stage.KNOCKOUT).toList();
+            // A drafted super league or knockout round: drop just that, so it can be drawn again.
+            List<Match> drafts = all.stream().filter(m -> !m.isPublished() && m.getStage() != Stage.LEAGUE).toList();
             if (drafts.isEmpty()) throw ApiException.conflict("These fixtures are published: edit matches instead");
             matches.deleteAll(drafts);
             return;
@@ -377,22 +378,36 @@ public class MatchService {
         });
         int n = teams.size();
         int k = knockoutSize(fmt, n, r);
+        int second = fmt == TournamentFormat.KNOCKOUT ? 0 : intOf(r.secondLeagueTeams());
+        boolean third = Boolean.TRUE.equals(r.thirdPlace()) && k >= 4;
         int leagueGames = switch (fmt) {
             case LEAGUE -> n * (n - 1) / 2;
             case KNOCKOUT -> 0;
             case LEAGUE_KNOCKOUT -> pools.values().stream().mapToInt(l -> l.size() * (l.size() - 1) / 2).sum();
-        };
-        int knockoutGames = fmt == TournamentFormat.KNOCKOUT ? Math.max(n - 1, 0) : Math.max(k - 1, 0);
-        String summary = switch (fmt) {
-            case LEAGUE -> n + " teams in one table (" + leagueGames + " games), then the top " + k + " play the "
-                    + ScheduleGenerator.roundName(k);
+        } + second * (second - 1) / 2;
+        int knockoutGames = (fmt == TournamentFormat.KNOCKOUT ? Math.max(n - 1, 0) : Math.max(k - 1, 0)) + (third ? 1 : 0);
+        String first = switch (fmt) {
+            case LEAGUE -> n + " teams in one table (" + n * (n - 1) / 2 + " games)";
             case KNOCKOUT -> n + " teams in a bracket of " + k + ", from the " + ScheduleGenerator.roundName(k);
-            case LEAGUE_KNOCKOUT -> n + " teams in " + pools.size() + " pool" + (pools.size() == 1 ? "" : "s") + " (" + leagueGames
-                    + " games). Top " + intOf(r.perPool()) + " of each pool"
-                    + (intOf(r.bestOthers()) > 0 ? " + the best " + intOf(r.bestOthers()) + " of the rest" : "")
-                    + " play the " + ScheduleGenerator.roundName(k);
-        } + " (" + knockoutGames + " knockout game" + (knockoutGames == 1 ? "" : "s") + ").";
-        return new DrawPreviewDto(poolDtos, poolOf, n, k, leagueGames, knockoutGames, summary, problems);
+            case LEAGUE_KNOCKOUT -> n + " teams in " + pools.size() + " pool" + (pools.size() == 1 ? "" : "s") + " ("
+                    + pools.values().stream().mapToInt(l -> l.size() * (l.size() - 1) / 2).sum() + " games). Top "
+                    + intOf(r.perPool()) + " of each pool"
+                    + (intOf(r.bestOthers()) > 0 ? " + the best " + intOf(r.bestOthers()) + " of the rest" : "") + " go through";
+        };
+        StringBuilder summary = new StringBuilder(first);
+        if (fmt != TournamentFormat.KNOCKOUT) {
+            if (second > 0) {
+                summary.append(fmt == TournamentFormat.LEAGUE ? ". The top " + second : ". These " + second)
+                        .append(" play a super league (").append(second * (second - 1) / 2).append(" games)");
+            }
+            summary.append(k > 0
+                    ? (second > 0 || fmt == TournamentFormat.LEAGUE ? ". The top " + k + " then play the " : " to the ")
+                            + ScheduleGenerator.roundName(k) + " (" + (k - 1) + " knockout game" + (k == 2 ? "" : "s") + ")"
+                    : ". The " + (second > 0 ? "super league" : "table") + " decides the winner");
+        }
+        if (third) summary.append(", plus a 3rd-place match");
+        summary.append(".");
+        return new DrawPreviewDto(poolDtos, poolOf, n, k, leagueGames, knockoutGames, summary.toString(), problems);
     }
 
     /** Draws the fixtures with the Admin's settings (and pools from the preview, if given), and closes registration. */
@@ -434,6 +449,8 @@ public class MatchService {
         setup.setPerPool(fmt == TournamentFormat.LEAGUE_KNOCKOUT ? intOf(r.perPool()) : 0);
         setup.setBestOthers(fmt == TournamentFormat.LEAGUE_KNOCKOUT ? intOf(r.bestOthers()) : 0);
         setup.setKnockoutTeams(knockoutSize(fmt, approved.size(), r));
+        setup.setSecondLeagueTeams(fmt == TournamentFormat.KNOCKOUT ? 0 : intOf(r.secondLeagueTeams()));
+        setup.setThirdPlace(Boolean.TRUE.equals(r.thirdPlace()) && setup.getKnockoutTeams() >= 4);
         setup.setCourts(r.courts());
         // Fixtures are dated, not timed: games keep their order within a day, a minute apart, never shown as a time.
         setup.setFirstGame(r.firstGame() == null ? java.time.LocalTime.MIDNIGHT : r.firstGame());
@@ -449,7 +466,8 @@ public class MatchService {
         String what = g == null ? "This tournament" : g.getName();
         if (!matchesIn(t, g).isEmpty()) out.add(what + " already has a schedule");
         out.addAll(ScheduleGenerator.problems(fmt, n, intOf(r.pools()), intOf(r.perPool()), intOf(r.bestOthers()),
-                knockoutSize(fmt, n, r), pools.values().stream().map(List::size).toList()));
+                knockoutSize(fmt, n, r), pools.values().stream().map(List::size).toList(), intOf(r.secondLeagueTeams()),
+                Boolean.TRUE.equals(r.thirdPlace())));
         if (r.startDate() != null && r.startDate().isAfter(t.getEndDate())) out.add("The start date is after the tournament ends");
         return out;
     }
@@ -503,7 +521,7 @@ public class MatchService {
         List<String> how = new ArrayList<>();
         int qualify;
         if (standings.formatOf(t, g) == TournamentFormat.LEAGUE) {
-            qualify = setup.getKnockoutTeams();
+            qualify = setup.firstStageQualifiers(TournamentFormat.LEAGUE);
             for (StandingDto row : table) { ordered.add(row); how.add(ordered.size() <= qualify ? "Top " + qualify : null); }
         } else {
             int perPool = setup.getPerPool();
@@ -602,10 +620,24 @@ public class MatchService {
         if (done) t.setStatus(TournamentStatus.COMPLETED);
     }
 
-    private static boolean finalDone(List<Match> all, AgeGroup g) {
-        return all.stream().anyMatch(m -> StandingsService.inGroup(m.getAgeGroup(), g) && m.getStage() == Stage.KNOCKOUT
-                && "Final".equals(m.getRound()) && m.getStatus() == MatchStatus.FINAL);
+    private boolean finalDone(List<Match> all, AgeGroup g) {
+        List<Match> mine = all.stream().filter(m -> StandingsService.inGroup(m.getAgeGroup(), g)).toList();
+        boolean finalPlayed = mine.stream().anyMatch(m -> m.getStage() == Stage.KNOCKOUT && "Final".equals(m.getRound())
+                && m.getStatus() == MatchStatus.FINAL);
+        boolean thirdOpen = mine.stream().anyMatch(m -> THIRD_PLACE.equals(m.getRound()) && m.getStatus() != MatchStatus.FINAL);
+        if (finalPlayed) return !thirdOpen;
+        // No knockout: the last league decides, once every game is final (and published).
+        if (mine.isEmpty() || mine.stream().anyMatch(m -> m.getStage() == Stage.KNOCKOUT)) return false;
+        Tournament t = mine.get(0).getTournament();
+        DrawSetup setup = setupOf(t, g).orElse(null);
+        if (setup == null || setup.getKnockoutTeams() > 0) return false;
+        boolean secondDrawn = mine.stream().anyMatch(m -> m.getStage() == Stage.SUPER_LEAGUE);
+        if (setup.getSecondLeagueTeams() > 0 && !secondDrawn) return false;
+        return mine.stream().allMatch(m -> m.isPublished() && m.getStatus() == MatchStatus.FINAL);
     }
+
+    /** Round name of the 3rd-place match (knockout stage, same bracket round as the Final, slot 1). */
+    public static final String THIRD_PLACE = "3rd place";
 
     /**
      * Moves the knockout on. League + Knockout with no knockout yet: needs every pool game final, then seeds
@@ -625,15 +657,37 @@ public class MatchService {
         LocalDate lastDay = all.stream().map(m -> m.getScheduledAt().atZoneSameInstant(zone).toLocalDate())
                 .max(LocalDate::compareTo).orElse(t.getStartDate());
 
+        List<Match> second = all.stream().filter(m -> m.getStage() == Stage.SUPER_LEAGUE).toList();
         if (knockout.isEmpty()) {
             if (standings.formatOf(t, g) == TournamentFormat.KNOCKOUT) throw ApiException.conflict("Nothing to draw yet");
-            long open = all.stream().filter(m -> m.getStatus() != MatchStatus.FINAL).count();
+            long open = all.stream().filter(m -> m.getStage() == Stage.LEAGUE && m.getStatus() != MatchStatus.FINAL).count();
             if (open > 0) throw ApiException.conflict(open + " league game" + (open == 1 ? " is" : "s are") + " not final yet");
             List<Team> approved = approvedIn(t, g);
             Map<String, Team> byId = new HashMap<>();
-            approved.forEach(x -> { byId.put(x.getId().toString(), x); x.setSeed(null); });
-            List<Team> seeded = qualifyingRows(t, g, setup).stream().filter(r -> r.seed() != null)
-                    .map(r -> byId.get(r.teamId())).toList();
+            approved.forEach(x -> byId.put(x.getId().toString(), x));
+
+            // Pools / first table done → the super league for the qualifiers (seeded in qualifying order).
+            if (setup.getSecondLeagueTeams() > 0 && second.isEmpty()) {
+                approved.forEach(x -> x.setSeed(null));
+                List<Team> qualified = qualifyingRows(t, g, setup).stream().filter(r -> r.seed() != null)
+                        .map(r -> byId.get(r.teamId())).toList();
+                for (int i = 0; i < qualified.size(); i++) qualified.get(i).setSeed(i + 1);
+                List<Match> games = superLeagueGames(t, qualified, lastDay.plusDays(setup.getRoundGapDays()), setup.getRoundGapDays());
+                games.forEach(m -> { m.setAgeGroup(g); m.setPublished(false); }); // a draft: the Admin can edit, then publish
+                return saveScheduled(t, games, setup);
+            }
+            long openSecond = second.stream().filter(m -> m.getStatus() != MatchStatus.FINAL).count();
+            if (openSecond > 0) {
+                throw ApiException.conflict(openSecond + " super league game" + (openSecond == 1 ? " is" : "s are") + " not final yet");
+            }
+            if (setup.getKnockoutTeams() == 0) {
+                throw ApiException.conflict("There's no knockout: the " + (second.isEmpty() ? "table" : "super league") + " decides the winner");
+            }
+            // Last league done → the knockout: top K of the super league, or the qualifiers of the first stage.
+            approved.forEach(x -> x.setSeed(null));
+            List<Team> seeded = second.isEmpty()
+                    ? qualifyingRows(t, g, setup).stream().filter(r -> r.seed() != null).map(r -> byId.get(r.teamId())).toList()
+                    : standings.secondLeague(t, g).stream().limit(setup.getKnockoutTeams()).map(r -> byId.get(r.teamId())).toList();
             for (int i = 0; i < seeded.size(); i++) seeded.get(i).setSeed(i + 1);
             List<Match> first = firstKnockoutRound(t, seeded, lastDay.plusDays(setup.getRoundGapDays()));
             first.forEach(m -> { m.setAgeGroup(g); m.setPublished(false); }); // a draft: the Admin can edit, then publish
@@ -679,7 +733,29 @@ public class MatchService {
             m.setPublished(false); // a draft: the Admin can edit, then publish
             created.add(m);
         }
+        // Drawing the Final after the semi-finals: the two losers play for 3rd, if the Admin asked for it.
+        if (nextSlots == 1 && setup.isThirdPlace() && current.size() == 2) {
+            Match third = new Match(t, THIRD_PLACE, "Court 1", day.atStartOfDay(zone).toOffsetDateTime(), loser(current.get(0)), loser(current.get(1)));
+            third.setStage(Stage.KNOCKOUT);
+            third.setBracketRound(round + 1);
+            third.setBracketSlot(1);
+            third.setAgeGroup(g);
+            third.setPublished(false);
+            created.add(0, third); // played before the Final
+        }
         return saveScheduled(t, created, setup);
+    }
+
+    /** Round robin for the super league: the qualified teams, one round every gapDays from start. */
+    private List<Match> superLeagueGames(Tournament t, List<Team> list, LocalDate start, int gapDays) {
+        List<Match> out = new ArrayList<>();
+        for (var p : ScheduleGenerator.roundRobin(list)) {
+            LocalDate day = start.plusDays((long) gapDays * (p.round() - 1));
+            Match m = new Match(t, "Super league · Round " + p.round(), "Court 1", day.atStartOfDay(zone).toOffsetDateTime(), p.home(), p.away());
+            m.setStage(Stage.SUPER_LEAGUE);
+            out.add(m);
+        }
+        return out;
     }
 
     private List<Match> leagueGames(Tournament t, List<Team> list, String pool, LocalDate start, int gapDays) {
@@ -727,6 +803,11 @@ public class MatchService {
         return matches.saveAll(created).stream().map(m -> toDto(m, Collections.emptyList())).toList();
     }
 
+
+    private static Team loser(Match m) {
+        Team w = winner(m);
+        return w == m.getHomeTeam() ? m.getAwayTeam() : m.getHomeTeam();
+    }
 
     private static Team winner(Match m) {
         if (m.getWalkoverWinner() != null) return m.team(m.getWalkoverWinner());
@@ -822,7 +903,7 @@ public class MatchService {
         m.setStatus(MatchStatus.FINAL);
         pauseClock(m);
         m.setClock(null);
-        if (m.getStage() == Stage.KNOCKOUT && "Final".equals(m.getRound())) maybeComplete(m.getTournament());
+        maybeComplete(m.getTournament());
         afterCommit(() -> live.publish(matchId, "score"));
         return toDto(m);
     }
@@ -838,9 +919,11 @@ public class MatchService {
                     ? "Closes registration and draws the fixtures from the approved teams."
                     : "Closes registration for the whole tournament and draws " + g.getName() + " from its approved teams.");
         }
-        List<Match> draftKnockout = list.stream().filter(m -> !m.isPublished() && m.getStage() == Stage.KNOCKOUT).toList();
+        List<Match> draftKnockout = list.stream().filter(m -> !m.isPublished() && m.getStage() != Stage.LEAGUE).toList();
         if (!draftKnockout.isEmpty() && list.stream().anyMatch(Match::isPublished)) {
-            String round = draftKnockout.get(0).getRound();
+            Match d = draftKnockout.stream().filter(m -> !THIRD_PLACE.equals(m.getRound())).findFirst().orElse(draftKnockout.get(0));
+            String round = d.getStage() == Stage.SUPER_LEAGUE ? "super league" : d.getRound()
+                    + (draftKnockout.stream().anyMatch(m -> THIRD_PLACE.equals(m.getRound())) ? " and 3rd-place match" : "");
             return new ScheduleStateDto("PUBLISH", "Publish " + round,
                     "Draft " + round + ": only Admins can see it. Change any team below (the team it replaces swaps into its place), "
                             + "then publish. Or discard it and draw the " + round + " again.");
@@ -852,24 +935,39 @@ public class MatchService {
         }
         List<Match> knockout = list.stream().filter(m -> m.getStage() == Stage.KNOCKOUT).toList();
         if (knockout.isEmpty()) {
-            long open = list.stream().filter(m -> m.getStatus() != MatchStatus.FINAL).count();
             DrawSetup setup = setupOrDefault(t, g, approvedIn(t, g).size());
-            String stage = ScheduleGenerator.roundName(setup.getKnockoutTeams()).toLowerCase(java.util.Locale.ROOT);
+            List<Match> second = list.stream().filter(m -> m.getStage() == Stage.SUPER_LEAGUE).toList();
+            long openFirst = list.stream().filter(m -> m.getStage() == Stage.LEAGUE && m.getStatus() != MatchStatus.FINAL).count();
             String from = standings.formatOf(t, g) == TournamentFormat.LEAGUE
-                    ? "the top " + setup.getKnockoutTeams() + " of the table"
+                    ? "the top " + setup.firstStageQualifiers(TournamentFormat.LEAGUE) + " of the table"
                     : "the top " + setup.getPerPool() + " of each pool"
                             + (setup.getBestOthers() > 0 ? " and the best " + setup.getBestOthers() + " of the rest" : "");
+            if (setup.getSecondLeagueTeams() > 0 && second.isEmpty()) {
+                return new ScheduleStateDto(openFirst == 0 ? "NEXT_ROUND" : "WAIT", "Draw super league",
+                        openFirst == 0 ? "All league games are final: " + from + " play the super league."
+                                : openFirst + " league game" + (openFirst == 1 ? "" : "s") + " left before the super league can be drawn.");
+            }
+            long open = second.isEmpty() ? openFirst : second.stream().filter(m -> m.getStatus() != MatchStatus.FINAL).count();
+            String league = second.isEmpty() ? "league" : "super league";
+            if (setup.getKnockoutTeams() == 0) {
+                return open == 0 ? new ScheduleStateDto("NONE", "", "All " + league + " games are final: the table decides the winner.")
+                        : new ScheduleStateDto("WAIT", "No knockout", open + " " + league + " game" + (open == 1 ? "" : "s")
+                                + " left. The " + league + " table decides the winner.");
+            }
+            String stage = ScheduleGenerator.roundName(setup.getKnockoutTeams()).toLowerCase(java.util.Locale.ROOT);
+            String seededFrom = second.isEmpty() ? from : "the top " + setup.getKnockoutTeams() + " of the super league";
             return new ScheduleStateDto(open == 0 ? "NEXT_ROUND" : "WAIT", "Draw " + stage,
-                    open == 0 ? "All league games are final: seed the " + stage + " from " + from + "."
-                            : open + " league game" + (open == 1 ? "" : "s") + " left before the " + stage + " can be drawn.");
+                    open == 0 ? "All " + league + " games are final: seed the " + stage + " from " + seededFrom + "."
+                            : open + " " + league + " game" + (open == 1 ? "" : "s") + " left before the " + stage + " can be drawn.");
         }
         int round = knockout.stream().mapToInt(Match::getBracketRound).max().orElse(1);
         List<Match> current = knockout.stream().filter(m -> m.getBracketRound() == round).toList();
         long open = current.stream().filter(m -> m.getStatus() != MatchStatus.FINAL).count();
-        String name = current.get(0).getRound();
+        String name = current.stream().map(Match::getRound).filter(x -> !THIRD_PLACE.equals(x)).findFirst().orElse(current.get(0).getRound());
         if ("Final".equals(name)) {
-            return open == 0 ? new ScheduleStateDto("NONE", "", "The final is done.")
-                    : new ScheduleStateDto("WAIT", "Next round", "Final still to play.");
+            boolean third = current.stream().anyMatch(m -> THIRD_PLACE.equals(m.getRound()));
+            return open == 0 ? new ScheduleStateDto("NONE", "", "The final" + (third ? " and 3rd-place match are" : " is") + " done.")
+                    : new ScheduleStateDto("WAIT", "Next round", (third ? "Final and 3rd-place match" : "Final") + " still to play.");
         }
         return new ScheduleStateDto(open == 0 ? "NEXT_ROUND" : "WAIT", "Draw next round",
                 open == 0 ? name + " finished: pair the winners." : open + " game" + (open == 1 ? "" : "s") + " left in the " + name + ".");

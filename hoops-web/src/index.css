@@ -26,6 +26,8 @@
   --gold-soft: 46 38 10;      /* #2E260A */
   --silver: 203 213 225;      /* #CBD5E1 runner-up */
   --silver-soft: 34 38 46;    /* #22262E */
+  --bronze: 217 145 92;       /* #D9915C 3rd place */
+  --bronze-soft: 42 30 22;    /* #2A1E16 */
   color-scheme: dark;
 }
 

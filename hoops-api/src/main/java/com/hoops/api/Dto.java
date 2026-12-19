@@ -73,7 +73,9 @@ public final class Dto {
     public record DrawRequest(@Min(0) @Max(8) Integer pools, @Min(0) @Max(8) Integer perPool, @Min(0) @Max(16) Integer bestOthers,
                               Integer knockoutTeams, @Min(1) @Max(8) int courts, LocalTime firstGame,
                               @Min(1) @Max(300) Integer slotMinutes, @Min(0) @Max(30) Integer roundGapDays,
-                              LocalDate startDate, Map<String, String> poolOf, TournamentFormat format) {}
+                              LocalDate startDate, Map<String, String> poolOf, TournamentFormat format,
+                              /* Second league for the top N of the first stage (0/null = none). */ @Min(0) @Max(32) Integer secondLeagueTeams,
+                              /* 3rd-place match between the semi-final losers. */ Boolean thirdPlace) {}
 
     public record PoolDto(String name, List<TeamRef> teams) {}
 
@@ -112,7 +114,8 @@ public final class Dto {
      * decided: by the Final, or for a League by the table once every game is played. finalMatchId: the Final, if any.
      */
     public record ResultDto(String ageGroupId, String ageGroupName, TeamRef champion, TeamRef runnerUp,
-                            String finalMatchId, Integer winnerScore, Integer runnerUpScore, boolean walkover) {}
+                            String finalMatchId, Integer winnerScore, Integer runnerUpScore, boolean walkover,
+                            /* 3rd place: from the 3rd-place match, or the last table when a league decides. */ TeamRef third) {}
 
     public record TournamentTeamDto(String id, String name, String shortCode, String captainName, long playerCount,
                                     RegistrationStatus status, String ageGroupId) {}
