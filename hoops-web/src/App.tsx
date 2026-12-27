@@ -22,6 +22,7 @@ import AdminHomePage from './pages/AdminHomePage';
 import CreateTournamentPage, { EditTournamentPage } from './pages/CreateTournamentPage';
 import AdminTournamentPage from './pages/AdminTournamentPage';
 import LoginPage from './pages/LoginPage';
+import PrivacyPage from './pages/PrivacyPage';
 import NotFoundPage from './pages/NotFoundPage';
 
 /**
@@ -35,6 +36,7 @@ export default function App() {
       <Route element={<AppShell />}>
         <Route index element={<HomePage />} />
         <Route path="login" element={<LoginPage />} />
+        <Route path="privacy" element={<PrivacyPage />} />
 
         {/* Tournament (public) */}
         <Route path="t/:tournamentId" element={<TournamentLayout />}>

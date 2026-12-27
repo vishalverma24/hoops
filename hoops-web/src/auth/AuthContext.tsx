@@ -13,6 +13,8 @@ interface AuthValue {
   login: (email: string, password: string) => Promise<User>;
   /** Self sign-up always creates a PLAYER account. */
   signup: (req: SignupRequest) => Promise<User>;
+  /** Sign in with the ID token from "Continue with Google": signs in, or creates a Player account. */
+  loginWithGoogle: (credential: string) => Promise<User>;
   /** Mock mode only: sign in as a demo user for a role. */
   loginAs: (key: keyof typeof mockUsers) => User;
   logout: () => void;
@@ -69,6 +71,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return res.user;
   }, []);
 
+  const loginWithGoogle = useCallback(async (credential: string) => {
+    const res = await api<AuthResponse>('/auth/google', { method: 'POST', body: { credential } });
+    tokenStore.set(res.accessToken);
+    setUser(res.user);
+    return res.user;
+  }, []);
+
   // The API answered 401 (token expired): forget the user so the UI shows "Sign in".
   useEffect(() => {
     const onSignedOut = () => setUser(null);
@@ -96,6 +105,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     role: user?.role ?? 'VIEWER',
     login,
     signup,
+    loginWithGoogle,
     loginAs,
     logout,
   };

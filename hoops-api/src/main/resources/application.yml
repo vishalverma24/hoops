@@ -55,6 +55,8 @@ app:
     secret: ${JWT_SECRET:dev-only-secret-change-me-dev-only-secret-change-me}
     ttl-hours: ${JWT_TTL_HOURS:168}
   zone: ${APP_ZONE:Asia/Kolkata}
+  # "Sign in with Google": the OAuth Client ID (Web application) from Google Cloud Console. Blank = off.
+  google-client-id: ${GOOGLE_CLIENT_ID:}
   seed-demo: false
   # Creates the first Admin if none exists (both profiles).
   admin:

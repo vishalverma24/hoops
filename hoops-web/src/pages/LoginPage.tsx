@@ -1,13 +1,17 @@
 import clsx from 'clsx';
+import { GoogleSignInButton } from '../components/GoogleSignInButton';
 import { PasswordInput } from '../components/PasswordInput';
 import { useState, type FormEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { USE_MOCKS } from '../api/client';
 import { homeFor, useAuth } from '../auth/AuthContext';
 
-/** Sign in for every role; "Create account" makes a Player account (scorers are added by the Admin). */
+/**
+ * Sign in for every role, with email and password or "Continue with Google" (same account when the email matches).
+ * "Create account" and a first Google sign-in make a Player account (scorers are added by the Admin).
+ */
 export default function LoginPage() {
-  const { login, signup, loginAs } = useAuth();
+  const { login, signup, loginAs, loginWithGoogle } = useAuth();
   const navigate = useNavigate();
   const from = (useLocation().state as { from?: string } | null)?.from;
   const [mode, setMode] = useState<'signin' | 'signup'>('signin');
@@ -26,6 +30,19 @@ export default function LoginPage() {
       navigate(from ?? homeFor(u), { replace: true });
     } catch (err) {
       setError((err as Error).message || (mode === 'signin' ? 'Wrong email or password.' : "Couldn't create the account."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function onGoogle(credential: string) {
+    setBusy(true);
+    setError(null);
+    try {
+      const u = await loginWithGoogle(credential);
+      navigate(from ?? homeFor(u), { replace: true });
+    } catch (err) {
+      setError((err as Error).message || 'Google sign-in failed. Please try again.');
     } finally {
       setBusy(false);
     }
@@ -57,6 +74,8 @@ export default function LoginPage() {
         ))}
       </div>
 
+      <GoogleSignInButton onCredential={onGoogle} disabled={busy} />
+
       <form onSubmit={onSubmit} className="flex flex-col gap-3">
         {mode === 'signup' && (
           <label className="flex flex-col gap-1.5 text-[13px] font-bold text-muted">
@@ -84,6 +103,10 @@ export default function LoginPage() {
         </button>
         {busy && <p className="text-center text-xs text-muted">First request after a quiet spell can take up to a minute while the free server wakes up.</p>}
       </form>
+
+      <p className="text-center text-xs text-muted">
+        By signing in you agree to how we use your information: <a href="/privacy" className="font-semibold text-accent">Privacy</a>
+      </p>
 
       {USE_MOCKS && (
         <div className="card flex flex-col gap-2 p-4">
