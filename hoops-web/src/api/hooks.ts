@@ -69,11 +69,29 @@ export const qk = {
 
 // ---------- Public (Viewer) ----------
 
+/** Live first, then finished, then upcoming. */
+const STATUS_ORDER: Record<Tournament['status'], number> = { IN_PROGRESS: 0, COMPLETED: 1, PUBLISHED: 2, DRAFT: 3 };
+
+/**
+ * Tournament list order: live → finished → upcoming; inside each, by start date.
+ * Live and finished: latest start first. Upcoming: the soonest first.
+ */
+export function sortTournaments(list: Tournament[]): Tournament[] {
+  return [...list].sort((a, b) => {
+    const s = STATUS_ORDER[a.status] - STATUS_ORDER[b.status];
+    if (s !== 0) return s;
+    const d = a.startDate.localeCompare(b.startDate); // ISO dates sort as text
+    const upcoming = a.status === 'PUBLISHED' || a.status === 'DRAFT';
+    return (upcoming ? d : -d) || a.name.localeCompare(b.name);
+  });
+}
+
 export function useTournaments() {
   return useQuery({
     queryKey: qk.tournaments,
     queryFn: () =>
       USE_MOCKS ? mock.delay(mock.db.tournaments.filter((t) => t.status !== 'DRAFT')) : api<Tournament[]>('/public/tournaments'),
+    select: sortTournaments,
   });
 }
 
