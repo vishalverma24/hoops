@@ -84,6 +84,7 @@ export function useTournament(tid: string) {
       if (!t) throw new Error('Tournament not found');
       return mock.delay(t);
     },
+    enabled: !!tid,
   });
 }
 

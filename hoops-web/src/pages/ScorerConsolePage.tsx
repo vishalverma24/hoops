@@ -8,6 +8,7 @@ import { ApiError } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 import type { EventType, MatchEvent, Side } from '../api/types';
 import { BackIcon, UndoIcon } from '../components/Icons';
+import { OverlayLinks } from '../components/OverlayLinks';
 import { QueryState, sideSoftBg, sideText } from '../components/ui';
 import { cancel, enqueue, flush, pendingCount, pendingFor, subscribe, takeError } from '../lib/eventQueue';
 import { formatClock, useClockMs } from '../lib/gameClock';
@@ -390,6 +391,7 @@ export default function ScorerConsolePage() {
                 </button>
               )}
             </div>
+            <OverlayLinks m={m} />
           </>
         )}
       </QueryState>

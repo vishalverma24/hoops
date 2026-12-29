@@ -46,3 +46,9 @@
   .btn-ghost { @apply btn border border-line bg-surface text-ink hover:bg-raised; }
   .input { @apply min-h-tap w-full rounded-control border border-line bg-surface px-3 text-[15px] text-ink placeholder:text-muted; }
 }
+
+/* Live-stream overlay pages: transparent over the video, nothing to scroll. */
+html.overlay-mode, html.overlay-mode body, html.overlay-mode #root {
+  background: transparent !important;
+  overflow: hidden;
+}

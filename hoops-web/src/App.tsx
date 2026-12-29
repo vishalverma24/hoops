@@ -23,6 +23,7 @@ import CreateTournamentPage, { EditTournamentPage } from './pages/CreateTourname
 import AdminTournamentPage from './pages/AdminTournamentPage';
 import LoginPage from './pages/LoginPage';
 import PrivacyPage from './pages/PrivacyPage';
+import OverlayPage, { CourtOverlayPage } from './pages/OverlayPage';
 import NotFoundPage from './pages/NotFoundPage';
 
 /**
@@ -33,6 +34,10 @@ import NotFoundPage from './pages/NotFoundPage';
 export default function App() {
   return (
     <Routes>
+      {/* Live-stream overlays (PRISM / OBS browser source): no app chrome, transparent. */}
+      <Route path="overlay/m/:matchId" element={<OverlayPage />} />
+      <Route path="overlay/t/:tournamentId" element={<CourtOverlayPage />} />
+
       <Route element={<AppShell />}>
         <Route index element={<HomePage />} />
         <Route path="login" element={<LoginPage />} />
