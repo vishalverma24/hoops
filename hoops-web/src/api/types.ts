@@ -63,6 +63,8 @@ export interface Tournament {
   prizePool?: number | null;
   /** A built-in logo path ("/logos/agra.webp") or an uploaded image (data URL); absent = none. */
   logo?: string | null;
+  /** A one-off custom match (stored as its own tiny tournament); not shown with tournaments. */
+  custom?: boolean;
   progressLabel: string;
   /** Courts the venue has (default for the draw). */
   courts: number;
@@ -286,6 +288,8 @@ export interface Match {
   homeTimeouts?: number;
   /** This match's category keeps player stats: score by player, box score. */
   playerStats?: boolean;
+  /** A custom match: the Admin can add players while it's on. */
+  custom?: boolean;
   awayTimeouts?: number;
   clockRunning?: boolean;
   clockRemainingMs?: number | null;
@@ -715,4 +719,40 @@ export const perGame = (total: number, games: number) => (games > 0 ? (total / g
 export interface Branding {
   banner?: string | null;
   sponsors: string[];
+}
+
+// ---------- Custom matches ----------
+
+/** At least 3 players a team in 3x3, 5 in 5x5; up to 12. */
+export const CUSTOM_MIN_PLAYERS: Record<GameType, number> = { HALF_COURT: 3, FULL_COURT: 5 };
+export const CUSTOM_MAX_PLAYERS = 12;
+
+export interface CustomPlayer {
+  name: string;
+  jerseyNo?: number | null;
+}
+
+export interface CustomTeam {
+  name: string;
+  shortCode?: string;
+  players: CustomPlayer[];
+}
+
+/** A one-off game set up by the Admin: team names and player names only. */
+export interface NewCustomMatch {
+  title?: string;
+  gameType: GameType;
+  periods?: number;
+  periodMinutes?: number;
+  court?: string;
+  venue?: string;
+  playerStats?: boolean;
+  home: CustomTeam;
+  away: CustomTeam;
+}
+
+export interface AddCustomPlayer {
+  side: Side;
+  name: string;
+  jerseyNo?: number | null;
 }

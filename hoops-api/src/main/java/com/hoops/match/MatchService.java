@@ -612,6 +612,11 @@ public class MatchService {
 
     /** Every tournament (or, with age groups, every group) is complete once its final is final. */
     private void maybeComplete(Tournament t) {
+        if (t.isCustom()) { // one game: done when it is
+            if (matches.findByTournamentIdOrderByScheduledAt(t.getId()).stream().allMatch(x -> x.getStatus() == MatchStatus.FINAL))
+                t.setStatus(TournamentStatus.COMPLETED);
+            return;
+        }
         List<Match> all = matches.findByTournamentIdOrderByScheduledAt(t.getId());
         List<AgeGroup> playing = t.getAgeGroups().stream()
                 .filter(g -> all.stream().anyMatch(m -> StandingsService.inGroup(m.getAgeGroup(), g))).toList();
@@ -1044,7 +1049,7 @@ public class MatchService {
                 m.getAgeGroup() == null ? null : m.getAgeGroup().getId().toString(),
                 m.getAgeGroup() == null ? null : m.getAgeGroup().getName(), m.isPublished(),
                 m.getClockStartedAt() != null, remainingMs(m), periodMs(m, m.getPeriod()), homeTimeouts, awayTimeouts,
-                m.getAgeGroup() != null && m.getAgeGroup().isPlayerStats());
+                m.getAgeGroup() != null && m.getAgeGroup().isPlayerStats(), m.getTournament().isCustom());
     }
 
     // ---------- Game clock ----------

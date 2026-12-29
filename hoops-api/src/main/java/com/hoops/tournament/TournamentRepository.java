@@ -8,7 +8,9 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface TournamentRepository extends JpaRepository<Tournament, UUID> {
-    List<Tournament> findByStatusNotOrderByStartDateDesc(TournamentStatus status);
+    List<Tournament> findByStatusNotAndCustomFalseOrderByStartDateDesc(TournamentStatus status);
+
+    List<Tournament> findByCustomTrueOrderByCreatedAtDesc();
 
     /**
      * Deletes the tournament. The database cascades to its teams, rosters, games, score events, age groups and

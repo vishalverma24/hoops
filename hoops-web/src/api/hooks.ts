@@ -39,6 +39,8 @@ import type {
   BoxScore,
   StatLine,
   PlayerProfile,
+  NewCustomMatch,
+  AddCustomPlayer,
 } from './types';
 
 /** Query keys in one place so invalidation stays consistent. */
@@ -742,5 +744,47 @@ export function useRemoveScorer(tid: string) {
       qc.invalidateQueries({ queryKey: qk.adminTournament(tid) });
       qc.invalidateQueries({ queryKey: qk.tMatches(tid) });
     },
+  });
+}
+
+// ---------- Custom matches (Admin) ----------
+
+export function useCustomMatches() {
+  return useQuery({
+    queryKey: ['admin', 'custom-matches'],
+    enabled: !USE_MOCKS,
+    queryFn: () => api<Match[]>('/admin/custom-matches'),
+    refetchInterval: 15_000,
+  });
+}
+
+/** Sets up a one-off game; the result is the match, ready to score. */
+export function useCreateCustomMatch() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: NewCustomMatch) => api<Match>('/admin/custom-matches', { method: 'POST', body: input }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin', 'custom-matches'] }),
+  });
+}
+
+/** Adds a player to one team of a custom match while it's on. */
+export function useAddCustomPlayer(matchId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: AddCustomPlayer) =>
+      api<Player>(`/admin/custom-matches/${matchId}/players`, { method: 'POST', body: input }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: qk.rosters(matchId) });
+      qc.invalidateQueries({ queryKey: qk.boxScore(matchId) });
+      qc.invalidateQueries({ queryKey: qk.match(matchId) });
+    },
+  });
+}
+
+export function useDeleteCustomMatch() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (matchId: string) => api<void>(`/admin/custom-matches/${matchId}`, { method: 'DELETE' }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin', 'custom-matches'] }),
   });
 }

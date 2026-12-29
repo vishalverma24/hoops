@@ -49,7 +49,7 @@ public class TournamentService {
     }
 
     public List<TournamentDto> listPublic() {
-        return tournaments.findByStatusNotOrderByStartDateDesc(TournamentStatus.DRAFT).stream().map(this::toDto).toList();
+        return tournaments.findByStatusNotAndCustomFalseOrderByStartDateDesc(TournamentStatus.DRAFT).stream().map(this::toDto).toList();
     }
 
     public TournamentDto get(UUID id) {
@@ -62,7 +62,7 @@ public class TournamentService {
                 t.getStartDate(), t.getEndDate(), t.getVenue(), teamCount, t.getMaxTeams(), t.isRegistrationOpen(),
                 t.getRegistrationDeadline(), t.getRules(), progressLabel(t),
                 t.getAgeGroups().stream().map(g -> ageGroupDto(g, approvedIn(t, g), formatOf(t, g))).toList(), t.getCourts(), t.getPrizePool(),
-                t.getLogo());
+                t.getLogo(), t.isCustom());
     }
 
     private long approvedIn(Tournament t, AgeGroup g) {

@@ -2,6 +2,7 @@ import clsx from 'clsx';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useTournaments } from '../api/hooks';
 import { GAME_TYPE_LABEL } from '../api/types';
+import { AdminCustomMatches } from '../components/AdminCustomMatches';
 import { AdminPlayers } from '../components/AdminPlayers';
 import { AdminUsers } from '../components/AdminUsers';
 import { QueryState, StatusPill, tournamentPill } from '../components/ui';
@@ -11,21 +12,22 @@ import { formatDateRange } from '../lib/scoring';
 export default function AdminHomePage() {
   const { data, isLoading, error } = useTournaments();
   const [params, setParams] = useSearchParams();
-  const tab = params.get('tab') === 'users' ? 'users' : params.get('tab') === 'players' ? 'players' : 'tournaments';
+  const p = params.get('tab');
+  const tab = p === 'users' || p === 'players' || p === 'custom' ? p : 'tournaments';
 
   return (
     <div className="flex flex-col gap-5 px-5 py-6 md:px-8">
-      <div role="tablist" aria-label="Admin" className="flex gap-1.5">
-        {(['tournaments', 'players', 'users'] as const).map((k) => (
+      <div role="tablist" aria-label="Admin" className="flex flex-wrap gap-1.5">
+        {(['tournaments', 'custom', 'players', 'users'] as const).map((k) => (
           <button key={k} role="tab" aria-selected={tab === k}
             onClick={() => setParams(new URLSearchParams(k === 'tournaments' ? '' : `tab=${k}`), { replace: true })}
             className={clsx('rounded-full px-4 py-2.5 text-sm font-bold', tab === k ? 'bg-accent text-accent-on' : 'text-muted hover:text-ink')}>
-            {k === 'tournaments' ? 'Tournaments' : k === 'players' ? 'Players' : 'Users'}
+            {k === 'tournaments' ? 'Tournaments' : k === 'custom' ? 'Custom matches' : k === 'players' ? 'Players' : 'Users'}
           </button>
         ))}
       </div>
 
-      {tab === 'users' ? <AdminUsers /> : tab === 'players' ? <AdminPlayers /> : (<>
+      {tab === 'users' ? <AdminUsers /> : tab === 'players' ? <AdminPlayers /> : tab === 'custom' ? <AdminCustomMatches /> : (<>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-[28px] font-extrabold">Tournaments</h1>

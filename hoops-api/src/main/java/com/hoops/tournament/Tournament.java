@@ -83,6 +83,9 @@ public class Tournament {
 
     private Instant createdAt = Instant.now();
 
+    /** A custom match (one game the Admin set up by hand), stored as its own tiny tournament. Not listed with tournaments. */
+    private boolean custom;
+
     /** Scorers added to this tournament by the Admin; only they (or an Admin) can be assigned its matches. */
     @ManyToMany
     @JoinTable(name = "tournament_scorer",

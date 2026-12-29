@@ -41,7 +41,7 @@ public final class Dto {
                                 LocalDate startDate, LocalDate endDate, String venue, long teamCount, int maxTeams,
                                 boolean registrationOpen, LocalDate registrationDeadline, TournamentRules rules,
                                 String progressLabel, List<AgeGroupDto> ageGroups, int courts, Long prizePool,
-                                String logo) {}
+                                String logo, /* a one-off custom match, not a real tournament */ boolean custom) {}
 
     /** maxTeams: this category's limit (null = the tournament's); teamCount: approved teams in it. */
     /** format: league / knockout / both, set when this category is drawn; null until then. */
@@ -190,14 +190,14 @@ public final class Dto {
                            PeriodScores periodScores, String scorerId, String scorerName, int version,
                            Side walkoverWinner, String ageGroupId, String ageGroupName, boolean published,
                            boolean clockRunning, Long clockRemainingMs, long periodMs, int homeTimeouts, int awayTimeouts,
-                           boolean playerStats) {
+                           boolean playerStats, /* custom match: the Admin can add players while it's on */ boolean custom) {
 
         /** For public pages: who scores a match is visible to Admins only. */
         public MatchDto withoutScorerName() {
             return new MatchDto(id, tournamentId, tournamentName, round, stage, pool, bracketRound, court, scheduledAt, status,
                     period, clock, home, away, homeScore, awayScore, homeFouls, awayFouls, periodScores, scorerId, null,
                     version, walkoverWinner, ageGroupId, ageGroupName, published, clockRunning, clockRemainingMs, periodMs,
-                    homeTimeouts, awayTimeouts, playerStats);
+                    homeTimeouts, awayTimeouts, playerStats, custom);
         }
     }
 
@@ -268,6 +268,29 @@ public final class Dto {
     /** format: this category's (chosen at the draw; before that, the suggested default). */
     public record DivisionDto(String ageGroupId, String name, LocalDate bornOnOrAfter, SchedulePlanDto plan, ScheduleStateDto next,
                               TournamentFormat format) {}
+
+    // ---------- Custom matches ----------
+
+    /** One player typed in by the Admin: just a name, jersey optional. */
+    public record CustomPlayer(@NotBlank(message = "Every player needs a name") @Size(max = 80) String name,
+                               @Min(0) @Max(99) Integer jerseyNo) {}
+
+    public record CustomTeam(@NotBlank(message = "Give both teams a name") @Size(max = 60) String name,
+                             @Size(max = 3) String shortCode,
+                             @Valid @NotNull @Size(max = 12, message = "Up to 12 players per team") List<CustomPlayer> players) {}
+
+    /**
+     * A one-off game. gameType: 3x3 (at least 3 players a team) or 5x5 (at least 5). periods / periodMinutes: null = the
+     * usual (3x3: one 10-minute period; 5x5: four of 10). playerStats: credit baskets to players (default on).
+     */
+    public record NewCustomMatch(@Size(max = 80) String title, @NotNull GameType gameType, @Min(1) @Max(4) Integer periods,
+                                 @Min(1) @Max(20) Integer periodMinutes, @Size(max = 40) String court,
+                                 @Size(max = 120) String venue, Boolean playerStats,
+                                 @Valid @NotNull CustomTeam home, @Valid @NotNull CustomTeam away) {}
+
+    /** Admin adds a player to a custom match while it's on. */
+    public record AddCustomPlayer(@NotNull Side side, @NotBlank(message = "Type the player's name") @Size(max = 80) String name,
+                                  @Min(0) @Max(99) Integer jerseyNo) {}
 
     public record AdminDashboardDto(TournamentDto tournament, KpisDto kpis, List<MatchDto> matches,
                                     List<RegistrationDto> registrations, List<ScorerDto> scorers,

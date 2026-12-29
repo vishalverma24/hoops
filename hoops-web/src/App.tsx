@@ -21,6 +21,7 @@ import ScorerHomePage from './pages/ScorerHomePage';
 import AdminHomePage from './pages/AdminHomePage';
 import CreateTournamentPage, { EditTournamentPage } from './pages/CreateTournamentPage';
 import AdminTournamentPage from './pages/AdminTournamentPage';
+import CustomMatchPage from './pages/CustomMatchPage';
 import LoginPage from './pages/LoginPage';
 import PrivacyPage from './pages/PrivacyPage';
 import OverlayPage, { CourtOverlayPage } from './pages/OverlayPage';
@@ -80,6 +81,7 @@ export default function App() {
         <Route element={<RequireRole roles={['ADMIN']} />}>
           <Route path="admin" element={<AdminHomePage />} />
           <Route path="admin/t/new" element={<CreateTournamentPage />} />
+          <Route path="admin/custom/new" element={<CustomMatchPage />} />
           <Route path="admin/t/:tournamentId" element={<AdminTournamentPage />} />
           <Route path="admin/t/:tournamentId/edit" element={<EditTournamentPage />} />
         </Route>

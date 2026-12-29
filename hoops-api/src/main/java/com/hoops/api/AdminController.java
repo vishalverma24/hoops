@@ -51,9 +51,11 @@ public class AdminController {
     private final MatchService matches;
     private final ScorerService scorers;
     private final UserAdminService userAdmin;
+    private final com.hoops.match.CustomMatchService customMatches;
 
     public AdminController(TournamentService tournaments, RegistrationService registrations, MatchService matches,
-                           ScorerService scorers, UserAdminService userAdmin) {
+                           ScorerService scorers, UserAdminService userAdmin, com.hoops.match.CustomMatchService customMatches) {
+        this.customMatches = customMatches;
         this.tournaments = tournaments;
         this.registrations = registrations;
         this.matches = matches;
@@ -81,6 +83,33 @@ public class AdminController {
     @PostMapping("/tournaments/{tid}/registration")
     public TournamentDto setRegistration(@PathVariable UUID tid, @RequestBody OpenRegistration body) {
         return tournaments.setRegistrationOpen(tid, body.open());
+    }
+
+    // ---------- Custom matches (one-off games: team names + player names) ----------
+
+    @GetMapping("/custom-matches")
+    public List<MatchDto> customMatches() {
+        return customMatches.list();
+    }
+
+    /** Sets up the game: 3x3 needs 3+ players a team, 5x5 needs 5+. Then score it in the scorer console. */
+    @PostMapping("/custom-matches")
+    @ResponseStatus(HttpStatus.CREATED)
+    public MatchDto createCustomMatch(@Valid @RequestBody Dto.NewCustomMatch in) {
+        return customMatches.create(in);
+    }
+
+    /** Adds a player to one team of a custom match, while it's on. */
+    @PostMapping("/custom-matches/{mid}/players")
+    @ResponseStatus(HttpStatus.CREATED)
+    public Dto.PlayerDto addCustomPlayer(@PathVariable UUID mid, @Valid @RequestBody Dto.AddCustomPlayer in) {
+        return customMatches.addPlayer(mid, in);
+    }
+
+    @DeleteMapping("/custom-matches/{mid}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteCustomMatch(@PathVariable UUID mid) {
+        customMatches.delete(mid);
     }
 
     // ---------- Players (everyone on a roster) ----------

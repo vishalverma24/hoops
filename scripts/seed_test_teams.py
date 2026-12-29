@@ -6,6 +6,8 @@ registers a team (with 5 more players) through the public API.
     python3 scripts/seed_test_teams.py                      # December Cup: Senior 16, U19 24, U16 24
     python3 scripts/seed_test_teams.py --approve            # ...then approve them (asks for your admin sign-in)
     python3 scripts/seed_test_teams.py --tournament "X" --teams "Senior=8,U19=8"
+    python3 scripts/seed_test_teams.py --api https://hoops-api-test.onrender.com/api/v1 \
+        --tournament "Stadium New Year Cup" --teams "Senior=4" --random   # random team and player names
 
 Safe to run again: existing test captains sign in, teams already registered are skipped.
 Test captains are <tournament>-<group>-<nn>@example.com (e.g. decembercup-u19-07@example.com); their shared password and teams are saved to
@@ -28,6 +30,17 @@ DEFAULT_API = "https://hoops-api-aqpt.onrender.com/api/v1"
 CSV_PATH = os.path.expanduser("~/hoops-test-captains.csv")
 PASSWORD_PATH = os.path.expanduser("~/.hoops-test-password")
 PLAYERS_PER_TEAM = 5  # plus the captain; capped by the tournament's max roster
+
+# --random: team and player names drawn from these (same names every run for the same tournament).
+TEAM_PLACES = ["Agra", "Mathura", "Delhi", "Jaipur", "Lucknow", "Kanpur", "Noida", "Gwalior", "Aligarh", "Bharatpur",
+               "Firozabad", "Etawah", "Meerut", "Jhansi", "Varanasi", "Prayagraj"]
+TEAM_MASCOTS = ["Hawks", "Tigers", "Strikers", "Warriors", "Falcons", "Titans", "Blazers", "Rockets", "Panthers", "Kings",
+                "Wolves", "Thunder", "Royals", "Spartans", "Chargers", "Lions"]
+FIRST_NAMES = ["Aarav", "Vivaan", "Aditya", "Arjun", "Rohan", "Karan", "Rahul", "Ankit", "Sahil", "Yash", "Nikhil", "Varun",
+               "Kunal", "Manish", "Rohit", "Sumit", "Aman", "Gaurav", "Harsh", "Ishaan", "Kabir", "Mohit", "Pranav", "Rishabh",
+               "Saurabh", "Tarun", "Uday", "Vikas", "Yuvraj", "Zaid", "Dhruv", "Lakshay"]
+LAST_NAMES = ["Sharma", "Verma", "Singh", "Gupta", "Yadav", "Chauhan", "Agarwal", "Jain", "Mishra", "Pandey", "Tiwari",
+              "Saxena", "Rathore", "Malhotra", "Kapoor", "Bansal", "Goyal", "Mehta", "Joshi", "Rawat"]
 
 
 class ApiError(Exception):
@@ -101,6 +114,7 @@ def main():
     ap.add_argument("--teams", default="Senior=16,U19=24,U16=24", help="group=count, comma separated")
     ap.add_argument("--approve", action="store_true", help="approve the test teams afterwards (admin sign-in)")
     ap.add_argument("--players", type=int, help="players besides the captain (default: as many as the roster allows, up to 5; 0 = captain only)")
+    ap.add_argument("--random", action="store_true", help="realistic random team and player names and jersey numbers")
     ap.add_argument("--prefix", help="start of the test emails (default: from the tournament name, e.g. 'abacup')")
     args = ap.parse_args()
     api = args.api.rstrip("/")
@@ -138,6 +152,19 @@ def main():
     print(f"Each team: captain + {extra} players (roster limit {max_roster}, minimum {rules.get('minPlayers', '?')})")
 
     password = test_password()
+    import random
+    rng = random.Random(prefix)  # same "random" names every run, so re-runs skip what's already registered
+    teams_pool = [f"{a} {b}" for a in TEAM_PLACES for b in TEAM_MASCOTS]
+    rng.shuffle(teams_pool)
+    used_people = set()
+
+    def person():
+        while True:
+            n = f"{rng.choice(FIRST_NAMES)} {rng.choice(LAST_NAMES)}"
+            if n not in used_people:
+                used_people.add(n)
+                return n
+
     rows, reg_ids, failures = [], [], []
     for gi, (k, count) in enumerate(wanted.items()):
         g = groups[k]
@@ -149,6 +176,14 @@ def main():
             team = f"{label} Team {i:02d}"
             short = f"{letter}{i:02d}"
             captain = f"Captain {label} {i:02d}"
+            names = [f"Player {p} {label} {i:02d}" for p in range(1, extra + 1)]
+            jerseys = [1] + [p + 1 for p in range(1, extra + 1)]
+            if args.random:
+                team = teams_pool.pop()
+                short = ("".join(w[0] for w in team.split()).upper() + f"{i}")[:3] if i < 10 else team[:3].upper()  # max 3 letters
+                captain = person()
+                names = [person() for _ in range(extra)]
+                jerseys = rng.sample(range(0, 16 if extra < 16 else 100), extra + 1)  # 0-15, like real kits
             dob = dob_for(g)
             salt = sum(map(ord, prefix)) % 900 + 100  # different tournaments get different numbers
             phone = lambda p: f"9{salt}{gi}{i:02d}{p:03d}"  # unique 10-digit number per person
@@ -162,15 +197,15 @@ def main():
                 else:
                     reg = call(api, "POST", f"/tournaments/{t['id']}/registrations", {
                         "mode": "CREATE_TEAM", "teamName": team, "shortCode": short, "ageGroupId": g["id"],
-                        "phone": phone(0), "dob": dob, "jerseyNo": 1,
-                        "players": [{"name": f"Player {p} {label} {i:02d}", "phone": phone(p), "dob": dob, "jerseyNo": p + 1,
+                        "phone": phone(0), "dob": dob, "jerseyNo": jerseys[0],
+                        "players": [{"name": names[p - 1], "phone": phone(p), "dob": dob, "jerseyNo": jerseys[p],
                                      "email": f"{prefix}-{k}-{i:02d}-p{p}@example.com"}
                                     for p in range(1, extra + 1)],
                     }, token=token)
                     note = "registered"
                 reg_ids.append(reg["id"])
                 rows.append([email, password, reg.get("teamName") or team, label, reg["status"]])
-                print(f"  {i:02d}  {team:<22} {note} ({reg['status']})")
+                print(f"  {i:02d}  {team:<22} {note} ({reg['status']})" + (f"  captain {captain}" if args.random else ""))
             except ApiError as e:
                 failures.append(f"{team}: {e}")
                 print(f"  {i:02d}  {team:<22} FAILED  {e}")

@@ -1,8 +1,8 @@
 import clsx from 'clsx';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { qk, useBoxScore, useFinalizeMatch, useGameClock, useMatch, useMatchEvents, useMatchStream, useTournament } from '../api/hooks';
+import { qk, useAddCustomPlayer, useBoxScore, useFinalizeMatch, useGameClock, useMatch, useMatchEvents, useMatchStream, useTournament } from '../api/hooks';
 import type { ClockAction } from '../api/hooks';
 import { ApiError } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
@@ -322,8 +322,14 @@ export default function ScorerConsolePage() {
             ) : roster.length > 0 ? (
               <p className="mx-4 mt-1.5 text-sm font-bold text-live">Pick the player first: +1 +2 +3 need a player.{is3x3 ? '' : ' Fouls without one count as team fouls.'}</p>
             ) : (
-              <p className="mx-4 mt-1.5 text-xs font-semibold text-muted">{box.isLoading ? 'Loading players…' : 'No players on this team yet: the captain needs to add them before baskets can be scored.'}</p>
+              <p className="mx-4 mt-1.5 text-xs font-semibold text-muted">{box.isLoading ? 'Loading players…' : m.custom ? 'No players on this team yet: add them below.' : 'No players on this team yet: the captain needs to add them before baskets can be scored.'}</p>
             ))}
+
+            {/* Custom match: the Admin adds a player who turned up late, straight into the team being scored. */}
+            {m.custom && m.playerStats && isAdmin && !finalised && (
+              <AddPlayer matchId={m.id} side={side} teamName={m[side].name} count={roster.length}
+                onAdded={(id) => setPlayerId(id)} />
+            )}
 
             {/* Event buttons */}
             <div className="grid grid-cols-3 gap-2.5 px-4 pt-4">
@@ -396,5 +402,58 @@ export default function ScorerConsolePage() {
         )}
       </QueryState>
     </div>
+  );
+}
+
+/** Custom matches: "+ Add player" to the team being scored, by name (jersey optional). */
+function AddPlayer({ matchId, side, teamName, count, onAdded }: {
+  matchId: string; side: Side; teamName: string; count: number; onAdded: (playerId: string) => void;
+}) {
+  const add = useAddCustomPlayer(matchId);
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState('');
+  const [jersey, setJersey] = useState('');
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => { setErr(null); }, [side]);
+  const full = count >= 12;
+
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    if (!name.trim()) return;
+    setErr(null);
+    add.mutate(
+      { side, name: name.trim(), jerseyNo: jersey === '' ? null : Number(jersey) },
+      {
+        onSuccess: (p) => { setName(''); setJersey(''); setOpen(false); onAdded(p.id); },
+        onError: (x) => setErr((x as Error).message),
+      },
+    );
+  }
+
+  if (!open) {
+    return (
+      <div className="mx-4 mt-2">
+        <button type="button" onClick={() => setOpen(true)} disabled={full}
+          className={clsx('text-sm font-bold', side === 'home' ? 'text-home' : 'text-away', 'disabled:opacity-40')}>
+          {full ? `${teamName} has 12 players` : `+ Add player to ${teamName}`}
+        </button>
+      </div>
+    );
+  }
+  return (
+    <form onSubmit={submit} className="mx-4 mt-2 flex flex-col gap-2 rounded-[14px] border border-line bg-surface p-3">
+      <span className="text-xs font-bold text-muted">New player for {teamName}</span>
+      <div className="grid grid-cols-[4rem_1fr] gap-2">
+        <input className="input num text-center" inputMode="numeric" maxLength={2} placeholder="#" aria-label="Jersey number (optional)"
+          value={jersey} onChange={(e) => setJersey(e.target.value.replace(/\D/g, '').slice(0, 2))} />
+        <input className="input" autoFocus required maxLength={80} placeholder="Player name" aria-label="Player name"
+          value={name} onChange={(e) => setName(e.target.value)} />
+      </div>
+      {err && <p role="alert" className="text-xs font-semibold text-live">{err}</p>}
+      <div className="grid grid-cols-2 gap-2">
+        <button type="button" onClick={() => { setOpen(false); setErr(null); }} className="btn-ghost">Cancel</button>
+        <button type="submit" disabled={add.isPending || !name.trim()} className="btn-primary">{add.isPending ? 'Adding…' : 'Add'}</button>
+      </div>
+    </form>
   );
 }
