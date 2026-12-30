@@ -1,11 +1,11 @@
 import type { ReactNode } from 'react';
 import { BackHeader } from '../components/ui';
 
-/** /privacy — what weBall keeps and why. Linked from the sign-in page and from Google's sign-in screen. */
+/** /privacy — what HoopNation keeps and why. Linked from the sign-in page and from Google's sign-in screen. */
 export default function PrivacyPage() {
   return (
     <div className="pb-10">
-      <BackHeader title="Privacy" subtitle="What weBall keeps, and why" />
+      <BackHeader title="Privacy" subtitle="What HoopNation keeps, and why" />
       <div className="mx-auto flex max-w-2xl flex-col gap-5 px-5 text-sm leading-relaxed">
         <Section title="What we keep">
           <ul className="list-disc space-y-1.5 pl-5">

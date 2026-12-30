@@ -55,7 +55,7 @@ export default function AppShell() {
         <div className="mx-auto flex h-16 max-w-6xl items-center gap-4 px-4">
           <Link to="/" className="flex items-center gap-2.5">
             <img src="/logo.svg" alt="" aria-hidden="true" className="h-8 w-8" />
-            <span className="text-[22px] font-extrabold tracking-tight">weBall</span>
+            <span className="text-[22px] font-extrabold tracking-tight">HoopNation</span>
           </Link>
 
           {/* Desktop nav */}

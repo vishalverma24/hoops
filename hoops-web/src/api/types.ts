@@ -453,7 +453,7 @@ export interface AdminUser {
   captainOf: number;
 }
 
-/** A roster entry as the Admin sees it. hasAccount: the player has a weBall login (they're also under Users). */
+/** A roster entry as the Admin sees it. hasAccount: the player has a HoopNation login (they're also under Users). */
 export interface AdminPlayer {
   id: string;
   name: string;
