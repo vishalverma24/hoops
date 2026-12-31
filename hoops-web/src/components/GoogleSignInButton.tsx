@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useTheme } from '../lib/theme';
 import { api, USE_MOCKS } from '../api/client';
 
 /** The bits of Google Identity Services (accounts.google.com/gsi/client) this button uses. */
@@ -34,6 +35,7 @@ export function GoogleSignInButton({ onCredential, disabled }: { onCredential: (
   const callback = useRef(onCredential);
   callback.current = onCredential;
   const [clientId, setClientId] = useState<string | null>(null);
+  const [theme] = useTheme();
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -59,13 +61,13 @@ export function GoogleSignInButton({ onCredential, disabled }: { onCredential: (
         });
         box.current.innerHTML = '';
         id.renderButton(box.current, {
-          type: 'standard', theme: 'filled_black', size: 'large', text: 'continue_with', shape: 'pill',
+          type: 'standard', theme: theme === 'light' ? 'outline' : 'filled_black', size: 'large', text: 'continue_with', shape: 'pill',
           logo_alignment: 'center', width: Math.min(box.current.offsetWidth || 320, 400),
         });
       })
       .catch((e: Error) => setError(e.message));
     return () => { gone = true; };
-  }, [clientId]);
+  }, [clientId, theme]);
 
   if (!clientId) return null;
   return (

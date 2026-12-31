@@ -1,6 +1,7 @@
 import { IS_TEST_SITE } from '../api/client';
 import { useScorerMatches } from '../api/hooks';
 import clsx from 'clsx';
+import { BrandMark, ThemeToggle } from './ThemeToggle';
 import type { ComponentType, SVGProps } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { ErrorBoundary } from './ErrorBoundary';
@@ -54,8 +55,8 @@ export default function AppShell() {
       <header className="sticky top-0 z-20 border-b border-line bg-bg/90 backdrop-blur">
         <div className="mx-auto flex h-16 max-w-6xl items-center gap-4 px-4">
           <Link to="/" className="flex items-center gap-2.5">
-            <img src="/logo.svg" alt="" aria-hidden="true" className="h-8 w-8" />
-            <span className="text-[22px] font-extrabold tracking-tight">HoopNation</span>
+            <BrandMark className="h-8 w-8" />
+            <span className="text-[22px] font-extrabold italic tracking-tight">Hoop<span className="text-accent">Nation</span></span>
           </Link>
 
           {/* Desktop nav */}
@@ -75,6 +76,7 @@ export default function AppShell() {
           </nav>
 
           <div className="ml-auto flex items-center gap-1">
+            <ThemeToggle />
             {user ? (
               <button
                 onClick={() => {

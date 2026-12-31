@@ -2,9 +2,10 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Theme tokens as RGB triplets so Tailwind opacity modifiers work (bg-accent/20). */
+/* Theme tokens as RGB triplets so Tailwind opacity modifiers work (bg-accent/20).
+   Two themes: dark court (default) and light. <html data-theme="light|dark"> is set before the
+   page draws (index.html) and by the switch in the header (lib/theme.ts). Home team orange, away team blue. */
 :root {
-  /* The one theme: dark court. Home team orange, away team blue. */
   --bg: 15 17 21;             /* #0F1115 */
   --surface: 26 29 36;        /* #1A1D24 */
   --raised: 36 39 47;         /* #24272F */
@@ -29,6 +30,35 @@
   --bronze: 217 145 92;       /* #D9915C 3rd place */
   --bronze-soft: 42 30 22;    /* #2A1E16 */
   color-scheme: dark;
+}
+
+/* Light theme. Darker team colours so text in them stays readable on white (4.5:1+).
+   The live-stream overlay always stays dark (it sits on video). */
+html[data-theme='light']:not(.overlay-mode) {
+  --bg: 245 246 248;          /* #F5F6F8 */
+  --surface: 255 255 255;     /* #FFFFFF */
+  --raised: 236 238 242;      /* #ECEEF2 */
+  --line: 218 222 229;        /* #DADEE5 */
+  --ink: 15 17 21;            /* #0F1115 */
+  --muted: 84 91 104;         /* #545B68 */
+  --accent: 194 65 12;        /* #C2410C */
+  --accent-soft: 255 237 213; /* #FFEDD5 */
+  --on-accent: 255 255 255;   /* white text on the darker orange/blue fills */
+  --home: 194 65 12;          /* #C2410C */
+  --home-soft: 255 237 213;   /* #FFEDD5 */
+  --away: 29 78 216;          /* #1D4ED8 */
+  --away-soft: 219 234 254;   /* #DBEAFE */
+  --live: 185 28 28;          /* #B91C1C */
+  --live-soft: 254 226 226;   /* #FEE2E2 */
+  --success: 21 128 61;       /* #15803D */
+  --success-soft: 220 252 231;/* #DCFCE7 */
+  --gold: 161 98 7;           /* #A16207 */
+  --gold-soft: 254 249 195;   /* #FEF9C3 */
+  --silver: 71 85 105;        /* #475569 */
+  --silver-soft: 241 245 249; /* #F1F5F9 */
+  --bronze: 154 52 18;        /* #9A3412 */
+  --bronze-soft: 255 237 213; /* #FFEDD5 */
+  color-scheme: light;
 }
 
 @layer base {

@@ -20,7 +20,7 @@
       ]
     },
     {
-      "source": "/logo.svg",
+      "source": "/(logo-light|logo-dark|icon).svg",
       "headers": [
         {
           "key": "Cache-Control",
